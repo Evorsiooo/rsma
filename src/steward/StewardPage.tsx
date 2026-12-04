@@ -12,8 +12,10 @@ import { Topbar } from "../Shell";
 import { SessionSelect } from "../SessionSelect";
 import { fmtLive, sessionCountdown, toast, useClock, useNow } from "../ui";
 import { useRaceLive } from "../useRaceLive";
-import { AssignDialog, AttributeDialog, ConfirmDelete, ConfirmDnf, ConfirmReset, NotesDialog, PenaltyDialog, RecipientsDialog, EditInfoDialog, RulesDialog, SetTimeDialog, TeamsDialog } from "./Dialogs";
-import { AudioSettingsDialog, useRadioTTS } from "../AudioSettings";
+import { AssignDialog, AttributeDialog, ConfirmDelete, ConfirmDnf, ConfirmReset, NotesDialog, PenaltyDialog, RecipientsDialog, EditInfoDialog, SetTimeDialog, TeamsDialog } from "./Dialogs";
+import { FinishWatch } from "../FinishWatch";
+import { useRadioTTS } from "../AudioSettings";
+import { SettingsButton, SettingsDialog } from "../SettingsDialog";
 import { startBeeps } from "../audio";
 import { CarDrivers, carTitle } from "../car";
 import { StewardYellows, useTrack } from "../YellowFlags";
@@ -41,7 +43,6 @@ const ERRORS: Record<string, string> = {
 type DialogState =
   | null
   | { kind: "reset" }
-  | { kind: "rules" }
   | { kind: "recipients" }
   | { kind: "teams" }
   | { kind: "notes"; runId: string }
@@ -245,7 +246,7 @@ function Panel({ raceId, info }: { raceId: string; info: SessionInfo }) {
 
   return (
     <div className="page">
-      <Topbar>
+      <Topbar end={<SettingsButton onClick={() => audio.setSettingsOpen(true)} />}>
         <span className="r-text r-text--dim">{race.name}</span>
         <SessionSelect sessions={race.sessions} current={session.id} suffix="/steward" width={180} />
       </Topbar>
@@ -304,17 +305,7 @@ function Panel({ raceId, info }: { raceId: string; info: SessionInfo }) {
               <button className="r-btn" aria-pressed={sort === "last"} onClick={() => setSort("last")}>Last run</button>
             </div>
             <div className="r-section"><span>Stage</span></div>
-            <div className="r-grid" style={{ ["--cols" as string]: 2 }}>
-              <button className="r-btn" onClick={() => setDialog({ kind: "rules" })}>Rules</button>
-              <button className="r-btn" onClick={() => setDialog({ kind: "reset" })}>Reset</button>
-            </div>
-            <div className="r-section"><span>Audio</span></div>
-            <div className="r-grid" style={{ ["--cols" as string]: 2 }}>
-              <button className="r-btn" aria-pressed={audio.audioOn} onClick={audio.audioOn ? audio.disable : audio.enable}>
-                {audio.audioOn ? "Audio On" : "Enable"}
-              </button>
-              <button className="r-btn" onClick={() => audio.setSettingsOpen(true)}>Settings</button>
-            </div>
+            <button className="r-btn" onClick={() => setDialog({ kind: "reset" })}>Reset</button>
           </div>
         <div className="r-stack r-fill" style={{ minHeight: 0, gap: 4 }}>
         {race.ended && <div className="r-banner is-red" style={{ flex: "none" }}>Race ended. Commands are disabled.</div>}
@@ -345,6 +336,7 @@ function Panel({ raceId, info }: { raceId: string; info: SessionInfo }) {
             <div className="r-header">Queued</div>
             <div className="r-module__well"><Lcd value={String(queued.length)} h={32} ghost={1} label="Cars queued" /></div>
           </div>
+          <FinishWatch rows={rows} now={now} />
           <div className="r-module r-fill">
             <div className="r-header">Pending finish</div>
             <div className="r-module__well">
@@ -381,7 +373,7 @@ function Panel({ raceId, info }: { raceId: string; info: SessionInfo }) {
         <div className="r-row" style={{ flex: "1 1 0", minHeight: 0 }}>
           <div className="r-stack r-fill">
             <div className="r-panel r-fill" style={{ overflow: "auto" }}>
-              <TimingTable rows={rows} now={now} selId={selId} onSelect={setSelId} bestFinal={bestFinal} modeLabel={rows.some((r) => r.mode === "long") ? modeText : undefined} onRadio={state.onRadio} />
+              <TimingTable rows={rows} now={now} selId={selId} onSelect={setSelId} bestFinal={bestFinal} modeLabel={rows.some((r) => r.mode === "long") ? modeText : undefined} onRadio={state.onRadio} nextId={releasable(state.runs)?.id} />
             </div>
 
             <div className="r-row" style={{ height: "clamp(170px, 24vh, 270px)", flex: "none" }}>
@@ -475,7 +467,6 @@ function Panel({ raceId, info }: { raceId: string; info: SessionInfo }) {
       </div>
 
       {dialog?.kind === "reset" && <ConfirmReset onClose={closeDialog} send={send} />}
-      {dialog?.kind === "rules" && <RulesDialog state={state} onClose={closeDialog} send={send} />}
       {dialog?.kind === "penalty" && dialogRun && <PenaltyDialog run={dialogRun} state={state} onClose={closeDialog} send={send} />}
       {dialog?.kind === "attribute" && dialogRun && <AttributeDialog run={dialogRun} state={state} onClose={closeDialog} send={send} />}
       {dialog?.kind === "editInfo" && dialogRun && <EditInfoDialog run={dialogRun} onClose={closeDialog} send={send} />}
@@ -510,7 +501,8 @@ function Panel({ raceId, info }: { raceId: string; info: SessionInfo }) {
         <AssignDialog ts={dialog.ts} cars={onTrack.filter((r: Run) => r.startedAt! <= dialog.ts)} onClose={closeDialog} send={send} />
       )}
       {audio.settingsOpen && (
-        <AudioSettingsDialog
+        <SettingsDialog
+          rules={{ state, send }}
           aiAllowed={audio.aiAllowed}
           onClose={() => audio.setSettingsOpen(false)}
           audioOn={audio.audioOn}

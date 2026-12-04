@@ -8,7 +8,7 @@ export const VERSION = "v0.1.0";
 export const DISCORD_URL = "https://discord.gg/29TEDUnRR7";
 
 /** Top bar: brand link, optional left items, then the signed-in user or the sign-in button. */
-export function Topbar({ children }: { children?: ReactNode }) {
+export function Topbar({ children, end }: { children?: ReactNode; end?: ReactNode }) {
   const { me, setMe } = useMe();
   const nav = useNavigate();
   return (
@@ -18,6 +18,7 @@ export function Topbar({ children }: { children?: ReactNode }) {
       </Link>
       {children}
       <div className="r-topbar__end">
+        {end}
         <button className="r-btn" onClick={() => nav("/")}>
           Back to RSMA Website
         </button>
