@@ -125,7 +125,7 @@ export function PenaltyDialog({ run, state, onClose, send }: { run: Run; state: 
   );
 }
 
-export function RulesDialog({ state, onClose, send }: { state: RaceState; onClose: () => void; send: Send }) {
+export function RulesEditor({ state, send }: { state: RaceState; send: Send }) {
   const [name, setName] = useState("");
   const [secs, setSecs] = useState("5");
   const valid = name.trim() !== "" && /^\d+$/.test(secs) && Number(secs) <= 600;
@@ -136,7 +136,7 @@ export function RulesDialog({ state, onClose, send }: { state: RaceState; onClos
     }
   };
   return (
-    <Dialog title="Penalty rules" onClose={onClose} foot={<button className="r-btn" onClick={onClose}>Close</button>}>
+    <>
       <table className="r-table">
         <thead>
           <tr>
@@ -170,6 +170,14 @@ export function RulesDialog({ state, onClose, send }: { state: RaceState; onClos
         </div>
         <button className="r-btn" style={{ width: 80 }} disabled={!valid} onClick={add}>Add</button>
       </div>
+    </>
+  );
+}
+
+export function RulesDialog({ state, onClose, send }: { state: RaceState; onClose: () => void; send: Send }) {
+  return (
+    <Dialog title="Penalty rules" onClose={onClose} foot={<button className="r-btn" onClick={onClose}>Close</button>}>
+      <RulesEditor state={state} send={send} />
     </Dialog>
   );
 }
