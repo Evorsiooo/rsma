@@ -69,8 +69,6 @@ body.is-site .tabs a {
 body.is-site .tabs a:hover { background: linear-gradient(#fff, #fff4b8); color: var(--s-blue-d); }
 body.is-site .tabs a.on { background: linear-gradient(#4a74dc, #0031a7); color: #fff; border-color: var(--s-blue-dd); margin-bottom: -3px; padding-top: 6px; padding-bottom: 5px; }
 body.is-site .tabs .sp { flex: 1; min-width: 8px; }
-body.is-site .tabs a.staff { background: linear-gradient(#fff, #cfd6e6); border-color: #7a869f; color: #2b3550; }
-body.is-site .tabs a.staff.on { background: linear-gradient(#4a74dc, #0031a7); color: #fff; border-color: var(--s-blue-dd); }
 body.is-site .main { flex: 1; }
 body.is-site .foot {
   border-top: 3px solid var(--s-blue); background: var(--s-pale); padding: 8px 12px; font-size: 11px; color: var(--s-mute);
