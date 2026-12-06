@@ -14,7 +14,7 @@ import { Standings, StandingsEvent } from "./Standings";
 import { TeamRegistration } from "./TeamRegistration";
 import { DriverRegistration } from "./DriverRegistration";
 import { WorkAtRSMA } from "./WorkAtRSMA";
-import { EventRegistration, RegisterRedirect } from "./EventRegistration";
+import { EventPage, EventRedirect, RegisterRedirect } from "./EventPage";
 import { Attend } from "./Attend";
 import { NotFound } from "./NotFound";
 import { RaceRedirect } from "./RaceRedirect";
@@ -57,7 +57,8 @@ export function App() {
           <Route path="/" element={<Home />} />
           <Route path="/race/:id" element={<RaceRedirect />} />
           <Route path="/session/:id" element={<RacePage />} />
-          <Route path="/race/:id/register" element={<EventRegistration />} />
+          <Route path="/event/:id" element={<EventPage />} />
+          <Route path="/race/:id/register" element={<EventRedirect />} />
           <Route path="/session/:id/register" element={<RegisterRedirect />} />
           <Route path="/attend/:id" element={<Attend />} />
           <Route path="/schedule" element={<Schedule />} />
@@ -69,6 +70,8 @@ export function App() {
           <Route path="/my-team" element={<MyTeamPicker />} />
           <Route path="/my-team/:teamId" element={<MyTeamPage />} />
           <Route path="/admin" element={<Suspense fallback={<div className="note">Loading...</div>}><AdminPage /></Suspense>} />
+          <Route path="/admin/event/:id" element={<Suspense fallback={<div className="note">Loading...</div>}><AdminPage /></Suspense>} />
+          <Route path="/admin/event/:id/:tab" element={<Suspense fallback={<div className="note">Loading...</div>}><AdminPage /></Suspense>} />
           <Route path="/terms" element={<Terms />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="*" element={<NotFound />} />

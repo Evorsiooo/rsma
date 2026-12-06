@@ -1,6 +1,7 @@
 export type RegKind = "driver" | "employee" | "spectator";
 export const REG_KINDS: RegKind[] = ["driver", "employee", "spectator"];
-export const REG_KIND_LABEL: Record<RegKind, string> = { driver: "Driver", employee: "Employee", spectator: "Spectator" };
+export const REG_KIND_LABEL: Record<RegKind, string> = { driver: "Driver", employee: "Team staff", spectator: "Guest" };
+export const REG_KIND_PLURAL: Record<RegKind, string> = { driver: "Drivers", employee: "Team staff", spectator: "Guests" };
 
 /** Roblox group membership: joined, join request pending, or not yet confirmed. */
 export type GroupStatus = "joined" | "pending" | "unverified";
@@ -78,7 +79,16 @@ export const regPhase = (s: Pick<RegSettings, "opensAt" | "deadline">, now: numb
 /** "out": registered with the group but not fielded by their team in this session. */
 export type Cut = "in" | "waitlist" | "denied" | "out";
 
-export const CUT_LABEL: Record<Cut, string> = { in: "In", waitlist: "Waiting", denied: "Denied", out: "Not in this session" };
+/** Entry status: Accepted, Waiting, Denied. "out" is accepted by the event but not fielded by the team in one session. */
+export const CUT_LABEL: Record<Cut, string> = { in: "Accepted", waitlist: "Waiting", denied: "Denied", out: "Not racing" };
+
+/** Status of an entry in one session: "Racing" or "Not racing" when the entry is accepted, else the entry status. */
+export function sessionStatusText(r: Pick<Registration, "cut" | "waitPos"> | null): string {
+  return !r || r.cut === "out" ? "Not racing" : r.cut === "in" ? "Racing" : statusText(r);
+}
+
+/** Tone of a status, for the text colour: the kit's green, yellow and red. */
+export const statusTone = (cut: Cut | null): "green" | "yellow" | "red" | undefined => (cut === "in" || cut === "out" ? "green" : cut === "waitlist" ? "yellow" : cut === "denied" ? "red" : undefined);
 
 export interface Registration {
   userId: string;
@@ -316,9 +326,9 @@ export function waitPositions(regs: { userId: string; kind: RegKind; at: number;
 
 // ---- Wording, shared so every screen says the same thing -------------------------------------
 
-/** "In", "Waiting, position 2", "Denied". */
+/** "Accepted", "Waiting #2", "Denied". */
 export function statusText(r: Pick<Registration, "cut" | "waitPos">): string {
-  return r.cut === "waitlist" && r.waitPos ? `Waiting, position ${r.waitPos}` : CUT_LABEL[r.cut];
+  return r.cut === "waitlist" && r.waitPos ? `Waiting #${r.waitPos}` : r.cut === "out" ? CUT_LABEL.in : CUT_LABEL[r.cut];
 }
 
 /** The one sentence that says how spots are given out. */

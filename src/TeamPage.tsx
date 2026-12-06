@@ -497,6 +497,7 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
                 selId={selId}
                 onSelect={setSelId}
                 bestFinal={bestFinal}
+                classes={race.classes}
                 mine={(r) => r.team === team.id}
                 modeLabel={session.selfTimed ? modeText : undefined}
                 onRadio={state?.onRadio}

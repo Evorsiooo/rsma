@@ -3,7 +3,7 @@ import { carName, type Car } from "../../shared/registration";
 import { eventProblem, fmtSpan, parseGap, parseTime, type ResultRow } from "../../shared/standings";
 import type { SessionSummary } from "../../shared/types";
 import { admin, api, registrationApi } from "../api";
-import { Dialog, toast } from "../ui";
+import { toast } from "../ui";
 
 interface FormRow {
   car: string;
@@ -18,7 +18,7 @@ const spanText = (ms: number | null) => (ms == null ? "" : fmtSpan(ms));
 const say = (e: string) => toast(e === "invalid" ? "Check the values and try again." : e === "not_found" ? "Not found." : "Request failed.");
 
 /** Typed-in results of one session: a car with the drivers who drove it, or a single driver. A car's points are split equally between its drivers. */
-export function ResultsDialog({ session, onClose }: { session: SessionSummary; onClose: () => void }) {
+export function ResultsEditor({ session, onClose }: { session: SessionSummary; onClose: () => void }) {
   const [rows, setRows] = useState<FormRow[] | null>(null);
   const [cars, setCars] = useState<Car[]>([]);
   const [teams, setTeams] = useState<string[]>([]);
@@ -83,18 +83,9 @@ export function ResultsDialog({ session, onClose }: { session: SessionSummary; o
   const field = (w: string) => ({ flex: `0 1 ${w}`, width: "auto", minWidth: 0 }) as const;
 
   return (
-    <Dialog
-      title={`Results: ${session.name}`}
-      size="l"
-      onClose={onClose}
-      foot={
-        <>
-          {had && <button className="r-btn" onClick={clear}>Remove results</button>}
-          <button className="r-btn" onClick={onClose}>Cancel</button>
-          <button className="r-btn pri" disabled={!!problem} onClick={save}>Save</button>
-        </>
-      }
-    >
+    <div className="r-panel">
+      <div className="r-header">{`Results: ${session.name}`}</div>
+      <div className="r-stack" style={{ padding: 8 }}>
       <div className="note">
         {session.championship
           ? `Points: ${session.scoring === "window" ? "by time window" : "by finishing order"}${session.halfPoints ? ", half points" : ""}. A car's points are split equally between the drivers who drove it.`
@@ -149,6 +140,11 @@ export function ResultsDialog({ session, onClose }: { session: SessionSummary; o
         <button className="r-btn" onClick={() => setRows((l) => l && [...l, blank()])}>Add result</button>
         {problem && filled.length > 0 && <span className="r-form-field__error">{problem}</span>}
       </div>
-    </Dialog>
+      </div>
+      <div className="r-row" style={{ justifyContent: "flex-end", padding: 4 }}>
+        {had && <button className="r-btn" style={{ width: 140 }} onClick={clear}>Remove results</button>}
+        <button className="r-btn pri" style={{ width: 120 }} disabled={!!problem} onClick={save}>Save</button>
+      </div>
+    </div>
   );
 }

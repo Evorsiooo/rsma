@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { eventProblem, fmtPoints, fmtSpan, parseGap, parseTime, type ChampEvent, type ScoringMode, type StandingsData } from "../../shared/standings";
+import { carsFromText, carsToText, MAX_CLASSES, type ChampClass } from "../../shared/championships";
 import { admin } from "../api";
 import { scoringText } from "../Standings";
 import { Dialog, toast } from "../ui";
@@ -15,9 +16,11 @@ export function StandingsTab() {
   const [failed, setFailed] = useState(false);
   const [form, setForm] = useState<{ event?: ChampEvent } | null>(null);
   const [del, setDel] = useState<ChampEvent | null>(null);
+  const [champ, setChamp] = useState<string | undefined>(undefined);
+  const [name, setName] = useState<"new" | "rename" | "delete" | null>(null);
   const reload = useCallback(() => {
-    admin.standings().then(setData, () => setFailed(true));
-  }, []);
+    admin.standings(champ).then(setData, () => setFailed(true));
+  }, [champ]);
   useEffect(reload, [reload]);
 
   const toggleHalf = async (e: ChampEvent, half: boolean) => {
@@ -30,8 +33,23 @@ export function StandingsTab() {
   if (failed) return <div className="r-panel"><div className="r-empty">Could not load standings.</div></div>;
   if (!data) return null;
   const events = [...data.events].sort((a, b) => b.heldAt - a.heldAt);
+  const current = data.championships.find((c) => c.id === data.championship)!;
   return (
     <>
+      <div className="r-panel">
+        <div className="r-header">Championship</div>
+        <div className="r-row" style={{ padding: 4 }}>
+          <div className="r-select r-fill">
+            <select aria-label="Championship" value={data.championship} onChange={(e) => setChamp(e.target.value)}>
+              {data.championships.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
+          <button className="r-btn" style={{ width: 90 }} onClick={() => setName("new")}>New</button>
+          <button className="r-btn" style={{ width: 90 }} onClick={() => setName("rename")}>Rename</button>
+          <button className="r-btn" style={{ width: 90 }} disabled={data.championships.length < 2} onClick={() => setName("delete")}>Delete</button>
+        </div>
+      </div>
+      <ClassesPanel key={current.id} champ={current} onSaved={reload} />
       <PointsPanel data={data} onSaved={reload} />
       <div className="r-panel">
         <div className="r-header">Events</div>
@@ -80,7 +98,30 @@ export function StandingsTab() {
           </table>
         )}
       </div>
-      {form && <EventForm data={data} event={form.event} onDone={() => { setForm(null); reload(); }} onClose={() => setForm(null)} />}
+      {name === "delete" ? (
+        <Dialog
+          title="Delete championship"
+          size="s"
+          onClose={() => setName(null)}
+          foot={
+            <>
+              <button className="r-btn" onClick={() => setName(null)}>Cancel</button>
+              <button className="r-btn" onClick={async () => { const r = await admin.deleteChampionship(current.id); setName(null); if (!r.ok) return say(r.error); setChamp(undefined); reload(); }}>Delete</button>
+            </>
+          }
+        >
+          <div>{current.name} and its classes are deleted. Its events and typed-in results move to the first remaining championship.</div>
+        </Dialog>
+      ) : (
+        name && <NameDialog title={name === "new" ? "New championship" : "Rename championship"} initial={name === "new" ? "" : current.name} onClose={() => setName(null)} onSave={async (n) => {
+          const r = name === "new" ? await admin.createChampionship(n) : await admin.renameChampionship(current.id, n);
+          if (!r.ok) return say(r.error === "name_taken" ? "A championship has that name." : r.error);
+          setName(null);
+          if (name === "new") setChamp((r.data as { id: string }).id);
+          else reload();
+        }} />
+      )}
+      {form && <EventForm championship={data.championship} data={data} event={form.event} onDone={() => { setForm(null); reload(); }} onClose={() => setForm(null)} />}
       {del && (
         <Dialog
           title="Delete event"
@@ -115,7 +156,7 @@ function PointsPanel({ data, onSaved }: { data: Data; onSaved: () => void }) {
   };
   return (
     <div className="r-panel">
-      <div className="r-header">Points</div>
+      <div className="r-header">Points, all championships</div>
       <div className="r-row" style={{ padding: 4 }}>
         <div className="r-form-field r-fill">
           <span className="r-label">Points for first place, second place, and so on</span>
@@ -167,7 +208,7 @@ interface FormRow {
 const blank = (): FormRow => ({ username: "", team: "", time: "", gap: "" });
 const spanText = (ms: number | null) => (ms == null ? "" : fmtSpan(ms));
 
-function EventForm({ data, event, onDone, onClose }: { data: Data; event?: ChampEvent; onDone: () => void; onClose: () => void }) {
+function EventForm({ data, championship, event, onDone, onClose }: { data: Data; championship: string; event?: ChampEvent; onDone: () => void; onClose: () => void }) {
   const [name, setName] = useState(event?.name ?? "");
   const [when, setWhen] = useState(() => toLocalInput(event?.heldAt ?? Date.now()));
   const [mode, setMode] = useState<ScoringMode>(event?.mode ?? "position");
@@ -199,7 +240,7 @@ function EventForm({ data, event, onDone, onClose }: { data: Data; event?: Champ
   const problem = bad ? `${bad.username}: use a time such as 1:23.456 and an interval such as 0.250.` : eventProblem({ name, heldAt, mode, windowMs, results });
   const save = async () => {
     if (problem) return;
-    const body = { name: name.trim(), heldAt, half, mode, windowMs: mode === "window" ? windowMs : null, results };
+    const body = { championshipId: championship, name: name.trim(), heldAt, half, mode, windowMs: mode === "window" ? windowMs : null, results };
     const r = event ? await admin.saveEvent(event.id, body) : await admin.createEvent(body);
     if (!r.ok) return say(r.error);
     toast("Results saved.", "green");
@@ -279,5 +320,74 @@ function EventForm({ data, event, onDone, onClose }: { data: Data; event?: Champ
         {problem && filled.length > 0 && <span className="r-form-field__error">{problem}</span>}
       </div>
     </Dialog>
+  );
+}
+
+function NameDialog({ title, initial, onSave, onClose }: { title: string; initial: string; onSave: (name: string) => void; onClose: () => void }) {
+  const [v, setV] = useState(initial);
+  return (
+    <Dialog
+      title={title}
+      size="s"
+      onClose={onClose}
+      foot={
+        <>
+          <button className="r-btn" onClick={onClose}>Cancel</button>
+          <button className="r-btn pri" disabled={!v.trim()} onClick={() => onSave(v.trim())}>Save</button>
+        </>
+      }
+    >
+      <div className="r-form-field">
+        <span className="r-label">Name</span>
+        <input className="r-field" aria-label="Name" maxLength={60} autoFocus value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === "Enter" && v.trim() && onSave(v.trim())} />
+      </div>
+    </Dialog>
+  );
+}
+
+interface ClassDraft {
+  id?: string;
+  name: string;
+  cars: string;
+}
+
+/** The classes of one championship: a name and the car models racing in it, one per line. After a "|", the price of insuring that car. */
+function ClassesPanel({ champ, onSaved }: { champ: { id: string; classes: ChampClass[] }; onSaved: () => void }) {
+  const initial = champ.classes.map((c) => ({ id: c.id, name: c.name, cars: carsToText(c.cars) }));
+  const [rows, setRows] = useState<ClassDraft[]>(initial);
+  const set = (i: number, patch: Partial<ClassDraft>) => setRows((l) => l.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const names = rows.map((r) => r.name.trim().toLowerCase());
+  const cars = rows.flatMap((r) => carsFromText(r.cars).map((c) => c.name.toLowerCase()));
+  const problem = rows.some((r) => !r.name.trim()) ? "Name every class." : new Set(names).size < names.length ? "Two classes have the same name." : new Set(cars).size < cars.length ? "A car is in two classes." : null;
+  const changed = JSON.stringify(rows) !== JSON.stringify(initial);
+  const save = async () => {
+    const r = await admin.saveClasses(champ.id, rows.map((x) => ({ id: x.id, name: x.name.trim(), cars: carsFromText(x.cars) })));
+    if (!r.ok) return say(r.error);
+    toast("Classes saved.", "green");
+    onSaved();
+  };
+  return (
+    <div className="r-panel">
+      <div className="r-header">Classes</div>
+      {rows.length === 0 && <div className="r-empty">No classes. Timing and standings show one list.</div>}
+      {rows.map((r, i) => (
+        <div className="r-row" style={{ padding: 4, alignItems: "flex-start" }} key={r.id ?? `n${i}`}>
+          <div className="r-form-field" style={{ width: 200 }}>
+            <span className="r-label">Class</span>
+            <input className="r-field" aria-label={`Class ${i + 1} name`} maxLength={40} value={r.name} onChange={(e) => set(i, { name: e.target.value })} />
+          </div>
+          <div className="r-form-field r-fill">
+            <span className="r-label">Cars, one per line. Add | and the insurance price</span>
+            <textarea className="r-field" aria-label={`Class ${i + 1} cars`} rows={Math.max(3, r.cars.split("\n").length)} value={r.cars} onChange={(e) => set(i, { cars: e.target.value })} />
+          </div>
+          <button className="r-btn" style={{ width: 90, alignSelf: "flex-end" }} aria-label={`Remove class ${i + 1}`} onClick={() => setRows((l) => l.filter((_, j) => j !== i))}>Remove</button>
+        </div>
+      ))}
+      <div className="r-row" style={{ padding: 4 }}>
+        <button className="r-btn" style={{ width: 120 }} disabled={rows.length >= MAX_CLASSES} onClick={() => setRows((l) => [...l, { name: "", cars: "" }])}>Add class</button>
+        <button className="r-btn pri" style={{ width: 120 }} disabled={!!problem || !changed} onClick={save}>Save</button>
+        {problem && <span className="r-form-field__error">{problem}</span>}
+      </div>
+    </div>
   );
 }

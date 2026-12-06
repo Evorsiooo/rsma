@@ -3,7 +3,8 @@ import { startSignIn } from "./access";
 import { useParams } from "react-router-dom";
 import { classify, fmtPenalty, fmtTime, type Flag, type Run } from "../shared/race";
 import type { SessionInfo } from "../shared/types";
-import { answerAsk, api, driverRadio } from "./api";
+import { answerAsk, api, driverRadio, ownersApi } from "./api";
+import { copyNumber } from "./OwnersBox";
 import { enableAudio, setVolume, speak, startBeeps } from "./audio";
 import { NotFound } from "./NotFound";
 import { AI_VOICES, aiStatus, DEFAULT_AI_VOICE, loadAi, onAiStatus, preloadVoice, speakAi, type AiStatus } from "./tts";
@@ -33,6 +34,23 @@ export function DriverPage() {
   const { id = "" } = useParams();
   const [info, setInfo] = useState<SessionInfo | null | undefined>(undefined);
   const { me: user } = useMe();
+  // Events that use driver numbers: the button copies the driver's number to paste in the chat.
+  const [numbers, setNumbers] = useState(false);
+  const raceId = info?.race.id;
+  useEffect(() => {
+    if (user && raceId) ownersApi.get(raceId).then((v) => setNumbers(v.settings.numbers), () => setNumbers(false));
+  }, [user, raceId]);
+  const giveNumber = async () => {
+    if (!raceId) return;
+    const v = await ownersApi.get(raceId);
+    let n = v.number;
+    if (n == null) {
+      const r = await ownersApi.number(raceId);
+      if (!r.ok) return toast("Could not get a number.");
+      n = (r.data as { number: number }).number;
+    }
+    copyNumber(n);
+  };
   const [audioOn, setAudioOn] = useState(false);
   const { state, live, offset } = useRaceLive(id, user && audioOn ? "radio" : user ? "auth" : "public");
   const clock = useClock(offset);
@@ -273,6 +291,12 @@ export function DriverPage() {
           <div className="r-empty">No run staged for {user.username}.</div>
         )}
       </div>
+
+      {user && numbers && info && !info.race.ended && (
+        <div className="r-row" style={{ padding: "0 0 4px" }}>
+          <button className="r-btn r-fill" onClick={giveNumber}>Copy my number</button>
+        </div>
+      )}
 
       {info && !info.race.ended && <DriverTrackMap trackId={info.race.trackId} />}
 

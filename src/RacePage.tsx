@@ -81,7 +81,7 @@ export function RacePage() {
       {(!entered || finished > 0) && (
         <Box title={race?.name ?? "\u00A0"} right={rows.length ? `${finished} finished` : undefined}>
           <Bd flush>
-            {rows.length === 0 ? <div className="bd note">{state ? "No runs recorded." : "Loading timing data..."}</div> : <ResultsTable rows={rows} points={points} />}
+            {rows.length === 0 ? <div className="bd note">{state ? "No runs recorded." : "Loading timing data..."}</div> : <ResultsTable rows={rows} points={points} classes={race?.classes} />}
           </Bd>
         </Box>
       )}
