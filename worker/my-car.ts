@@ -212,12 +212,14 @@ export function mountCarOwnersAdmin(app: Hono<E>, g: import("hono").MiddlewareHa
   /** CSV: one owner per line, a Roblox username and optionally a car from a championship's list. With dryRun nothing is saved. */
   app.post("/car-owners/import", g, async (c) => {
     const b = (await c.req.json().catch(() => ({}))) as { text?: unknown; dryRun?: unknown };
-    const lines = String(b.text ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 300);
+    const lines = String(b.text ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (/^"?(roblox )?(user ?name|user)"?\s*([,;\t]|$)/i.test(lines[0] ?? "")) lines.shift();
+    lines.splice(300);
     const models = await allModels(c.env.DB);
     const existing = new Set((await c.env.DB.prepare("SELECT roblox_id FROM car_owners").all<{ roblox_id: string }>()).results.map((r) => r.roblox_id));
     const rows: { username: string; car: string | null; error?: string; isNew?: boolean }[] = [];
     for (const line of lines) {
-      const [u, ...rest] = line.split(/[,;\t]/);
+      const [u, ...rest] = line.split(/[,;\t]/).map((x) => x.replace(/^"|"$/g, ""));
       const username = cleanUsername(u);
       const car = rest.join(",").trim();
       if (!username) { rows.push({ username: u.trim(), car: car || null, error: "Not a Roblox username." }); continue; }

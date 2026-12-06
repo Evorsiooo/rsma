@@ -612,7 +612,10 @@ function CarOwners() {
         <div className="r-panel">
           <div className="r-header">Import CSV</div>
           <div style={{ padding: 8, display: "grid", gap: 6 }}>
-            <span style={{ color: "var(--r-text-dim)" }}>One owner per line: Roblox username, then optionally a car name from a championship's car list. An existing owner gets the car added.</span>
+            <span style={{ color: "var(--r-text-dim)" }}>
+              One owner per line, two columns: <b>username</b>, <b>car</b>. The car is optional and must match a name in a championship's car list. A header row is allowed and skipped. Commas, semicolons or tabs separate the columns. An existing owner gets the car added. Up to 300 lines. Example: <code>SoloSam,Chevalier Stratos</code>{" "}
+              <a href={"data:text/csv;charset=utf-8," + encodeURIComponent("username,car\nSoloSam,Chevalier Stratos\nPylonJay\n")} download="car-owners-template.csv">Download template</a>
+            </span>
             <input type="file" accept=".csv,text/csv,text/plain" aria-label="CSV file" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setCsv(await f.text()); }} />
             <textarea className="r-field" rows={5} aria-label="CSV" value={csv} onChange={(e) => setCsv(e.target.value)} />
             {preview && preview.rows.length > 0 && (
