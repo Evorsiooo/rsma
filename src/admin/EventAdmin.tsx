@@ -427,6 +427,18 @@ function SettingsTab({ race, reload }: { race: AdminRace; reload: () => void }) 
     reload();
   };
   const at = expires ? new Date(expires).getTime() : NaN;
+  const [champId, setChampId] = useState(race.championshipId);
+  const [trackId, setTrackId] = useState<string | null>(race.trackId);
+  const dirty = name.trim() !== race.name || expires !== toInput(race.expiresAt) || champId !== race.championshipId || trackId !== race.trackId;
+  const valid = !!name.trim() && Number.isFinite(at);
+  const saveEvent = () => {
+    const p: Parameters<typeof admin.patchRace>[1] = {};
+    if (name.trim() !== race.name) p.name = name.trim();
+    if (expires !== toInput(race.expiresAt)) p.expiresAt = at;
+    if (champId !== race.championshipId) p.championshipId = champId;
+    if (trackId !== race.trackId) p.trackId = trackId;
+    return patch(p);
+  };
   const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
     <label className="r-row" style={{ alignItems: "center" }}>
       <span style={{ width: 240, flex: "none" }}>{label}</span>
@@ -440,22 +452,23 @@ function SettingsTab({ race, reload }: { race: AdminRace; reload: () => void }) 
         <div style={{ padding: 8, display: "grid", gap: 6 }}>
           <Row label="Name">
             <input className="r-field r-fill" aria-label="Event name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
-            <button className="r-btn" style={{ width: 100 }} disabled={!name.trim() || name.trim() === race.name} onClick={() => patch({ name: name.trim() })}>Save</button>
           </Row>
           <Row label="Visible until">
             <input className="r-field r-fill" style={{ colorScheme: "dark" }} type="datetime-local" aria-label="Visible until" value={expires} onChange={(e) => setExpires(e.target.value)} />
-            <button className="r-btn" style={{ width: 100 }} disabled={!Number.isFinite(at) || at === race.expiresAt} onClick={() => patch({ expiresAt: at })}>Save</button>
           </Row>
           <Row label="Championship">
             <div className="r-select r-fill">
-              <select aria-label="Championship" value={race.championshipId} onChange={(e) => patch({ championshipId: e.target.value })}>
+              <select aria-label="Championship" value={champId} onChange={(e) => setChampId(e.target.value)}>
                 {champs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
           </Row>
         </div>
       </div>
-      <TrackSettings race={race} onChange={reload} />
+      <TrackSettings trackId={trackId} onPick={setTrackId} onChange={reload} />
+      <div className="r-row" style={{ justifyContent: "flex-end" }}>
+        <button className="r-btn pri" style={{ width: 160 }} disabled={!dirty || !valid} onClick={saveEvent}>Save event</button>
+      </div>
       <div className="r-panel">
         <div className="r-header">Stewards</div>
         {race.stewards.length === 0 ? (
