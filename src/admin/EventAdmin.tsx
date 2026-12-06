@@ -52,6 +52,12 @@ export function EventsTab() {
   const [evs, setEvs] = useState<Record<string, EventView | null>>({});
   const [name, setName] = useState("");
   const reload = useCallback(() => admin.races().then(setRaces, () => setFailed(true)), []);
+  const [champs, setChamps] = useState<{ id: string; name: string }[]>([]);
+  const [champ, setChamp] = useState("");
+  useEffect(() => {
+    // Newest championship first: it is the one a new event usually belongs to.
+    admin.championships().then((l) => setChamps([...l].reverse()), () => setChamps([]));
+  }, []);
   useEffect(() => {
     reload();
   }, [reload]);
@@ -62,7 +68,7 @@ export function EventsTab() {
   const create = async () => {
     if (!name.trim()) return;
     // The event stays up for a few days after its last session; adding sessions extends this.
-    const r = await admin.createRace(name.trim(), Date.now() + 30 * 86400_000);
+    const r = await admin.createRace(name.trim(), Date.now() + 30 * 86400_000, champ || champs[0]?.id);
     if (!r.ok) return say(r.error);
     nav(`/admin/event/${(r.data as { id: string }).id}/sessions`);
   };
@@ -72,6 +78,11 @@ export function EventsTab() {
       <div className="r-header">Events</div>
       <div className="r-row" style={{ padding: 4 }}>
         <input className="r-field r-fill" placeholder="New event name" aria-label="New event name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} />
+        <div className="r-select" style={{ width: 220, flex: "none" }}>
+          <select aria-label="Championship for the new event" value={champ || champs[0]?.id || ""} onChange={(e) => setChamp(e.target.value)}>
+            {champs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>
         <button className="r-btn pri" style={{ width: 140 }} disabled={!name.trim()} onClick={create}>Create event</button>
       </div>
       {failed ? (

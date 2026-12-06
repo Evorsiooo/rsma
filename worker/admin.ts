@@ -198,14 +198,19 @@ async function loadRaces(env: AdminEnv): Promise<AdminRace[]> {
 admin.get("/races", guard("races"), async (c) => c.json(await loadRaces(c.env)));
 
 admin.post("/races", guard("races"), async (c) => {
-  const body = (await c.req.json().catch(() => ({}))) as { name?: unknown; expiresAt?: unknown };
+  const body = (await c.req.json().catch(() => ({}))) as { name?: unknown; expiresAt?: unknown; championshipId?: unknown };
   const name = cleanName(body.name);
   const expiresAt = Number(body.expiresAt);
   const now = Date.now();
   if (!name || !Number.isFinite(expiresAt) || expiresAt <= now) return c.json({ error: "invalid" }, 400);
+  let champ: string | null = null;
+  if (body.championshipId !== undefined) {
+    if (typeof body.championshipId !== "string" || !(await c.env.DB.prepare("SELECT 1 FROM championships WHERE id = ?").bind(body.championshipId).first())) return c.json({ error: "invalid" }, 400);
+    champ = body.championshipId;
+  }
   const id = `race_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
   // A new event has no sessions: add them from the event's Sessions tab.
-  await c.env.DB.prepare("INSERT INTO races (id, name, status, expires_at, created_at) VALUES (?, ?, 'active', ?, ?)").bind(id, name, expiresAt, now).run();
+  await c.env.DB.prepare("INSERT INTO races (id, name, status, expires_at, created_at, championship_id) VALUES (?, ?, 'active', ?, ?, COALESCE(?, (SELECT id FROM championships ORDER BY created_at DESC LIMIT 1)))").bind(id, name, expiresAt, now, champ).run();
   return c.json({ id });
 });
 
