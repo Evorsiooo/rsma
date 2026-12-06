@@ -232,9 +232,13 @@ export function mountCarOwnersAdmin(app: Hono<E>, g: import("hono").MiddlewareHa
       return c.json({ rows, errors: rows.filter((r) => r.error).length });
     }
     const out: { username: string; error?: string; isNew?: boolean }[] = [];
+    // Look the names up together: one Roblox call per name in a row made large files take minutes.
+    const names = [...new Set(rows.filter((r) => !r.error).map((r) => r.username.toLowerCase()))];
+    const found = new Map<string, Awaited<ReturnType<typeof resolveUser>>>();
+    for (let i = 0; i < names.length; i += 10) await Promise.all(names.slice(i, i + 10).map(async (n) => { found.set(n, await resolveUser(c as never, n)); }));
     for (const r of rows) {
       if (r.error) { out.push({ username: r.username, error: r.error }); continue; }
-      const user = await resolveUser(c as never, r.username);
+      const user = found.get(r.username.toLowerCase())!;
       if (user instanceof Response) { out.push({ username: r.username, error: "No Roblox user with that name." }); continue; }
       const isNew = !existing.has(user.id);
       existing.add(user.id);

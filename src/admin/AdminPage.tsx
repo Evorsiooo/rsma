@@ -557,6 +557,7 @@ function CarOwners() {
   const { data, failed, reload } = useLoad<{ id: string; username: string; cars: string[] }[]>(admin.carOwners);
   const [name, setName] = useState("");
   const [csv, setCsv] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<{ rows: CsvRow[]; errors: number } | null>(null);
   const add = async () => {
     if (!name.trim()) return;
@@ -634,16 +635,17 @@ function CarOwners() {
             )}
             <div className="r-row" style={{ justifyContent: "flex-end", alignItems: "center" }}>
               {preview && preview.errors > 0 && <span style={{ flex: 1, color: "#9e0b23" }}>{preview.errors} {preview.errors === 1 ? "line has" : "lines have"} a problem and will be skipped.</span>}
-              <button className="r-btn" style={{ width: 120 }} onClick={() => setCsv(null)}>Cancel</button>
+              <button className="r-btn" style={{ width: 120 }} disabled={busy} onClick={() => setCsv(null)}>Cancel</button>
               <button
                 className="r-btn pri"
                 style={{ width: 180 }}
-                disabled={good === 0}
+                disabled={good === 0 || busy}
                 onClick={async () => {
+                  if (busy) return;
+                  setBusy(true);
                   const r = await admin.importCarOwners(csv, false);
+                  setBusy(false);
                   if (!r.ok) return say(r.error);
-                  const d = r.data as { added: number; updated: number };
-                  toast(`${d.added} added, ${d.updated} updated.`, "green");
                   setCsv(null);
                   reload();
                 }}
