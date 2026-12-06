@@ -1,4 +1,4 @@
-import { regPhase } from "./registration";
+import { regPhase } from "./registration.ts";
 
 export type EventStatus = "Draft" | "Upcoming" | "Registration open" | "Registration closed" | "Live" | "Ended";
 
