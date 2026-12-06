@@ -115,6 +115,7 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
   const sessions = [...race.sessions].sort(byStart);
   const chosen = sessions.filter((s) => d.m[s.id]?.uses);
   // Spots, staff and car formats are for teams: nothing to set when no chosen session takes teams.
+  const custom = race.entryType === "custom";
   const anyTeams = chosen.length === 0 || chosen.some((s) => d.m[s.id].teams);
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
   const setM = (sid: string, patch: Partial<MemberDraft>) => setD((x) => ({ ...x, m: { ...x.m, [sid]: { ...x.m[sid], ...patch } } }));
@@ -253,6 +254,7 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
             <tr>
               <th className="is-left">Session</th>
               <th style={{ width: 80 }}>Needs registration</th>
+              {custom && <th style={{ width: 270 }}>Who enters</th>}
               {anyTeams && <th style={{ width: 80 }}>Most per team</th>}
               {anyTeams && <th style={{ width: 196 }}>Teams choose until</th>}
               <th style={{ width: 82 }}>Attendance</th>
@@ -269,6 +271,17 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
                 <tr key={s.id}>
                   <td className="is-left">{s.name}{other && <span style={tdim}> · uses another registration</span>}</td>
                   <td><input type="checkbox" aria-label={`${s.name} uses this registration`} checked={m.uses} disabled={other} onChange={(e) => setM(s.id, { uses: e.target.checked })} /></td>
+                  {custom && (
+                    <td>
+                      {m.uses && !other ? (
+                        <div className="r-select"><select aria-label={`${s.name} who enters`} value={m.teams ? (m.independents ? "both" : "teams") : "independents"} onChange={(e) => setM(s.id, { teams: e.target.value !== "independents", independents: e.target.value !== "teams" })}>
+                          <option value="both">Teams and independent drivers</option>
+                          <option value="teams">Teams only</option>
+                          <option value="independents">Independent drivers only</option>
+                        </select></div>
+                      ) : <span style={tdim}>-</span>}
+                    </td>
+                  )}
                   {m.uses && !other ? (
                     <>
                       {anyTeams && <td>{d.endurance ? <span style={tdim}>-</span> : <input className="r-field" disabled={!m.teams} aria-label={`${s.name} most drivers per team`} placeholder="No limit" value={m.limit} onChange={(e) => setM(s.id, { limit: e.target.value })} />}</td>}

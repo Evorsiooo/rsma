@@ -8,13 +8,6 @@ export async function patchRegistration(ev: EventView, sid: string, patch: Parti
   return admin.setRegistration(sid, { ...s, ...patch });
 }
 
-/** Sets who can enter one session: the event's default (null), teams only, or independent drivers only. */
-export async function setSessionEntry(ev: EventView, sid: string, who: "event" | "teams" | "independents", eventTeams: boolean) {
-  const teams = who === "event" ? eventTeams : who === "teams";
-  const independents = who === "teams" ? false : true;
-  return patchRegistration(ev, sid, { teams, independents });
-}
-
 /** The format of an event (one driver per entry, or endurance cars with several drivers) lives on its registrations: every session of every registration takes it. */
 export async function setFormat(ev: EventView, f: { endurance: boolean; carsPerTeam: number; seatsPerCar: number; lock: number | null }) {
   const ids = Object.keys(ev.sessions).filter((id) => ev.sessions[id]?.view.settings);
