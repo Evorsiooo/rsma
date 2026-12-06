@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { classOf, type ChampClass } from "../shared/championships";
 import { carText, fmtPenalty, fmtTime, foldCars, type Row } from "../shared/race";
 import { fmtLive } from "./ui";
 
@@ -22,10 +23,12 @@ interface Props {
   modeLabel?: (r: Row) => string;
   /** Usernames of active driver radio listeners. */
   onRadio?: string[];
+  /** The classes of the event's championship; adds a Class column when there are some. */
+  classes?: ChampClass[];
 }
 
 /** Timing table shared by the steward and team panels. */
-export function TimingTable({ rows: all, now, selId, onSelect, bestFinal, mine, modeLabel, onRadio }: Props) {
+export function TimingTable({ rows: all, now, selId, onSelect, bestFinal, mine, modeLabel, onRadio, classes }: Props) {
   // Endurance: the car comes first (team and car), then the person driving it.
   const endurance = all.some((r) => r.entry);
   // The other drivers' times of a car are folded under the car's row until its tag is pressed.
@@ -50,6 +53,7 @@ export function TimingTable({ rows: all, now, selId, onSelect, bestFinal, mine, 
               <th className="is-left" style={{ width: 100 }}>Plate</th>
               <th className="is-left">Team</th>
               <th className="is-left">Car</th>
+              {classes?.length ? <th className="is-left" style={{ width: 90 }}>Class</th> : null}
             </>
           )}
           <th className="is-left" style={{ width: 80 }}>Status</th>
@@ -118,6 +122,7 @@ export function TimingTable({ rows: all, now, selId, onSelect, bestFinal, mine, 
                 <td className="is-left" style={{ color: "var(--r-red)" }}>{r.plate}</td>
                 <td className="is-left" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{r.teamName ?? ""}</td>
                 <td className="is-left" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{r.car ?? ""}</td>
+                {classes?.length ? <td className="is-left" style={{ color: "var(--r-text-dim)" }}>{classOf(classes, r.car) ?? ""}</td> : null}
               </>
             )}
             <td className="is-left" style={{ color: STATUS_COLOR[r.status] }}>{STATUS_TEXT[r.status]}</td>

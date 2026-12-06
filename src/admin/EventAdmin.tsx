@@ -385,6 +385,10 @@ function SettingsTab({ race, reload }: { race: AdminRace; reload: () => void }) 
   const [steward, setSteward] = useState("");
   const [expires, setExpires] = useState(() => toInput(race.expiresAt));
   const [del, setDel] = useState(false);
+  const [champs, setChamps] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    admin.championships().then(setChamps, () => setChamps([]));
+  }, []);
   const patch = async (p: Parameters<typeof admin.patchRace>[1]) => {
     const r = await admin.patchRace(race.id, p);
     if (!r.ok) return say(r.error);
@@ -417,6 +421,13 @@ function SettingsTab({ race, reload }: { race: AdminRace; reload: () => void }) 
           <Row label="Visible until">
             <input className="r-field r-fill" style={{ colorScheme: "dark" }} type="datetime-local" aria-label="Visible until" value={expires} onChange={(e) => setExpires(e.target.value)} />
             <button className="r-btn" style={{ width: 100 }} disabled={!Number.isFinite(at) || at === race.expiresAt} onClick={() => patch({ expiresAt: at })}>Save</button>
+          </Row>
+          <Row label="Championship">
+            <div className="r-select r-fill">
+              <select aria-label="Championship" value={race.championshipId} onChange={(e) => patch({ championshipId: e.target.value })}>
+                {champs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
           </Row>
         </div>
       </div>

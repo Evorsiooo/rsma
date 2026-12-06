@@ -3,6 +3,7 @@ import type { EventView, GroupStatus, RegKind, RegSettings, RegSummary, Registra
 import type { TeamRole } from "../shared/teams";
 import type { AdminRace, AdminTeam, AdminUser, Me, MyTeam, RaceSummary, Role, SessionInfo, SessionType, SystemInfo, Team } from "../shared/types";
 import type { StandingsData, PointsConfig, ResultRow } from "../shared/standings";
+import type { Championship } from "../shared/championships";
 import type { Command } from "../shared/commands";
 import type { TrackGeometry, TrackInfo, TrackListItem } from "../shared/track";
 import type { RaceState } from "../shared/race";
@@ -28,7 +29,7 @@ export const api = {
   races: () => get<RaceSummary[]>("/api/races"),
   pastRaces: () => get<RaceSummary[]>("/api/races/past"),
   teams: () => get<Team[]>("/api/teams"),
-  standings: () => get<StandingsData>("/api/standings"),
+  standings: (championship?: string) => get<StandingsData>(`/api/standings${championship ? `?championship=${encodeURIComponent(championship)}` : ""}`),
   track: (id: string) => get<TrackInfo>(`/api/tracks/${id}`),
 };
 
@@ -89,7 +90,7 @@ export const admin = {
   races: () => get<AdminRace[]>("/api/admin/races"),
   deleteRace: (id: string) => send("DELETE", `/api/admin/races/${id}`),
   createRace: (name: string, expiresAt: number) => send("POST", "/api/admin/races", { name, expiresAt }),
-  patchRace: (id: string, patch: { name?: string; expiresAt?: number; status?: "active" | "archived"; trackId?: string | null }) =>
+  patchRace: (id: string, patch: { name?: string; expiresAt?: number; status?: "active" | "archived"; trackId?: string | null; championshipId?: string }) =>
     send("PATCH", `/api/admin/races/${id}`, patch),
   addSteward: (raceId: string, username: string) => send("POST", `/api/admin/races/${raceId}/stewards`, { username }),
   removeSteward: (raceId: string, userId: string) => send("DELETE", `/api/admin/races/${raceId}/stewards/${userId}`),
@@ -108,7 +109,12 @@ export const admin = {
   setRegistration: (sessionId: string, s: RegSettings) => send("PUT", `/api/admin/sessions/${sessionId}/registration`, s),
   clearRegistration: (sessionId: string) => send("DELETE", `/api/admin/sessions/${sessionId}/registration`),
   moveRegistrationRoot: (sessionId: string, to: string) => send("POST", `/api/admin/sessions/${sessionId}/registration/root`, { to }),
-  standings: () => get<StandingsData & { teams: string[] }>("/api/admin/standings"),
+  standings: (championship?: string) => get<StandingsData & { teams: string[] }>(`/api/admin/standings${championship ? `?championship=${encodeURIComponent(championship)}` : ""}`),
+  championships: () => get<Championship[]>("/api/admin/championships"),
+  createChampionship: (name: string) => send("POST", "/api/admin/championships", { name }),
+  renameChampionship: (id: string, name: string) => send("PATCH", `/api/admin/championships/${id}`, { name }),
+  deleteChampionship: (id: string) => send("DELETE", `/api/admin/championships/${id}`),
+  saveClasses: (id: string, classes: { id?: string; name: string; cars: { name: string; insurance: string }[] }[]) => send("PUT", `/api/admin/championships/${id}/classes`, { classes }),
   setPoints: (c: PointsConfig) => send("PUT", "/api/admin/standings/config", c),
   createEvent: (e: object) => send("POST", "/api/admin/standings/events", e),
   saveEvent: (id: string, e: object) => send("PUT", `/api/admin/standings/events/${id}`, e),

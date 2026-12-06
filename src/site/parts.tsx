@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { classOf, type ChampClass } from "../../shared/championships";
 import { Link } from "react-router-dom";
 import type { Flag, Row } from "../../shared/race";
 import { carText, fmtPenalty, fmtTime, foldCars } from "../../shared/race";
@@ -119,7 +120,7 @@ const STATUS: Record<Row["status"], { text: string; cls: string }> = {
 };
 
 /** Classification table of the live timing page: finished runs ranked, then on stage, queued, DNF. */
-export function ResultsTable({ rows: all, mine, points }: { rows: Row[]; mine?: (r: Row) => boolean; points?: Map<string, number> }) {
+export function ResultsTable({ rows: all, mine, points, classes }: { rows: Row[]; mine?: (r: Row) => boolean; points?: Map<string, number>; classes?: ChampClass[] }) {
   // Endurance: other drivers' times of a car are folded under the car's row until it is opened.
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const { rows, hidden } = foldCars(all, open);
@@ -146,6 +147,7 @@ export function ResultsTable({ rows: all, mine, points }: { rows: Row[]; mine?: 
               <th>Plate</th>
               {teams && <th>Team</th>}
               {cars && <th>Car</th>}
+              {classes?.length ? <th>Class</th> : null}
             </>
           )}
           <th>Status</th>
@@ -186,6 +188,7 @@ export function ResultsTable({ rows: all, mine, points }: { rows: Row[]; mine?: 
                 <td>{r.plate}</td>
                 {teams && <td>{r.teamName ?? ""}</td>}
                 {cars && <td>{r.car ?? ""}</td>}
+                {classes?.length ? <td>{classOf(classes, r.car) ?? ""}</td> : null}
               </>
             )}
             <td><span className={`st ${STATUS[r.status].cls}`}>{STATUS[r.status].text}</span></td>

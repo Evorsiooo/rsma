@@ -12,6 +12,7 @@ import { regSessionsOf, syncRegistered, syncSessions } from "./stage";
 import { aiVoiceOn, issueCode, revokeCode, setAiVoice, setTokenMode, tokenMode } from "./access-codes";
 import { mountTracksAdmin } from "./tracks";
 import { mountStandingsAdmin } from "./standings";
+import { mountChampionshipsAdmin } from "./championships";
 import { formatDiscordStewardMessage, getDiscordWebhook, sendDiscordWebhook, setDiscordWebhook } from "./discord";
 import { pruneStatements } from "./entries";
 import { clearStatements, mountSessionResults } from "./session-results";
@@ -62,6 +63,7 @@ const cleanName = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 60)
 export const cleanUsername = (v: unknown) => (typeof v === "string" && /^[A-Za-z0-9_]{3,20}$/.test(v.trim()) ? v.trim() : "");
 
 mountStandingsAdmin(admin, guard("races") as MiddlewareHandler);
+mountChampionshipsAdmin(admin, guard("races") as MiddlewareHandler);
 mountSessionResults(admin, guard("races") as MiddlewareHandler);
 mountTracksAdmin(admin, guard("races") as MiddlewareHandler);
 
@@ -180,7 +182,7 @@ admin.put("/users/:id/roles", guard("users"), async (c) => {
 
 async function loadRaces(env: AdminEnv): Promise<AdminRace[]> {
   const { results } = await env.DB.prepare(
-    "SELECT id, name, status, expires_at AS expiresAt, track_id AS trackId FROM races ORDER BY status ASC, expires_at DESC",
+    "SELECT id, name, status, expires_at AS expiresAt, track_id AS trackId, championship_id AS championshipId FROM races ORDER BY status ASC, expires_at DESC",
   ).all<Omit<AdminRace, "stewards" | "sessions">>();
   const sessions = await sessionsOf(env.DB, results.map((r) => r.id));
   const stew = (
@@ -207,7 +209,7 @@ admin.post("/races", guard("races"), async (c) => {
 
 admin.patch("/races/:id", guard("races"), async (c) => {
   const id = c.req.param("id");
-  const body = (await c.req.json().catch(() => ({}))) as { name?: unknown; expiresAt?: unknown; status?: unknown; trackId?: unknown };
+  const body = (await c.req.json().catch(() => ({}))) as { name?: unknown; expiresAt?: unknown; status?: unknown; trackId?: unknown; championshipId?: unknown };
   const sets: string[] = [];
   const vals: unknown[] = [];
   if (body.name !== undefined) {
@@ -231,6 +233,11 @@ admin.patch("/races/:id", guard("races"), async (c) => {
     if (body.trackId !== null && (typeof body.trackId !== "string" || !(await c.env.DB.prepare("SELECT 1 FROM tracks WHERE id = ?").bind(body.trackId).first()))) return c.json({ error: "invalid" }, 400);
     sets.push("track_id = ?");
     vals.push(body.trackId);
+  }
+  if (body.championshipId !== undefined) {
+    if (typeof body.championshipId !== "string" || !(await c.env.DB.prepare("SELECT 1 FROM championships WHERE id = ?").bind(body.championshipId).first())) return c.json({ error: "invalid" }, 400);
+    sets.push("championship_id = ?");
+    vals.push(body.championshipId);
   }
   if (!sets.length) return c.json({ error: "invalid" }, 400);
   const res = await c.env.DB.prepare(`UPDATE races SET ${sets.join(", ")} WHERE id = ?`).bind(...vals, id).run();

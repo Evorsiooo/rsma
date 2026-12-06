@@ -1,4 +1,5 @@
 import type { TeamRole } from "./teams";
+import type { ChampClass } from "./championships";
 
 export type SessionType = "practice" | "timed" | "race";
 
@@ -34,6 +35,9 @@ export interface RaceSummary {
   ended: boolean;
   /** The saved track the event runs on (GET /api/tracks/:id), if one is picked. */
   trackId: string | null;
+  /** The championship its events score in, and that championship's classes (filled by the public race routes). */
+  championshipId?: string;
+  classes?: ChampClass[];
 }
 
 export type Role = "admin" | "users" | "races" | "steward";
@@ -90,6 +94,7 @@ export interface AdminRace {
   status: "active" | "archived";
   expiresAt: number;
   trackId: string | null;
+  championshipId: string;
   sessions: SessionSummary[];
   stewards: { id: string; username: string }[];
 }

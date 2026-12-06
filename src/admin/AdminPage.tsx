@@ -13,7 +13,7 @@ import { dateFmt, say } from "./common";
 import { CodeDialog, useTokenMode } from "../access";
 
 type Tab = "events" | "standings" | "teams" | "users" | "system";
-const TAB_LABEL: Record<Tab, string> = { events: "Events", standings: "Standings", teams: "Teams", users: "Users", system: "System" };
+const TAB_LABEL: Record<Tab, string> = { events: "Events", standings: "Championships", teams: "Teams", users: "Users", system: "System" };
 
 const ROLE_LABEL: Record<Role, string> = { admin: "Admin", users: "Users", races: "Races", steward: "Steward" };
 

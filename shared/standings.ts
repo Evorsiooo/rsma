@@ -1,5 +1,7 @@
 /** Championship standings: points per event from finishing order (or, for timed events, from the gap to the fastest time), summed per driver and per team. */
 
+import type { Championship } from "./championships.ts";
+
 export type ScoringMode = "position" | "window";
 
 export interface PointsConfig {
@@ -28,6 +30,8 @@ export interface ResultRow {
   car?: string | null;
   /** Who drove the car, in stint order. The points are split equally between these drivers. */
   drivers?: Stint[];
+  /** The class of the car, when its championship has classes and lists the car. */
+  class?: string | null;
   teamId: string | null;
   teamName: string | null;
   /** Run time; not kept for every past event. */
@@ -53,7 +57,17 @@ export interface ChampEvent {
 
 export interface StandingsData {
   config: PointsConfig;
+  /** Every championship, and the one these events belong to. */
+  championships: Championship[];
+  championship: string;
   events: ChampEvent[];
+}
+
+/** The events with only the rows of one class, placed again from first: each class has its own winner. */
+export function forClass(events: ChampEvent[], cls: string): ChampEvent[] {
+  return events
+    .map((e) => ({ ...e, results: [...e.results].sort((a, b) => a.position - b.position).filter((r) => r.class === cls).map((r, i) => ({ ...r, position: i + 1 })) }))
+    .filter((e) => e.results.length > 0);
 }
 
 export const cleanUsername = (v: unknown): string => (typeof v === "string" && /^[A-Za-z0-9_]{3,20}$/.test(v.trim()) ? v.trim() : "");
