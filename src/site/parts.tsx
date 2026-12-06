@@ -18,6 +18,21 @@ export function Box({ title, right, children, className }: { title: ReactNode; r
   );
 }
 
+/** The page title strip: the event's name, with its status and actions at the right end. One per page. */
+export function Title({ children, end }: { children: ReactNode; end?: ReactNode }) {
+  return (
+    <div className="title">
+      <h1>{children}</h1>
+      {end != null && <span className="end">{end}</span>}
+    </div>
+  );
+}
+
+/** A status word in bold, green (good), yellow (waiting) or red (refused). */
+export function Tone({ tone, children }: { tone?: "green" | "yellow" | "red"; children: ReactNode }) {
+  return <b className={tone ? `tone-${tone}` : undefined}>{children}</b>;
+}
+
 /** Box body. `flush` for tables (scrolls sideways on narrow screens), `top` adds a dotted rule above. */
 export function Bd({ flush, top, bar, style, children }: { flush?: boolean; top?: boolean; bar?: boolean; style?: React.CSSProperties; children: ReactNode }) {
   return (

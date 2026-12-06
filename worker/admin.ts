@@ -200,13 +200,8 @@ admin.post("/races", guard("races"), async (c) => {
   const now = Date.now();
   if (!name || !Number.isFinite(expiresAt) || expiresAt <= now) return c.json({ error: "invalid" }, 400);
   const id = `race_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
-  // A new event starts with one timed event session running until it expires; edit or add sessions afterwards.
-  await c.env.DB.batch([
-    c.env.DB.prepare("INSERT INTO races (id, name, status, expires_at, created_at) VALUES (?, ?, 'active', ?, ?)").bind(id, name, expiresAt, now),
-    c.env.DB.prepare(
-      "INSERT INTO sessions (id, race_id, name, type, position, starts_at, ends_at, created_at) VALUES (?, ?, 'Timed event', 'timed', 0, ?, ?, ?)",
-    ).bind(newSessionId(), id, now, expiresAt, now),
-  ]);
+  // A new event has no sessions: add them from the event's Sessions tab.
+  await c.env.DB.prepare("INSERT INTO races (id, name, status, expires_at, created_at) VALUES (?, ?, 'active', ?, ?)").bind(id, name, expiresAt, now).run();
   return c.json({ id });
 });
 
@@ -286,9 +281,9 @@ admin.delete("/races/:id/stewards/:uid", guard("races"), async (c) => {
 
 // ---- Sessions -------------------------------------------------------------
 
-/** Next default name: "Practice 3", or "Timed event" for the first of that type. */
+/** Next default name: "Practice 3", or "Time trial" for the first of that type. */
 async function defaultName(env: AdminEnv, raceId: string, type: SessionType) {
-  const label = type === "practice" ? "Practice" : type === "timed" ? "Timed event" : "Race";
+  const label = type === "practice" ? "Practice" : type === "timed" ? "Time trial" : "Race";
   const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM sessions WHERE race_id = ? AND type = ?").bind(raceId, type).first<{ n: number }>())?.n ?? 0;
   return type === "practice" || n > 0 ? `${label} ${n + 1}` : label;
 }

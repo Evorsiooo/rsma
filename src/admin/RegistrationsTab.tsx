@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { carName, driverUnit, inGroup, lineupLine, spotsLine, statusText, CUT_LABEL, REG_KIND_LABEL, REG_KINDS, type Car, type GroupStatus, type RegKind, type Registration, type RegistrationView } from "../../shared/registration";
+import { carName, driverUnit, inGroup, lineupLine, spotsLine, statusText, CUT_LABEL, REG_KIND_LABEL, REG_KIND_PLURAL, REG_KINDS, type Car, type GroupStatus, type RegKind, type Registration, type RegistrationView } from "../../shared/registration";
 import type { AdminRace } from "../../shared/types";
 import { api, attendanceApi, registrationApi } from "../api";
 import { ATTENDANCE_LABEL, type AttendanceStatus, type AttendanceView } from "../../shared/attendance";
@@ -63,7 +63,7 @@ export function RegistrationsTab({ races }: { races: AdminRace[] }) {
             <tbody>
               {REG_KINDS.map((k) => (
                 <tr key={k}>
-                  <td className="is-left">{k === "driver" && view.settings?.endurance ? "Cars" : `${REG_KIND_LABEL[k]}s`}</td>
+                  <td className="is-left">{k === "driver" && view.settings?.endurance ? "Cars" : REG_KIND_PLURAL[k]}</td>
                   <td>{spotsLine(view.counts[k], k === "driver" ? (view.settings?.endurance ? driverUnit(view.settings) : "") : "")}</td>
                 </tr>
               ))}
@@ -110,7 +110,7 @@ function AttendancePanel({ group, root }: { group: RegistrationView["group"]; ro
         </div>
       )}
       {v && !v.enabled && <div className="r-empty">This session does not take attendance.</div>}
-      {v?.enabled && v.rows.length === 0 && <div className="r-empty">No driver is In for this session.</div>}
+      {v?.enabled && v.rows.length === 0 && <div className="r-empty">No driver is accepted for this session.</div>}
       {v?.enabled && v.rows.length > 0 && (
         <table className="r-table">
           <thead>
@@ -298,7 +298,7 @@ function CarsSection({ view, sid, act }: { view: RegistrationView; sid: string; 
                 <td className="is-left" style={clip}>{c.teamName}</td>
                 <td className="is-left" style={clip}>{carName(c)}</td>
                 <td className="is-left" style={clip}>{c.drivers.length ? `${c.drivers.map((d) => (d.race ? d.username : `${d.username} (reserve)`)).join(", ")}` : <span style={dim}>No drivers</span>}</td>
-                <td>{c.drivers.length === 0 ? CUT_LABEL.waitlist : c.cut === "waitlist" && c.waitPos ? `Waiting, position ${c.waitPos}` : c.cut === "in" ? "In" : "Waiting"}</td>
+                <td>{c.drivers.length === 0 ? CUT_LABEL.waitlist : c.cut === "waitlist" && c.waitPos ? `Waiting #${c.waitPos}` : c.cut === "in" ? "Accepted" : "Waiting"}</td>
                 <td style={{ padding: 2 }}>
                   <div className="r-grid" style={{ ["--cols" as string]: 2 }}>
                     <button className="r-cell" onClick={() => setEdit(c)}>Edit</button>

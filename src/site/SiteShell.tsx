@@ -18,7 +18,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
   // The tab carries the team's name; several teams share "My Teams". A long name is cut short, the full name is its tooltip.
   const teamLabel = me && me.memberships.length === 1 ? me.memberships[0].name : "My Teams";
   // Team session registration belongs to the My Team tab; timing pages to Home.
-  const onTeam = pathname.startsWith("/my-team") || /^\/(session|race)\/[^/]+\/register$/.test(pathname);
+  const onTeam = pathname.startsWith("/my-team");
   const tab = (to: string, label: ReactNode, on?: boolean, cls?: string, title?: string) => (
     <NavLink to={to} end title={title} className={({ isActive }) => `${cls ?? ""}${(on ?? isActive) ? " on" : ""}`}>
       {label}
@@ -56,7 +56,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
         <div className="chk" />
         <nav className="tabs">
           {tab("/", "Home", pathname === "/" || pathname.startsWith("/race/") || (pathname.startsWith("/session/") && !onTeam))}
-          {tab("/schedule", "Schedule")}
+          {tab("/schedule", "Schedule", pathname === "/schedule" || pathname.startsWith("/event/"))}
           {tab("/standings", "Standings", pathname.startsWith("/standings"))}
           {tab("/driver-registration", "Become a Driver")}
           {!owner && tab("/team-registration", "Team Registration")}

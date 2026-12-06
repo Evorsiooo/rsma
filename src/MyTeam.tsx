@@ -99,7 +99,7 @@ export function MyTeamPage() {
                       <td>{race.name}</td>
                       <td className="mute">{st.text}</td>
                       <td className="n">
-                        {st.phase === "upcoming" ? null : <Link className={`btn sm${st.phase === "open" ? " pri" : ""}`} to={`/race/${race.id}/register`}>{st.phase === "open" ? "Register drivers" : "View"}</Link>}
+                        {st.phase === "upcoming" ? null : <Link className={`btn sm${st.phase === "open" ? " pri" : ""}`} to={`/event/${race.id}`}>{st.phase === "open" ? "Register drivers" : "View"}</Link>}
                       </td>
                     </tr>
                   );

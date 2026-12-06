@@ -67,7 +67,8 @@ app.get("/api/health", async (c) => {
 });
 
 // Public: races that are active and not expired.
-app.get("/api/races", async (c) => c.json(await loadRaces(c.env.DB, "WHERE status = 'active' AND expires_at > ?1 ORDER BY expires_at ASC")));
+// An event without sessions is a draft: staff see it in the admin, the public does not.
+app.get("/api/races", async (c) => c.json((await loadRaces(c.env.DB, "WHERE status = 'active' AND expires_at > ?1 ORDER BY expires_at ASC")).filter((r) => r.sessions.length > 0)));
 
 // Public: archived or expired races, newest first. Their results stay readable.
 app.get("/api/races/past", async (c) =>

@@ -334,7 +334,7 @@ function Races() {
   );
 }
 
-const TYPE_LABEL: Record<SessionType, string> = { practice: "Practice", timed: "Timed event", race: "Race" };
+const TYPE_LABEL: Record<SessionType, string> = { practice: "Practice", timed: "Time trial", race: "Race" };
 
 function SessionsDialog({ race, onChange, onClose }: { race: AdminRace; onChange: () => void; onClose: () => void }) {
   const [form, setForm] = useState<{ session?: SessionSummary } | null>(null);
@@ -444,7 +444,7 @@ function SessionForm({ race, session, onDone, onClose }: { race: AdminRace; sess
         <div className="r-select">
           <select aria-label="Type" value={type} onChange={(e) => setType(e.target.value as SessionType)}>
             <option value="practice">Practice</option>
-            <option value="timed">Timed event</option>
+            <option value="timed">Time trial</option>
             <option value="race">Race</option>
           </select>
         </div>
@@ -474,7 +474,7 @@ function SessionForm({ race, session, onDone, onClose }: { race: AdminRace; sess
           <span className="r-label">Starting grid from</span>
           <div className="r-select">
             <select aria-label="Starting grid from" value={grid} onChange={(e) => setGrid(e.target.value)}>
-              <option value="auto">Automatic (latest timed event before this race)</option>
+              <option value="auto">Automatic (latest time trial before this race)</option>
               <option value="none">No starting grid</option>
               {race.sessions.filter((o) => o.id !== session.id).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </select>

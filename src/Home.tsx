@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { classify, fmtTime, type Row } from "../shared/race";
-import { regPhase, type RegSummary } from "../shared/registration";
+import { regPhase, statusText, statusTone, type RegSummary, type Registration } from "../shared/registration";
 import type { RaceSummary, SessionSummary } from "../shared/types";
 import { api, registrationApi } from "./api";
 import { useBootData } from "./Layouts";
 import { useMe } from "./me";
-import { ownedTeams, registerPath } from "./regUi";
-import { Bd, Box } from "./site/parts";
+import { eventPath, ownedTeams } from "./regUi";
+import { Bd, Box, Tone } from "./site/parts";
 import { useClock } from "./ui";
 
 const AUTH_ERRORS: Record<string, string> = {
@@ -52,7 +52,7 @@ function About() {
     <Box title="About the RSMA">
       <Bd>
         <p style={{ marginBottom: 6 }}>
-          The Ro-State Motorsport Association runs rally and time-trial events in Roblox. Teams register their drivers for each session and have reserved slots, and drivers without a team can register too.
+          The Ro-State Motorsport Association runs rally and time-trial events in Roblox. Teams register their drivers for each event and have reserved spots, and drivers without a team can register too.
         </p>
         <div className="bar">
           {owned.length > 0 ? (
@@ -102,14 +102,13 @@ function LiveNow({ races }: { races: RaceSummary[] }) {
 
 /** The next session that has not started, with a Register button while its registration is open. */
 function NextEvent({ races, regs }: { races: RaceSummary[]; regs: RegSummary[] }) {
-  const { me } = useMe();
   const now = Date.now();
   const next = races
     .flatMap((race) => race.sessions.filter((s) => s.startsAt > now).map((session) => ({ race, session })))
     .sort((a, b) => a.session.startsAt - b.session.startsAt)[0];
   if (!next) return null;
-  const reg = regs.find((r) => r.sessionId === next.session.id);
-  const open = !!reg && regPhase(reg, now) === "open";
+  const ofEvent = regs.filter((r) => next.race.sessions.some((s) => s.id === r.sessionId));
+  const open = ofEvent.some((r) => regPhase(r, now) === "open");
   return (
     <Box title="Next Event">
       <Bd>
@@ -120,10 +119,60 @@ function NextEvent({ races, regs }: { races: RaceSummary[]; regs: RegSummary[] }
             <span className="mute">{when.format(next.session.startsAt)}</span>
           </span>
           <span className="bar">
-            {open && <Link className="btn pri" to={registerPath(me, next.race.id)}>Register</Link>}
+            {ofEvent.length > 0 && <Link className={`btn${open ? " pri" : ""}`} to={eventPath(next.race.id)}>{open ? "Register" : "Event page"}</Link>}
             <Link className="btn" to={`/session/${next.session.id}`}>Timing</Link>
           </span>
         </div>
+      </Bd>
+    </Box>
+  );
+}
+
+/** The events the signed-in user is registered for, with where they stand and the next action. Shown only when there is one. */
+function YourEntries({ races, regs }: { races: RaceSummary[]; regs: RegSummary[] }) {
+  const { me } = useMe();
+  const [rows, setRows] = useState<{ race: RaceSummary; self: Registration; attend: string | null }[]>([]);
+  const ids = races.filter((r) => !r.ended && r.sessions.some((s) => regs.some((g) => g.sessionId === s.id))).map((r) => r.id).join(",");
+  useEffect(() => {
+    if (!me || !ids) return setRows([]);
+    let live = true;
+    Promise.all(ids.split(",").map((id) => registrationApi.event(id).catch(() => null))).then((evs) => {
+      if (!live) return;
+      const now = Date.now();
+      setRows(
+        evs.flatMap((ev) =>
+          ev
+            ? [...new Set(Object.values(ev.sessions).map((v) => v.root))].flatMap((root) => {
+                const v = ev.sessions[root]?.view;
+                if (!v?.self) return [];
+                const open = ev.race.sessions.find((s) => ev.sessions[s.id]?.root === root && ev.sessions[s.id].view.settings?.attendance && s.endsAt > now && now >= s.startsAt - ev.sessions[s.id].view.settings!.attendanceOpens * 60000);
+                return [{ race: ev.race, self: v.self, attend: v.self.kind === "driver" && v.self.cut === "in" && open ? open.id : null }];
+              })
+            : [],
+        ),
+      );
+    });
+    return () => {
+      live = false;
+    };
+  }, [me?.id, ids]);
+  if (rows.length === 0) return null;
+  return (
+    <Box title="Your entries">
+      <Bd flush>
+        <table className="t">
+          <tbody>
+            {rows.map(({ race, self, attend }) => (
+              <tr key={`${race.id}:${self.userId}:${self.kind}`}>
+                <td><b>{race.name}</b></td>
+                <td><Tone tone={statusTone(self.cut)}>{statusText(self)}</Tone></td>
+                <td className="n">
+                  {attend && <Link className="btn sm pri" to={`/attend/${attend}`}>Confirm attendance</Link>} <Link className="btn sm" to={eventPath(race.id)}>Event page</Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </Bd>
     </Box>
   );
@@ -200,6 +249,7 @@ export function Home() {
       {authError && <div className="err">{authError}</div>}
       <About />
       <LiveNow races={races} />
+      <YourEntries races={races} regs={regs} />
       <NextEvent races={races} regs={regs} />
       <Box title="Events">
         <Bd flush>{races.length === 0 ? <div className="bd note">No active events.</div> : <EventRows races={races} label="Timing" primary until />}</Bd>

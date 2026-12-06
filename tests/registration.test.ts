@@ -73,8 +73,8 @@ test("waiting list is in registration order and moves up when someone ahead leav
 });
 
 test("wording", () => {
-  assert.equal(statusText({ cut: "waitlist", waitPos: 2 }), "Waiting, position 2");
-  assert.equal(statusText({ cut: "in", waitPos: null }), "In");
+  assert.equal(statusText({ cut: "waitlist", waitPos: 2 }), "Waiting #2");
+  assert.equal(statusText({ cut: "in", waitPos: null }), "Accepted");
   assert.equal(spotsLine({ spots: 10, taken: 8, waiting: 0, held: 1 }), "8 of 10 taken, 1 held for factory teams, 1 free");
   assert.equal(spotsLine({ spots: 4, taken: 4, waiting: 2, held: 0 }), "4 of 4 taken, 2 waiting");
   assert.match(fullNotice({ spots: 4, taken: 4, waiting: 2, held: 0 }, "driver")!, /position 3/);

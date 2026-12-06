@@ -1,18 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Navigate, useParams } from "react-router-dom";
-import { carName, CUT_LABEL, driverUnit, fullNotice, GROUP_URL, lineupLine, moveRank, orderRule, REG_KIND_LABEL, REG_KINDS, spotsLine, statusText, type Car, type EventView, type RegistrationView, type RegTeam } from "../shared/registration";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, Navigate, useParams } from "react-router-dom";
+import { eventStatus } from "../shared/event-status";
+import { carName, CUT_LABEL, driverUnit, fullNotice, GROUP_URL, inGroup, lineupLine, moveRank, REG_KIND_LABEL, REG_KIND_PLURAL, REG_KINDS, sessionStatusText, spotsLine, statusText, statusTone, type Car, type EventView, type RegistrationView, type RegTeam } from "../shared/registration";
 import { PANEL_ROLES, hasAny } from "../shared/teams";
 import type { SessionSummary } from "../shared/types";
+import { startSignIn, useTokenMode } from "./access";
 import { api, registrationApi } from "./api";
+import { useMe } from "./me";
 import { NotFound } from "./NotFound";
-import { Bd, Box } from "./site/parts";
-import { toast } from "./ui";
+import { Bd, Box, Title, Tone } from "./site/parts";
+import { Dialog, toast } from "./ui";
 
 const ERRORS: Record<string, string> = {
   not_open: "Registration is not open.",
   taken: "Already registered, by another team or as an independent.",
   not_member: "That person is not in this team.",
-  wrong_role: "Drivers need the Driver role, employees a staff role.",
+  wrong_role: "Drivers need the Driver role, team staff a staff role.",
   no_such_roblox_user: "No Roblox user with that name.",
   lookup_failed: "Could not reach Roblox. Try again in a moment.",
   invalid: "Invalid value.",
@@ -24,13 +27,20 @@ const ERRORS: Record<string, string> = {
   in_other_car: "A driver can only be in one car.",
   lineup_locked: "Lineups are locked. Ask the stewards to change them.",
   not_found: "That car no longer exists.",
+  rate_limited: "Too many requests. Try again in a few minutes.",
+  invalid_username: "Enter your Roblox username.",
+  invalid_discord: "Enter your Discord username.",
+  group_required: "Tick the box to confirm you are in the group or have sent a join request.",
+  independents_closed: "Independent drivers cannot register for this event.",
   forbidden: "Not allowed.",
   unauthorized: "You are signed out. Sign in again.",
   network: "Could not reach the server. Check your connection.",
 };
 const say = (e: string) => toast(ERRORS[e] ?? "Request failed.");
 
-const fmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+/** Every time on the registration pages carries its time zone. */
+const fmt = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
+const clockFmt = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
 
 type Res = { ok: true; data?: unknown } | { ok: false; error: string };
 /**
@@ -44,14 +54,20 @@ export function RegisterRedirect() {
   const { id = "" } = useParams();
   const [to, setTo] = useState<string | null | undefined>(undefined);
   useEffect(() => {
-    api.session(id).then((i) => setTo(`/race/${i.race.id}/register`), () => setTo(null));
+    api.session(id).then((i) => setTo(`/event/${i.race.id}`), () => setTo(null));
   }, [id]);
   if (to === null) return <NotFound />;
   return to ? <Navigate to={to} replace /> : null;
 }
 
-/** /race/:id/register: a team registers its people once for the event; limited sessions are chosen per session. */
-export function EventRegistration() {
+/** Old event registration address: forward to the event's page. */
+export function EventRedirect() {
+  const { id = "" } = useParams();
+  return <Navigate to={`/event/${id}`} replace />;
+}
+
+/** /event/:id: the event's key times, the viewer's own registration, and for team managers the team's drivers and cars. */
+export function EventPage() {
   const { id = "" } = useParams();
   const [ev, setEv] = useState<EventView | null | undefined>(undefined);
   // What the boxes show while changes are on their way: key -> wanted state.
@@ -111,58 +127,294 @@ export function EventRegistration() {
   };
 
   if (ev === null) return <NotFound />;
-  if (!ev) return <Box title="Registration"><Bd><div className="note">Loading...</div></Bd></Box>;
+  if (!ev) return <Box title="Event"><Bd><div className="note">Loading...</div></Bd></Box>;
   const race = ev.race;
   const views: Record<string, RegistrationView> = Object.fromEntries(Object.entries(ev.sessions).map(([sid, v]) => [sid, v.view]));
   const mine = Object.entries(ev.sessions).map(([sessionId, v]) => ({ sessionId, root: v.root }));
   const roots = [...new Set(mine.map((g) => g.root))].filter((r) => views[r]?.settings);
   const byId = (sid: string) => race.sessions.find((s) => s.id === sid) as SessionSummary;
-  if (roots.length === 0) return <NotFound />;
+  const now = Date.now();
+  const status = eventStatus(race, roots.map((r) => views[r].settings!), now);
   return (
     <>
-      <div style={{ fontSize: 12 }} className="note">
-        <b style={{ color: "var(--s-ink)" }}>{race.name} · team registration</b>
-      </div>
+      <Title end={<Tone tone={status.tone}>{status.text}</Tone>}>{race.name}</Title>
+      <KeyTimes race={race} roots={roots} mine={mine} views={views} />
       {roots.map((root) => {
         // A session that is over is not registered for any more.
-        const sessions = race.sessions.filter((s) => s.endsAt > Date.now() && mine.some((g) => g.sessionId === s.id && g.root === root)).sort((a, b) => a.startsAt - b.startsAt);
+        const sessions = race.sessions.filter((s) => s.endsAt > now && mine.some((g) => g.sessionId === s.id && g.root === root)).sort((a, b) => a.startsAt - b.startsAt);
         if (sessions.length === 0) return null;
-        return <Group key={root} root={root} sessions={sessions.map((s) => byId(s.id))} views={views} opt={opt} ord={ord} act={act} />;
+        return <Group key={root} root={root} sessions={sessions.map((s) => byId(s.id))} views={views} opt={opt} ord={ord} act={act} reload={reload} many={roots.length > 1} />;
       })}
     </>
   );
 }
 
-function Group({ root, sessions, views, opt, ord, act }: { root: string; sessions: SessionSummary[]; views: Record<string, RegistrationView>; opt: Record<string, boolean>; ord: Record<string, string[]>; act: Act }) {
+/** Registration windows, choice deadlines and the sessions with what each needs from the viewer, all in one table. */
+function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots: string[]; mine: { sessionId: string; root: string }[]; views: Record<string, RegistrationView> }) {
+  const nameOf = (sid: string) => race.sessions.find((s) => s.id === sid)?.name ?? "";
+  const rows: { key: string; item: ReactNode; what: ReactNode; at: string }[] = [];
+  for (const root of roots) {
+    const rv = views[root];
+    const s = rv.settings!;
+    const names = race.sessions.filter((x) => mine.some((g) => g.sessionId === x.id && g.root === root)).map((x) => x.name).join(", ");
+    rows.push({
+      key: `reg:${root}`,
+      item: <b>Registration</b>,
+      what: roots.length > 1 ? names : s.endurance ? "Teams enter cars, staff and guests" : "Teams register drivers, staff and guests",
+      at: rv.phase === "upcoming" ? `Opens ${fmt.format(s.opensAt)}` : rv.phase === "open" ? `Closes ${fmt.format(s.deadline)}` : `Closed ${fmt.format(s.deadline)}`,
+    });
+    if (rv.lineupLock !== null) rows.push({ key: `lock:${root}`, item: <b>Lineups lock</b>, what: "Teams change car lineups until", at: fmt.format(rv.lineupLock) });
+    for (const m of mine.filter((g) => g.root === root)) {
+      const v = views[m.sessionId];
+      if (v?.settings?.teamLimit != null && v.pickUntil != null) {
+        rows.push({ key: `pick:${m.sessionId}`, item: <b>Choose racers</b>, what: `${nameOf(m.sessionId)}: each team fields ${v.settings.teamLimit} of its registered drivers`, at: `Until ${fmt.format(v.pickUntil)}` });
+      }
+    }
+  }
+  const sessions = [...race.sessions].sort((a, b) => a.startsAt - b.startsAt);
+  return (
+    <Box title="Key times">
+      <Bd flush>
+        <table className="t">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Details</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <td>{r.item}</td>
+                <td>{r.what}</td>
+                <td style={{ whiteSpace: "nowrap" }}>{r.at}</td>
+              </tr>
+            ))}
+            {sessions.map((x) => {
+              const link = mine.find((g) => g.sessionId === x.id);
+              const v = views[x.id];
+              const bits = [
+                !link ? "No registration needed" : link.root !== x.id ? `Same entries as ${nameOf(link.root)}` : "Registration required",
+                link && v?.group.find((g) => g.id === x.id)?.teamsOnly ? "Teams only" : "",
+                v?.settings?.teamLimit != null ? `${v.settings.teamLimit} drivers per team` : "",
+                v?.settings?.attendance ? `Confirm attendance from ${clockFmt.format(x.startsAt - v.settings.attendanceOpens * 60000)}` : "",
+              ].filter(Boolean);
+              return (
+                <tr key={x.id}>
+                  <td>{x.name}</td>
+                  <td className="mute">{bits.join(" · ")}</td>
+                  <td style={{ whiteSpace: "nowrap" }}>{fmt.format(x.startsAt)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </Bd>
+      {roots.map((root) => {
+        const rv = views[root];
+        const s = rv.settings!;
+        if (rv.phase === "upcoming") return null;
+        const full = rv.phase === "open" ? fullNotice(rv.counts.driver, s.endurance ? "car" : "driver", { ownReserved: rv.teams.some((t) => t.factory), team: rv.teams.length > 0 }) : null;
+        return (
+          <Bd top key={root}>
+            {REG_KINDS.filter((k) => rv.counts[k].spots > 0).map((k) => (
+              <div key={k}>
+                <b>{k === "driver" && s.endurance ? "Cars" : REG_KIND_PLURAL[k]}:</b> {spotsLine(rv.counts[k])}
+              </div>
+            ))}
+            {s.factoryReserved > 0 && <div className="mute">Each factory team has {s.factoryReserved} reserved {s.endurance ? "car" : "driver"} {s.factoryReserved === 1 ? "spot" : "spots"}.</div>}
+            {full && <div style={{ marginTop: 4 }}><b>{full}</b></div>}
+          </Bd>
+        );
+      })}
+    </Box>
+  );
+}
+
+function Group({ root, sessions, views, opt, ord, act, reload, many }: { root: string; sessions: SessionSummary[]; views: Record<string, RegistrationView>; opt: Record<string, boolean>; ord: Record<string, string[]>; act: Act; reload: () => Promise<unknown>; many: boolean }) {
   const rv = views[root];
-  const s = rv.settings!;
-  const phase = rv.phase;
-  const names = sessions.map((x) => x.name).join(", ");
-  const status = phase === "upcoming" ? `Registration opens ${fmt.format(s.opensAt)}` : phase === "open" ? `Registration open until ${fmt.format(s.deadline)}` : `Registration closed ${fmt.format(s.deadline)}`;
   return (
     <>
-      <Box title={names}>
-        <Bd>{status}</Bd>
-        {phase !== "upcoming" && (
-          <Bd top>
-            {REG_KINDS.filter((k) => rv.counts[k].spots > 0).map((k) => (
-              <div key={k}>{k === "driver" && s.endurance ? "Car" : REG_KIND_LABEL[k]} spots: {spotsLine(rv.counts[k], k === "driver" ? (s.endurance ? driverUnit(s) : "") : "")}</div>
-            ))}
-            {sessions.length > 1 && <div className="mute">One list of spots for {names}. Everyone gets the same result in all of them.</div>}
-            <div className="mute">{orderRule(s)}</div>
-            {phase === "open" && (() => {
-              const n = fullNotice(rv.counts.driver, "driver", { ownReserved: rv.teams.some((t) => t.factory), team: true });
-              return n && <div style={{ marginTop: 6 }}><b>{n}</b></div>;
-            })()}
+      <MyRegistration root={root} sessions={sessions} views={views} act={act} reload={reload} title={many ? `My registration · ${sessions.map((x) => x.name).join(", ")}` : "My registration"} />
+      {rv.phase !== "upcoming" && rv.teams.map((t) => <TeamBox key={t.id} team={t} root={root} sessions={sessions} views={views} opt={opt} ord={ord} act={act} />)}
+    </>
+  );
+}
+
+const groupCheckText = "I have joined the RSMA Roblox group or my request is pending";
+
+/** The viewer's own registration for one registration group: independents register here, everyone else sees where they stand. */
+function MyRegistration({ root, sessions, views, act, reload, title }: { root: string; sessions: SessionSummary[]; views: Record<string, RegistrationView>; act: Act; reload: () => Promise<unknown>; title: string }) {
+  const { me } = useMe();
+  const tokens = useTokenMode();
+  const rv = views[root];
+  const s = rv.settings!;
+  const self = rv.self;
+  const open = rv.phase === "open";
+  const linked = rv.group.length > 1;
+  const indep = linked ? rv.group.some((m) => !m.teamsOnly) : s.independents;
+  const teams = me?.memberships ?? [];
+  const names = teams.map((t) => t.name).join(", ");
+  const [discord, setDiscord] = useState("");
+  const [joined, setJoined] = useState(false);
+  const [username, setUsername] = useState("");
+  const [sent, setSent] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [solo, setSolo] = useState(false);
+  const now = Date.now();
+  const run = async (call: () => Promise<Res>) => {
+    const ok = await act(call);
+    if (ok) await reload();
+    return ok;
+  };
+  const groupCheck = (
+    <label className="plain">
+      <input type="checkbox" checked={joined} onChange={(e) => setJoined(e.target.checked)} /> {groupCheckText}
+    </label>
+  );
+  const car = self?.carId ? rv.cars.find((c) => c.id === self.carId) : null;
+  const carText = self && s.endurance ? (car ? `${carName(car)} · ${self.rank! <= car.seats ? `Race ${self.rank}` : `Reserve ${self.rank! - car.seats}`}` : self.cut === "denied" ? "Denied" : "No car") : null;
+  return (
+    <>
+      <Box title={title}>
+        {self ? (
+          <>
+            <Bd flush>
+              <table className="t">
+                <tbody>
+                  <tr>
+                    <td style={{ width: 170 }}>Registered as</td>
+                    <td><b>{REG_KIND_LABEL[self.kind]}</b> · {self.teamName ?? "Independent"}</td>
+                  </tr>
+                  <tr>
+                    <td>Entry status</td>
+                    <td>
+                      <Tone tone={statusTone(self.cut)}>{statusText(self)}</Tone>
+                      {self.cut === "waitlist" && <span className="mute"> You move up when someone ahead withdraws or is denied.</span>}
+                    </td>
+                  </tr>
+                  {carText && (
+                    <tr>
+                      <td>Car</td>
+                      <td>{carText}</td>
+                    </tr>
+                  )}
+                  {self.kind === "driver" && !s.endurance && sessions.map((x) => (
+                    <tr key={x.id}>
+                      <td>{x.name}</td>
+                      <td>{sessionStatusText(views[x.id]?.self ?? null)}</td>
+                    </tr>
+                  ))}
+                  {sessions.filter((x) => views[x.id]?.settings?.attendance && self.kind === "driver" && self.cut !== "denied").map((x) => {
+                    const sv = views[x.id].settings!;
+                    const opens = x.startsAt - sv.attendanceOpens * 60000;
+                    return (
+                      <tr key={`att:${x.id}`}>
+                        <td>Attendance, {x.name}</td>
+                        <td>
+                          {now >= opens ? <Link className="btn sm pri" to={`/attend/${x.id}`}>Confirm attendance</Link> : <span className="mute">Opens {clockFmt.format(opens)}</span>}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {self.kind === "driver" && (
+                    <tr>
+                      <td>Roblox group</td>
+                      <td>
+                        <label className="plain">
+                          <input type="checkbox" checked={inGroup(self.group)} disabled={!open} onChange={(e) => run(() => registrationApi.selfGroup(root, e.target.checked ? "pending" : "unverified"))} /> {groupCheckText}
+                        </label>
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </Bd>
+            {open && !self.teamId && (
+              <Bd top bar>
+                <button className="btn red" onClick={() => run(() => registrationApi.withdraw(root))}>
+                  {sessions.length > 1 ? `Withdraw from ${sessions.map((x) => x.name).join(" and ")}` : `Withdraw from ${sessions[0]?.name ?? "the event"}`}
+                </button>
+              </Bd>
+            )}
+          </>
+        ) : !me ? (
+          open && indep && tokens ? (
+            sent ? (
+              <Bd>Registered. Staff will contact you on Discord with an access code to sign in.</Bd>
+            ) : (
+              <Bd>
+                <div className="frm">
+                  <label htmlFor="rn">Roblox username</label>
+                  <input id="rn" type="text" style={{ maxWidth: 260 }} maxLength={20} value={username} onChange={(e) => setUsername(e.target.value)} />
+                  <label htmlFor="dn">Discord username</label>
+                  <input id="dn" type="text" style={{ maxWidth: 260 }} maxLength={32} value={discord} onChange={(e) => setDiscord(e.target.value)} />
+                  <span />
+                  {groupCheck}
+                  <span />
+                  <div className="bar">
+                    <button className="btn pri" disabled={!username.trim() || !discord.trim() || !joined} onClick={async () => { if (await run(() => registrationApi.independentRequest(root, username.trim(), discord.trim()))) setSent(true); }}>
+                      Register
+                    </button>
+                    <button className="btn" onClick={() => startSignIn(location.pathname)}>I have an access code</button>
+                  </div>
+                </div>
+              </Bd>
+            )
+          ) : (
+            <Bd bar>
+              <button className="btn pri" onClick={() => startSignIn(location.pathname)}>Sign in</button>
+            </Bd>
+          )
+        ) : open && indep && teams.length > 0 && !solo ? (
+          <Bd bar>
+            <span>Not registered. {teams.length === 1 ? names : "Your teams"} register{teams.length === 1 ? "s" : ""} drivers for each event.</span>
+            <button className="btn" onClick={() => setSolo(true)}>Register as independent</button>
           </Bd>
+        ) : open && indep ? (
+          <Bd>
+            <div className="frm">
+              <label>Status</label>
+              <span>Not registered</span>
+              <label htmlFor="dn">Discord username</label>
+              <input id="dn" type="text" style={{ maxWidth: 260 }} maxLength={32} value={discord} onChange={(e) => setDiscord(e.target.value)} />
+              <span />
+              {groupCheck}
+              <span />
+              <button className="btn pri" style={{ justifySelf: "start" }} disabled={!discord.trim() || !joined} onClick={() => (teams.length > 0 ? setConfirm(true) : run(() => registrationApi.independent(root, discord.trim())))}>
+                Register as independent
+              </button>
+            </div>
+          </Bd>
+        ) : (
+          <Bd>Not registered{teams.length > 0 ? `. ${teams.length === 1 ? names : "Your teams"} register${teams.length === 1 ? "s" : ""} drivers for each event.` : ""}</Bd>
         )}
       </Box>
-      {phase !== "upcoming" &&
-        (rv.teams.length === 0 ? (
-          <Box title="Team Registration"><Bd><div className="note">Only a Team Principal or Sporting Director can register a team.</div></Bd></Box>
-        ) : (
-          rv.teams.map((t) => <TeamBox key={t.id} team={t} root={root} sessions={sessions} views={views} opt={opt} ord={ord} act={act} />)
-        ))}
+      {confirm && (
+        <Dialog
+          title="Register as an independent?"
+          onClose={() => setConfirm(false)}
+          foot={
+            <>
+              <button className="btn" onClick={() => setConfirm(false)}>Cancel</button>
+              <button
+                className="btn pri"
+                onClick={async () => {
+                  setConfirm(false);
+                  await run(() => registrationApi.independent(root, discord.trim()));
+                }}
+              >
+                Register as independent
+              </button>
+            </>
+          }
+        >
+          <p>
+            You are in {names}. Registering as an independent means racing without {teams.length > 1 ? "a team" : "your team"} in this event. {teams.length > 1 ? "Teams register" : `${teams[0].name} registers`} drivers from this page.
+          </p>
+        </Dialog>
+      )}
     </>
   );
 }
@@ -211,36 +463,32 @@ function TeamBox({ team, root, sessions, views, opt, ord, act }: { team: RegTeam
     if (!c) return r.cut === "denied" ? "Denied" : "No car";
     return `${carName(c)} · ${r.rank! <= c.seats ? `Race ${r.rank}` : `Reserve ${r.rank! - c.seats}`}`;
   };
+  const ds = regs.filter((r) => r.kind === "driver");
+  const nIn = ds.filter((r) => r.cut === "in" || r.cut === "out").length;
+  const nWait = ds.filter((r) => r.cut === "waitlist").length;
+  const nDenied = ds.filter((r) => r.cut === "denied").length;
+  const summary = [nIn > 0 ? `${nIn} accepted` : "", nWait > 0 ? `${nWait} waiting` : "", nDenied > 0 ? `${nDenied} denied` : ""].filter(Boolean).join(" · ");
   return (
     <>
-      {!endurance && <Box title={`${team.name} · Drivers`}>
-        <Bd style={{ borderBottom: "1px dotted var(--s-line-l)" }}>
-          {(() => {
-            const ds = regs.filter((r) => r.kind === "driver");
-            const n = (c: string) => ds.filter((r) => r.cut === c || (c === "in" && r.cut === "out")).length;
-            return ds.length > 0 ? <div style={{ marginBottom: 6 }}><b>{ds.length} registered: {n("in")} In{n("waitlist") > 0 ? `, ${n("waitlist")} Waiting` : ""}{n("denied") > 0 ? `, ${n("denied")} Denied` : ""}.</b></div> : null;
-          })()}
-          Registered drivers must {" "}
-          <a href={GROUP_URL} target="_blank" rel="noreferrer">join the RSMA Roblox group</a> (a pending request counts) before the deadline, or they cannot race.
-          {limited.length > 0 && " Where a session limits drivers per team, choose who takes part until its cutoff."}
-        </Bd>
+      {!endurance && <Box title={team.name} right={summary ? <Tone tone={nIn > 0 ? "green" : "yellow"}>{summary}</Tone> : undefined}>
         {drivers.length === 0 ? (
           <Bd><div className="note">No member has the Driver role.</div></Bd>
         ) : (
           <>
-          <Bd top bar>
+          <Bd bar>
             <input type="search" style={{ flex: 1, minWidth: 180 }} placeholder="Search drivers" aria-label="Search drivers" value={find} onChange={(e) => setFind(e.target.value)} />
             {find.trim() && <span className="mute">{shown.length} of {drivers.length}</span>}
+            <span className="mute">Drivers must <a href={GROUP_URL} target="_blank" rel="noreferrer">join the RSMA Roblox group</a> before registration closes.</span>
           </Bd>
           <Bd flush>
             <table className="t">
               <thead>
                 <tr>
                   <th>Driver</th>
-                  <th>Registered</th>
-                  <th>Status</th>
+                  <th>Register</th>
+                  <th>Entry status</th>
                   {limitedCols.map((x) => (
-                    <th key={x.id}>{x.name}</th>
+                    <th key={x.id}>{x.name} (most {views[x.id].settings!.teamLimit})</th>
                   ))}
                 </tr>
               </thead>
@@ -252,13 +500,14 @@ function TeamBox({ team, root, sessions, views, opt, ord, act }: { team: RegTeam
                 )}
                 {shown.map((m) => {
                   const on = shownOn(`driver:${m.id}`, registered(m.id, "driver"));
+                  const row = on ? own(m.id) : undefined;
                   return (
                     <tr key={m.id}>
                       <td>{m.username}</td>
                       <td>
-                        <input type="checkbox" aria-label={`${m.username} registered`} checked={on} disabled={!open} onChange={() => toggle(m, "driver")} />
+                        <input type="checkbox" aria-label={`Register ${m.username}`} checked={on} disabled={!open} onChange={() => toggle(m, "driver")} />
                       </td>
-                      <td>{on && own(m.id) ? (endurance ? carStatus(own(m.id)!) : own(m.id)!.cut === "out" ? "In" : statusText(own(m.id)!)) : ""}</td>
+                      <td>{row ? <Tone tone={statusTone(row.cut)}>{statusText(row)}</Tone> : <span className="mute">Not registered</span>}</td>
                       {limitedCols.map((x) => {
                         const cut = cutIn(x.id, m.id);
                         if (!on || !cut || cut === "waitlist" || cut === "denied") return <td key={x.id} className="mute">{""}</td>;
@@ -268,12 +517,12 @@ function TeamBox({ team, root, sessions, views, opt, ord, act }: { team: RegTeam
                           return (
                             <td key={x.id}>
                               <label className="plain">
-                                <input type="checkbox" checked={set.has(m.id)} disabled={!set.has(m.id) && set.size >= limit} onChange={() => flip(x.id, m.id)} /> Take part
+                                <input type="checkbox" checked={set.has(m.id)} disabled={!set.has(m.id) && set.size >= limit} onChange={() => flip(x.id, m.id)} /> Racing
                               </label>
                             </td>
                           );
                         }
-                        return <td key={x.id}>{cut === "in" ? "Takes part" : CUT_LABEL[cut]}</td>;
+                        return <td key={x.id}>{sessionStatusText({ cut, waitPos: null })}</td>;
                       })}
                     </tr>
                   );
@@ -285,7 +534,7 @@ function TeamBox({ team, root, sessions, views, opt, ord, act }: { team: RegTeam
         )}
         {limited.map((x) => (
           <Bd key={x.id} top>
-            <span className="mute">{x.name}: {sel(x.id).size} of {views[x.id].settings!.teamLimit} drivers take part · choose until {fmt.format(views[x.id].pickUntil!)}</span>
+            <span className="mute">{x.name}: {sel(x.id).size} of {views[x.id].settings!.teamLimit} drivers racing · choose until {fmt.format(views[x.id].pickUntil!)}</span>
           </Bd>
         ))}
       </Box>}
@@ -297,8 +546,8 @@ function TeamBox({ team, root, sessions, views, opt, ord, act }: { team: RegTeam
               <thead>
                 <tr>
                   <th>Person</th>
-                  <th>Role</th>
-                  <th>Registered</th>
+                  <th>Type</th>
+                  <th>Register</th>
                 </tr>
               </thead>
               <tbody>
@@ -307,7 +556,7 @@ function TeamBox({ team, root, sessions, views, opt, ord, act }: { team: RegTeam
                     <td>{m.username}</td>
                     <td className="mute">{REG_KIND_LABEL.employee}</td>
                     <td>
-                      <input type="checkbox" aria-label={`${m.username} registered as employee`} checked={shownOn(`employee:${m.id}`, registered(m.id, "employee"))} disabled={!open} onChange={() => toggle(m, "employee")} />
+                      <input type="checkbox" aria-label={`Register ${m.username} as team staff`} checked={shownOn(`employee:${m.id}`, registered(m.id, "employee"))} disabled={!open} onChange={() => toggle(m, "employee")} />
                     </td>
                   </tr>
                 ))}
@@ -323,9 +572,9 @@ function TeamBox({ team, root, sessions, views, opt, ord, act }: { team: RegTeam
           </Bd>
           {open && (
             <Bd top bar>
-              <input type="text" style={{ flex: 1, minWidth: 180 }} placeholder="Spectator Roblox username" aria-label="Spectator username" value={name} onChange={(e) => setName(e.target.value)} />
+              <input type="text" style={{ flex: 1, minWidth: 180 }} placeholder="Guest Roblox username" aria-label="Guest username" value={name} onChange={(e) => setName(e.target.value)} />
               <button className="btn pri" disabled={!name.trim()} onClick={async () => { if (await act(() => registrationApi.teamAdd(root, team.id, name.trim(), "spectator"))) setName(""); }}>
-                Add spectator
+                Add guest
               </button>
             </Bd>
           )}
@@ -370,7 +619,7 @@ function CarsBox({ team, root, rv, ord, act, open, regIds }: { team: RegTeam; ro
       </Bd>
       {cars.map((c, n) => {
         const ids = order(c);
-        const status = ids.length === 0 ? "Waiting, no drivers" : c.cut === "in" ? "In" : c.waitPos ? `Waiting, position ${c.waitPos}` : "Waiting";
+        const status = ids.length === 0 ? "Waiting, no drivers" : c.cut === "in" ? "Accepted" : c.waitPos ? `Waiting #${c.waitPos}` : "Waiting";
         return (
           <div key={c.id}>
             <Bd top bar>
