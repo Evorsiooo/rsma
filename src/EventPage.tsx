@@ -186,6 +186,7 @@ function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots
               <th>Item</th>
               <th>Details</th>
               <th>Time</th>
+              <th />
             </tr>
           </thead>
           <tbody>
@@ -194,6 +195,7 @@ function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots
                 <td>{r.item}</td>
                 <td>{r.what}</td>
                 <td style={{ whiteSpace: "nowrap" }}>{r.at}</td>
+                <td />
               </tr>
             ))}
             {sessions.map((x) => {
@@ -211,6 +213,7 @@ function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots
                   <td>{x.name}</td>
                   <td className="mute">{bits.join(" · ")}</td>
                   <td style={{ whiteSpace: "nowrap" }}>{fmt.format(x.startsAt)}</td>
+                  <td className="n"><Link className="btn sm" to={`/session/${x.id}`}>Timing</Link></td>
                 </tr>
               );
             })}
