@@ -14,7 +14,10 @@ export interface OwnerSettings {
   partner: string;
   instructions: string;
   numbers: boolean;
+  /** Insurance price per car name for this event; a car without an entry has none. */
+  prices: Record<string, string>;
 }
+export const priceOf = (prices: Record<string, string>, car: string) => Object.entries(prices).find(([k]) => k.toLowerCase() === car.toLowerCase())?.[1] ?? "";
 export interface OwnerCar {
   id: string;
   car: string;
@@ -27,11 +30,14 @@ export interface OwnerCar {
   drivers: { id: string; username: string; paid: boolean }[];
 }
 
-const NONE: OwnerSettings = { enabled: false, partner: "", instructions: "", numbers: false };
+const NONE: OwnerSettings = { enabled: false, partner: "", instructions: "", numbers: false, prices: {} };
 
 export async function ownerSettings(db: D1Database, raceId: string): Promise<OwnerSettings> {
-  const r = await db.prepare("SELECT enabled, partner, instructions, numbers FROM owner_settings WHERE race_id = ?").bind(raceId).first<{ enabled: number; partner: string; instructions: string; numbers: number }>();
-  return r ? { enabled: !!r.enabled, partner: r.partner, instructions: r.instructions, numbers: !!r.numbers } : NONE;
+  const r = await db.prepare("SELECT enabled, partner, instructions, numbers, prices FROM owner_settings WHERE race_id = ?").bind(raceId).first<{ enabled: number; partner: string; instructions: string; numbers: number; prices: string }>();
+  if (!r) return NONE;
+  let prices: Record<string, string> = {};
+  try { const v = JSON.parse(r.prices); if (v && typeof v === "object") prices = v; } catch { /* keep none */ }
+  return { enabled: !!r.enabled, partner: r.partner, instructions: r.instructions, numbers: !!r.numbers, prices };
 }
 
 /** The classes of the championship an event scores in. */
@@ -42,13 +48,13 @@ export async function classesOf(db: D1Database, raceId: string): Promise<ChampCl
 
 /** Every car entered for an event with its drivers. */
 export async function ownerCarsOf(db: D1Database, raceId: string): Promise<OwnerCar[]> {
-  const [classes, cars, drivers] = await Promise.all([
+  const [classes, settings, cars, drivers] = await Promise.all([
     classesOf(db, raceId),
+    ownerSettings(db, raceId),
     db.prepare("SELECT c.id, c.car, c.owner_id AS ownerId, COALESCE(u.username, c.owner_id) AS ownerName, c.insured FROM owner_cars c LEFT JOIN users u ON u.roblox_id = c.owner_id WHERE c.race_id = ? ORDER BY c.created_at").bind(raceId).all<{ id: string; car: string; ownerId: string; ownerName: string; insured: number }>(),
     db.prepare("SELECT car_id AS carId, roblox_id AS id, username, paid FROM owner_car_drivers WHERE car_id IN (SELECT id FROM owner_cars WHERE race_id = ?) ORDER BY rowid").bind(raceId).all<{ carId: string; id: string; username: string; paid: number }>(),
   ]);
   return cars.results.map((c) => {
-    const cls = classes.find((k) => k.cars.some((x) => x.name.toLowerCase() === c.car.toLowerCase()));
     return {
       id: c.id,
       car: c.car,
@@ -56,7 +62,7 @@ export async function ownerCarsOf(db: D1Database, raceId: string): Promise<Owner
       ownerId: c.ownerId,
       ownerName: c.ownerName,
       insured: !!c.insured,
-      price: cls?.cars.find((x) => x.name.toLowerCase() === c.car.toLowerCase())?.insurance ?? "",
+      price: priceOf(settings.prices, c.car),
       drivers: drivers.results.filter((d) => d.carId === c.id).map((d) => ({ id: d.id, username: d.username, paid: !!d.paid })),
     };
   });
@@ -194,10 +200,12 @@ export function mountOwnersAdmin(app: Hono<{ Bindings: AdminEnv; Variables: { me
     const id = c.req.param("id") ?? "";
     if (!(await c.env.DB.prepare("SELECT 1 FROM races WHERE id = ?").bind(id).first())) return c.json({ error: "not_found" }, 404);
     const b = (await c.req.json().catch(() => ({}))) as Partial<Record<keyof OwnerSettings, unknown>>;
-    const s: OwnerSettings = { enabled: b.enabled === true, partner: text(b.partner, 120), instructions: text(b.instructions, 1000), numbers: b.numbers === true };
+    const prices: Record<string, string> = {};
+    if (b.prices && typeof b.prices === "object") for (const [k, v] of Object.entries(b.prices as Record<string, unknown>).slice(0, 200)) if (text(k, 60) && text(v, 30)) prices[text(k, 60)] = text(v, 30);
+    const s: OwnerSettings = { enabled: b.enabled === true, partner: text(b.partner, 120), instructions: text(b.instructions, 1000), numbers: b.numbers === true, prices };
     await c.env.DB.prepare(
-      "INSERT INTO owner_settings (race_id, enabled, partner, instructions, numbers) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(race_id) DO UPDATE SET enabled = ?2, partner = ?3, instructions = ?4, numbers = ?5",
-    ).bind(id, s.enabled ? 1 : 0, s.partner, s.instructions, s.numbers ? 1 : 0).run();
+      "INSERT INTO owner_settings (race_id, enabled, partner, instructions, numbers, prices) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(race_id) DO UPDATE SET enabled = ?2, partner = ?3, instructions = ?4, numbers = ?5, prices = ?6",
+    ).bind(id, s.enabled ? 1 : 0, s.partner, s.instructions, s.numbers ? 1 : 0, JSON.stringify(s.prices)).run();
     const ids = (await c.env.DB.prepare("SELECT id FROM sessions WHERE race_id = ? AND ends_at > ?").bind(id, Date.now()).all<{ id: string }>()).results.map((r) => r.id);
     c.executionCtx.waitUntil(syncSessions(c.env, ids).catch((e) => console.error("syncSessions failed", e)));
     return c.json({ ok: true });

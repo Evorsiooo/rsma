@@ -7,7 +7,7 @@ import { SESSION_COOKIE } from "./auth/session";
 import { cleanUsername, resolveUser, type AdminEnv } from "./admin";
 import { parseCars } from "./sessions";
 import { syncSessions } from "./stage";
-import { classesOf, ownerCarsOf, ownerSettings } from "./owners";
+import { classesOf, ownerCarsOf, ownerSettings, priceOf } from "./owners";
 
 type E = { Bindings: AdminEnv; Variables: { me: Me } };
 type C = Context<E>;
@@ -98,7 +98,7 @@ myCar.get("/events/:raceId", async (c) => {
       .filter((x) => classOf(classes, x.car))
       .map((x) => {
         const e = mine.find((m) => m.car.toLowerCase() === x.car.toLowerCase());
-        const price = classes.flatMap((k) => k.cars).find((m) => m.name.toLowerCase() === x.car.toLowerCase())?.insurance ?? "";
+        const price = priceOf(settings.prices, x.car);
         return { id: x.id, car: x.car, class: classOf(classes, x.car), price, entry: e ? { id: e.id, insured: e.insured, drivers: e.drivers.map((d) => ({ id: d.id, username: d.username, paid: d.paid })) } : null };
       }),
   });

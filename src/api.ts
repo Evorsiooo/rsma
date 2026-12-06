@@ -205,7 +205,7 @@ export const attendanceApi = {
 };
 
 export interface OwnersView {
-  settings: { enabled: boolean; partner: string; instructions: string; numbers: boolean };
+  settings: { enabled: boolean; partner: string; instructions: string; numbers: boolean; prices: Record<string, string> };
   classes: { name: string; cars: { name: string; insurance: string }[] }[];
   mine: OwnerCarView[];
   number: number | null;
