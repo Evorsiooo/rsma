@@ -76,6 +76,9 @@ export interface AdminTeam extends Team {
   factoryId: string | null;
   factoryName: string | null;
   members: { id: string; username: string; roles: TeamRole[] }[];
+  /** Championships the team takes part in, and requests from the team to join more. */
+  championships: { id: string; name: string }[];
+  requests: { id: string; name: string; by: string }[];
 }
 
 export interface AdminUser {
@@ -134,4 +137,8 @@ export interface MyTeam extends Team {
   /** The signed-in user's roles in this team. */
   roles: TeamRole[];
   members: { id: string; username: string; roles: TeamRole[] }[];
+  /** Championships the team takes part in, the ones it has asked to join, and the ones it could ask for. */
+  championships: { id: string; name: string }[];
+  requested: { id: string; name: string }[];
+  available: { id: string; name: string }[];
 }

@@ -530,7 +530,54 @@ admin.get("/teams", guard("users"), async (c) => {
       "SELECT m.team_id AS teamId, u.roblox_id AS id, u.username, m.roles FROM team_members m JOIN users u ON u.roblox_id = m.roblox_id ORDER BY lower(u.username)",
     ).all<{ teamId: string; id: string; username: string; roles: string }>()
   ).results;
-  return c.json(results.map((t) => ({ ...t, members: members.filter((m) => m.teamId === t.id).map(({ id, username, roles }) => ({ id, username, roles: parseRoles(roles) })) })) satisfies AdminTeam[]);
+  const inC = (await c.env.DB.prepare("SELECT x.team_id AS teamId, c.id, c.name FROM team_championships x JOIN championships c ON c.id = x.championship_id ORDER BY c.created_at").all<{ teamId: string; id: string; name: string }>()).results;
+  const reqs = (await c.env.DB.prepare("SELECT x.team_id AS teamId, c.id, c.name, COALESCE(u.username, '') AS by FROM team_join_requests x JOIN championships c ON c.id = x.championship_id LEFT JOIN users u ON u.roblox_id = x.requested_by ORDER BY x.created_at").all<{ teamId: string; id: string; name: string; by: string }>()).results;
+  return c.json(
+    results.map((t) => ({
+      ...t,
+      members: members.filter((m) => m.teamId === t.id).map(({ id, username, roles }) => ({ id, username, roles: parseRoles(roles) })),
+      championships: inC.filter((x) => x.teamId === t.id).map(({ id, name }) => ({ id, name })),
+      requests: reqs.filter((x) => x.teamId === t.id).map(({ id, name, by }) => ({ id, name, by })),
+    })) satisfies AdminTeam[],
+  );
+});
+
+/** Sets the championships of a team. Taking one away is refused while the team has entries in a running event of it. */
+admin.put("/teams/:id/championships", guard("users"), async (c) => {
+  const id = c.req.param("id") ?? "";
+  const body = (await c.req.json().catch(() => ({}))) as { championshipIds?: unknown };
+  if (!(await c.env.DB.prepare("SELECT 1 FROM teams WHERE id = ?").bind(id).first())) return c.json({ error: "not_found" }, 404);
+  if (!Array.isArray(body.championshipIds) || body.championshipIds.length === 0 || body.championshipIds.some((x) => typeof x !== "string")) return c.json({ error: "invalid" }, 400);
+  const want = [...new Set(body.championshipIds as string[])];
+  const known = (await c.env.DB.prepare("SELECT id FROM championships").all<{ id: string }>()).results.map((x) => x.id);
+  if (want.some((x) => !known.includes(x))) return c.json({ error: "invalid" }, 400);
+  const have = (await c.env.DB.prepare("SELECT championship_id AS id FROM team_championships WHERE team_id = ?").bind(id).all<{ id: string }>()).results.map((x) => x.id);
+  for (const gone of have.filter((x) => !want.includes(x))) {
+    const busy = await c.env.DB.prepare("SELECT 1 FROM registrations r JOIN sessions s ON s.id = r.session_id JOIN races ra ON ra.id = s.race_id WHERE r.team_id = ? AND ra.championship_id = ? AND ra.status = 'active' AND ra.expires_at > ? LIMIT 1").bind(id, gone, Date.now()).first();
+    if (busy) return c.json({ error: "has_entries" }, 409);
+  }
+  await c.env.DB.batch([
+    c.env.DB.prepare("DELETE FROM team_championships WHERE team_id = ?").bind(id),
+    ...want.map((x) => c.env.DB.prepare("INSERT INTO team_championships (team_id, championship_id) VALUES (?, ?)").bind(id, x)),
+    ...want.map((x) => c.env.DB.prepare("DELETE FROM team_join_requests WHERE team_id = ? AND championship_id = ?").bind(id, x)),
+  ]);
+  return c.json({ ok: true });
+});
+
+/** Approves (POST) or denies (DELETE) a team's request to join a championship. */
+admin.post("/teams/:id/requests/:cid", guard("users"), async (c) => {
+  const id = c.req.param("id") ?? "";
+  const cid = c.req.param("cid") ?? "";
+  if (!(await c.env.DB.prepare("SELECT 1 FROM team_join_requests WHERE team_id = ? AND championship_id = ?").bind(id, cid).first())) return c.json({ error: "not_found" }, 404);
+  await c.env.DB.batch([
+    c.env.DB.prepare("INSERT OR IGNORE INTO team_championships (team_id, championship_id) VALUES (?, ?)").bind(id, cid),
+    c.env.DB.prepare("DELETE FROM team_join_requests WHERE team_id = ? AND championship_id = ?").bind(id, cid),
+  ]);
+  return c.json({ ok: true });
+});
+admin.delete("/teams/:id/requests/:cid", guard("users"), async (c) => {
+  await c.env.DB.prepare("DELETE FROM team_join_requests WHERE team_id = ? AND championship_id = ?").bind(c.req.param("id"), c.req.param("cid")).run();
+  return c.json({ ok: true });
 });
 
 /** Factory teams need a car; customer teams need the factory team whose car they run. */
@@ -545,13 +592,20 @@ async function teamKindFields(env: AdminEnv, body: { kind?: unknown; car?: unkno
 }
 
 admin.post("/teams", guard("users"), async (c) => {
-  const body = (await c.req.json().catch(() => ({}))) as { name?: unknown; kind?: unknown; car?: unknown; factoryId?: unknown };
+  const body = (await c.req.json().catch(() => ({}))) as { name?: unknown; kind?: unknown; car?: unknown; factoryId?: unknown; championshipIds?: unknown };
   const name = cleanName(body.name).slice(0, 40);
   const k = await teamKindFields(c.env, body);
   if (!name || !k) return c.json({ error: "invalid" }, 400);
   const id = `team_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
+  // A new team takes part in the championships picked, or else the first one.
+  const known = (await c.env.DB.prepare("SELECT id FROM championships ORDER BY created_at").all<{ id: string }>()).results.map((x) => x.id);
+  const picked = Array.isArray(body.championshipIds) ? (body.championshipIds as unknown[]).filter((x): x is string => typeof x === "string" && known.includes(x)) : [];
+  const champs = picked.length ? [...new Set(picked)] : known.slice(0, 1);
   try {
-    await c.env.DB.prepare("INSERT INTO teams (id, name, created_at, kind, car, factory_id) VALUES (?, ?, ?, ?, ?, ?)").bind(id, name, Date.now(), k.kind, k.car, k.factoryId).run();
+    await c.env.DB.batch([
+      c.env.DB.prepare("INSERT INTO teams (id, name, created_at, kind, car, factory_id) VALUES (?, ?, ?, ?, ?, ?)").bind(id, name, Date.now(), k.kind, k.car, k.factoryId),
+      ...champs.map((x) => c.env.DB.prepare("INSERT INTO team_championships (team_id, championship_id) VALUES (?, ?)").bind(id, x)),
+    ]);
   } catch {
     return c.json({ error: "name_taken" }, 409);
   }

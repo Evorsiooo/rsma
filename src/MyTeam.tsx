@@ -81,7 +81,9 @@ export function MyTeamPage() {
     return r.ok;
   };
   const now = Date.now();
-  const sessions = upcomingSessions(races, regs, now);
+  // Only the events of championships the team takes part in.
+  const inChamp = (r: RaceSummary) => team.championships.some((c) => c.id === r.championshipId);
+  const sessions = upcomingSessions(races.filter(inChamp), regs, now);
   // One line per event: its open registration window, else the first.
   const events = registrationEvents(sessions, regs, now);
   const panel = me.teams.some((t) => t.id === team.id);
@@ -126,6 +128,31 @@ export function MyTeamPage() {
           </Bd>
         </Box>
       )}
+      <Box title="Championships">
+        <Bd flush>
+          <table className="t">
+            <tbody>
+              {team.championships.map((c) => (
+                <tr key={c.id}><td>{c.name}</td><td className="mute">Taking part</td><td className="n" /></tr>
+              ))}
+              {team.requested.map((c) => (
+                <tr key={c.id}>
+                  <td>{c.name}</td>
+                  <td className="mute">Waiting for approval</td>
+                  <td className="n">{canEdit && <button className="btn sm" onClick={() => act(myTeam.cancelRequest(team.id, c.id))}>Cancel request</button>}</td>
+                </tr>
+              ))}
+              {canEdit && team.available.map((c) => (
+                <tr key={c.id}>
+                  <td>{c.name}</td>
+                  <td className="mute">Not taking part</td>
+                  <td className="n"><button className="btn sm pri" onClick={() => act(myTeam.requestChampionship(team.id, c.id))}>Ask to join</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Bd>
+      </Box>
       <Box title={`${team.name}${sub ? ` · ${sub}` : ""}`}>
         <Bd flush>
           <MemberTable

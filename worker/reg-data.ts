@@ -112,6 +112,8 @@ export interface EventData {
   attendance: AttendanceRowDb[];
   factories: Set<string>;
   members: MemberRow[];
+  /** Teams that take part in the championship this event scores in. */
+  champTeams: Set<string>;
   /** Every team with its car, only when asked for (staging the queue needs it). */
   teams: Map<string, { id: string; name: string; kind: string; car: string | null; factoryId: string | null }>;
 }
@@ -165,6 +167,8 @@ export async function loadEventData(env: AuthEnv, c: Context | null, by: Selecto
     if (!tokenMe) stmts.push(db.prepare(ME_USER).bind(sub), db.prepare(ME_ROLES).bind(sub), db.prepare(ME_TEAMS).bind(sub));
   }
   if (withTeams) stmts.push(db.prepare("SELECT id, name, kind, car, factory_id AS factoryId FROM teams"));
+  // Last: the teams that take part in this event's championship.
+  stmts.push(db.prepare(`SELECT team_id AS id FROM team_championships WHERE championship_id = (SELECT championship_id FROM races WHERE id = ${rid})`).bind(arg));
   const out = await db.batch(stmts);
   const rows = <T>(i: number) => (out[i]?.results ?? []) as T[];
   const raceRow = rows<{ id: string; name: string; expiresAt: number; trackId: string | null; championship: string | null; ended: number }>(0)[0];
@@ -184,7 +188,8 @@ export async function loadEventData(env: AuthEnv, c: Context | null, by: Selecto
     attendance: rows<AttendanceRowDb>(8),
     factories: new Set(rows<{ id: string }>(5).map((t) => t.id)),
     members,
-    teams: new Map(withTeams ? rows<{ id: string; name: string; kind: string; car: string | null; factoryId: string | null }>(out.length - 1).map((t) => [t.id, t]) : []),
+    champTeams: new Set(rows<{ id: string }>(out.length - 1).map((t) => t.id)),
+    teams: new Map(withTeams ? rows<{ id: string; name: string; kind: string; car: string | null; factoryId: string | null }>(out.length - 2).map((t) => [t.id, t]) : []),
   };
 }
 
@@ -338,6 +343,8 @@ export function attendanceOf(d: EventData, sid: string): Map<string, AttendanceS
 
 export const isStaff = (me: Me | null) => hasRole(me, "races", "steward");
 export const managedTeams = (me: Me | null) => (me?.memberships ?? []).filter((t) => hasAny(t.roles, MANAGER_ROLES));
+/** The teams the caller manages that take part in the event's championship. */
+export const managedTeamsIn = (d: EventData) => managedTeams(d.me).filter((t) => d.champTeams.has(t.id));
 
 export function pickUntilIn(d: EventData, sid: string, s: RegSettings): number | null {
   if (s.teamLimit === null) return null;
@@ -365,13 +372,15 @@ export function viewIn(d: EventData, sid: string, now = Date.now()): Registratio
     counts: { driver: { ...empty }, employee: { ...empty }, spectator: { ...empty } },
     staff: isStaff(me),
     teams: [],
+    outsideTeams: [],
     registrations: [],
     cars: [],
     lineupLock: null,
     self: null,
   };
   if (!settings) return view;
-  const managed = managedTeams(me);
+  const managed = managedTeamsIn(d);
+  view.outsideTeams = managedTeams(me).filter((t) => !d.champTeams.has(t.id)).map((t) => t.name);
   const group = groupIn(d, sid);
   const all = regsIn(d, sid, settings, group);
   const g = groupRegs(d, group);

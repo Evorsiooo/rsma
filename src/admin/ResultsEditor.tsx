@@ -35,7 +35,7 @@ export function ResultsEditor({ session, onClose }: { session: SessionSummary; o
   const race = session.type === "race";
 
   useEffect(() => {
-    Promise.all([admin.sessionResults(session.id), registrationApi.get(session.id).catch(() => null), api.teams().catch(() => [])]).then(([r, reg, t]) => {
+    Promise.all([admin.sessionResults(session.id), registrationApi.get(session.id).catch(() => null), api.teams(session.id).catch(() => [])]).then(([r, reg, t]) => {
       setTeamsOn(!reg?.settings || (reg.group.length > 1 ? reg.group.some((m) => m.teams) : reg.settings.teams !== false));
       setCars(reg?.settings?.endurance ? (reg?.cars ?? []) : []);
       setTeams(t.map((x) => x.name).sort((a, b) => a.localeCompare(b)));

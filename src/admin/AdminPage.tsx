@@ -214,10 +214,16 @@ function Teams() {
   const [open, setOpen] = useState<string | null>(null);
   const [edit, setEdit] = useState<AdminTeam | null>(null);
   const [del, setDel] = useState<AdminTeam | null>(null);
+  const [champsOf, setChampsOf] = useState<AdminTeam | null>(null);
+  const [champs, setChamps] = useState<{ id: string; name: string }[]>([]);
+  const [newChamp, setNewChamp] = useState("");
+  useEffect(() => {
+    admin.championships().then((l) => { setChamps(l); setNewChamp((x) => x || l[0]?.id || ""); }, () => setChamps([]));
+  }, []);
   const factories = (data ?? []).filter((t) => t.kind === "factory");
   const create = async () => {
     if (!draftOk(draft)) return;
-    const r = await admin.createTeam(draftBody(draft));
+    const r = await admin.createTeam({ ...draftBody(draft), championshipIds: newChamp ? [newChamp] : undefined });
     if (!r.ok) return say(r.error);
     setDraft(emptyDraft);
     reload();
@@ -230,6 +236,11 @@ function Teams() {
         <div className="r-stack" style={{ padding: 4 }}>
           <input className="r-field" placeholder="Name" aria-label="Team name" maxLength={40} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
           <TeamKindFields draft={draft} setDraft={setDraft} factories={factories} />
+          <div className="r-select">
+            <select aria-label="Championship of the new team" value={newChamp} onChange={(e) => setNewChamp(e.target.value)}>
+              {champs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
           <button className="r-btn pri" disabled={!draftOk(draft)} onClick={create}>Create</button>
         </div>
       </div>
@@ -247,7 +258,8 @@ function Teams() {
                 <th className="is-left" style={{ width: 110 }}>Type</th>
                 <th className="is-left" style={{ width: 160 }}>Car or factory</th>
                 <th style={{ width: 80 }}>Members</th>
-                <th style={{ width: 300 }} />
+                <th className="is-left" style={{ width: 200 }}>Championships</th>
+                <th style={{ width: 400 }} />
               </tr>
             </thead>
             <tbody>
@@ -257,9 +269,11 @@ function Teams() {
                   <td className="is-left" style={{ color: "var(--r-text-dim)" }}>{t.kind === "factory" ? "Factory" : "Customer"}</td>
                   <td className="is-left">{t.kind === "factory" ? t.car ?? "" : t.factoryName ?? ""}</td>
                   <td>{t.members.length || ""}</td>
+                  <td className="is-left">{t.championships.map((x) => x.name).join(", ")}{t.requests.length > 0 && <b style={{ color: "#8a6d00" }}> {t.requests.length} request{t.requests.length === 1 ? "" : "s"}</b>}</td>
                   <td style={{ padding: 2 }}>
-                    <div className="r-grid" style={{ ["--cols" as string]: 3 }}>
+                    <div className="r-grid" style={{ ["--cols" as string]: 4 }}>
                       <button className="r-cell" onClick={() => setEdit(t)}>Edit</button>
+                      <button className="r-cell" onClick={() => setChampsOf(t)}>Championships</button>
                       <button className="r-cell" onClick={() => setOpen(t.id)}>Members</button>
                       <button className="r-cell r-cell--red" onClick={() => setDel(t)}>Delete</button>
                     </div>
@@ -281,6 +295,7 @@ function Teams() {
           onClose={() => setEdit(null)}
         />
       )}
+      {champsOf && <TeamChampionships team={data?.find((t) => t.id === champsOf.id) ?? champsOf} all={champs} onChange={reload} onClose={() => setChampsOf(null)} />}
       {team && <MembersDialog team={team} onChange={reload} onClose={() => setOpen(null)} />}
       {del && (
         <Dialog
@@ -307,6 +322,63 @@ function Teams() {
         </Dialog>
       )}
     </>
+  );
+}
+
+/** The championships a team takes part in, with the requests waiting for an answer. */
+function TeamChampionships({ team, all, onChange, onClose }: { team: AdminTeam; all: { id: string; name: string }[]; onChange: () => void; onClose: () => void }) {
+  const [on, setOn] = useState(() => new Set(team.championships.map((x) => x.id)));
+  const changed = on.size !== team.championships.length || team.championships.some((x) => !on.has(x.id));
+  const save = async () => {
+    const r = await admin.setTeamChampionships(team.id, [...on]);
+    if (!r.ok) return say(r.error === "has_entries" ? "The team has entries in a running event of that championship." : r.error);
+    onChange();
+    onClose();
+  };
+  const answer = async (cid: string, approve: boolean) => {
+    const r = await admin.answerRequest(team.id, cid, approve);
+    if (!r.ok) return say(r.error);
+    if (approve) setOn((x) => new Set([...x, cid]));
+    onChange();
+  };
+  return (
+    <Dialog
+      title={`Championships: ${team.name}`}
+      size="l"
+      onClose={onClose}
+      foot={
+        <>
+          <button className="r-btn" onClick={onClose}>Cancel</button>
+          <button className="r-btn pri" disabled={!changed || on.size === 0} onClick={save}>Save</button>
+        </>
+      }
+    >
+      {all.map((c) => (
+        <label key={c.id} className="r-check">
+          <input type="checkbox" checked={on.has(c.id)} onChange={(e) => setOn((x) => { const n = new Set(x); if (e.target.checked) n.add(c.id); else n.delete(c.id); return n; })} />
+          <span>{c.name}</span>
+        </label>
+      ))}
+      {team.requests.length > 0 && (
+        <table className="r-table">
+          <thead><tr><th className="is-left">Request to join</th><th className="is-left">From</th><th style={{ width: 180 }} /></tr></thead>
+          <tbody>
+            {team.requests.map((r) => (
+              <tr key={r.id}>
+                <td className="is-left">{r.name}</td>
+                <td className="is-left">{r.by}</td>
+                <td style={{ padding: 2 }}>
+                  <div className="r-grid" style={{ ["--cols" as string]: 2 }}>
+                    <button className="r-cell" onClick={() => answer(r.id, true)}>Approve</button>
+                    <button className="r-cell r-cell--red" onClick={() => answer(r.id, false)}>Deny</button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Dialog>
   );
 }
 

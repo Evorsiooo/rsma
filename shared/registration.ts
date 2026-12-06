@@ -162,6 +162,8 @@ export interface RegistrationView {
   staff: boolean;
   /** Teams the viewer registers for. */
   teams: RegTeam[];
+  /** Teams the viewer manages that are not in this event's championship, so cannot register here. */
+  outsideTeams: string[];
   /** Staff see everyone, team managers their teams, an independent their own. */
   registrations: Registration[];
   /** Endurance events only: the cars entered, for staff all of them, for team managers their teams' cars. */

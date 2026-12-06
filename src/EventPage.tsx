@@ -262,7 +262,9 @@ function MyRegistration({ root, sessions, views, act, reload, title }: { root: s
   const linked = rv.group.length > 1;
   const indep = linked ? rv.group.some((m) => !m.teamsOnly) : s.independents;
   const teamsOn = groupTeams(rv);
-  const teams = me?.memberships ?? [];
+  // Teams outside the event's championship do not register here.
+  const teams = (me?.memberships ?? []).filter((t) => !rv.outsideTeams.includes(t.name));
+  const outside = rv.outsideTeams.length > 0 && teams.length === 0;
   const names = teams.map((t) => t.name).join(", ");
   const [discord, setDiscord] = useState("");
   const [joined, setJoined] = useState(false);

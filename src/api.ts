@@ -28,7 +28,7 @@ export const api = {
   sessionState: (id: string) => get<{ state: RaceState; now: number }>(`/api/sessions/${id}/state`),
   races: () => get<RaceSummary[]>("/api/races"),
   pastRaces: () => get<RaceSummary[]>("/api/races/past"),
-  teams: () => get<Team[]>("/api/teams"),
+  teams: (sessionId?: string) => get<Team[]>(sessionId ? `/api/teams?session=${sessionId}` : "/api/teams"),
   standings: (championship?: string) => get<StandingsData>(`/api/standings${championship ? `?championship=${encodeURIComponent(championship)}` : ""}`),
   driverNumber: (sessionId: string, n: number) => get<{ username: string }>(`/api/sessions/${sessionId}/number/${n}`),
   track: (id: string) => get<TrackInfo>(`/api/tracks/${id}`),
@@ -101,7 +101,9 @@ export const admin = {
     send("PATCH", `/api/admin/sessions/${id}`, patch),
   deleteSession: (id: string) => send("DELETE", `/api/admin/sessions/${id}`),
   teams: () => get<AdminTeam[]>("/api/admin/teams"),
-  createTeam: (t: TeamFields & { name: string }) => send("POST", "/api/admin/teams", t),
+  createTeam: (t: TeamFields & { name: string; championshipIds?: string[] }) => send("POST", "/api/admin/teams", t),
+  setTeamChampionships: (id: string, championshipIds: string[]) => send("PUT", `/api/admin/teams/${id}/championships`, { championshipIds }),
+  answerRequest: (id: string, championshipId: string, approve: boolean) => send(approve ? "POST" : "DELETE", `/api/admin/teams/${id}/requests/${championshipId}`),
   patchTeam: (id: string, t: TeamFields & { name: string }) => send("PATCH", `/api/admin/teams/${id}`, t),
   deleteTeam: (id: string) => send("DELETE", `/api/admin/teams/${id}`),
   addMember: (teamId: string, username: string, roles: TeamRole[]) => send("POST", `/api/admin/teams/${teamId}/members`, { username, roles }),
@@ -187,6 +189,8 @@ export const myTeam = {
   code: (teamId: string, userId: string) => send("POST", `/api/my-teams/${teamId}/members/${userId}/code`),
   revokeCode: (teamId: string, userId: string) => send("DELETE", `/api/my-teams/${teamId}/members/${userId}/code`),
   leave: (teamId: string) => send("POST", `/api/my-teams/${teamId}/leave`),
+  requestChampionship: (teamId: string, championshipId: string) => send("POST", `/api/my-teams/${teamId}/championships`, { championshipId }),
+  cancelRequest: (teamId: string, championshipId: string) => send("DELETE", `/api/my-teams/${teamId}/championships/${championshipId}`),
 };
 
 const reg = (sid: string, path = "") => `/api/registration/${sid}${path}`;

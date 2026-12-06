@@ -238,7 +238,11 @@ app.post("/api/sessions/:id/cmd", async (c) => {
 app.get("/api/teams", async (c) => {
   const me = await getMe(c.env, getCookie(c, SESSION_COOKIE));
   if (!me) return c.json({ error: "unauthorized" }, 401);
-  const { results } = await c.env.DB.prepare("SELECT id, name FROM teams ORDER BY lower(name)").all<{ id: string; name: string }>();
+  // With ?session=: only the teams of that event's championship.
+  const sid = c.req.query("session");
+  const { results } = sid
+    ? await c.env.DB.prepare("SELECT id, name FROM teams WHERE id IN (SELECT team_id FROM team_championships WHERE championship_id = (SELECT championship_id FROM races WHERE id = (SELECT race_id FROM sessions WHERE id = ?))) ORDER BY lower(name)").bind(sid).all<{ id: string; name: string }>()
+    : await c.env.DB.prepare("SELECT id, name FROM teams ORDER BY lower(name)").all<{ id: string; name: string }>();
   return c.json(results);
 });
 
