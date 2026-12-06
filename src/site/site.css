@@ -1,3 +1,4 @@
+@font-face { font-family: "Archivo"; font-style: italic; font-weight: 800; font-stretch: 125%; font-display: swap; src: url(/fonts/archivo-italic-800-125.ttf) format("truetype"); }
 /* RSMA website look: white and blue, early-2000s sports-site styling.
    Applies only while <body class="is-site"> (the website). Flagman (steward, team and driver pages) keeps the kit look.
    The kit primitives (r-*) used by the admin pages and dialogs are re-skinned at the bottom of this file. */

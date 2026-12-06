@@ -439,7 +439,7 @@ function ClassesPanel({ champ, onSaved, bind }: { champ: { id: string; oneCarPer
   const problem = list.some((r) => !r.name.trim()) ? (one ? "Name every car." : "Name every class.") : new Set(names).size < names.length ? "Two classes have the same name." : new Set(cars).size < cars.length ? "A car is in two classes." : list.some((r) => r.cars.some((c) => !c.name.trim())) ? "Name every car." : null;
   const changed = one !== champ.oneCarPerClass || JSON.stringify(list) !== JSON.stringify(initial);
   const save = async () => {
-    const r = await admin.saveClasses(champ.id, list.map((x) => ({ id: x.id, name: x.name.trim(), cars: x.cars.map((c) => ({ name: c.name.trim(), insurance: c.insurance.trim() })) })), one);
+    const r = await admin.saveClasses(champ.id, list.map((x) => ({ id: x.id, name: x.name.trim(), cars: x.cars.map((c) => ({ name: c.name.trim(), insurance: "" })) })), one);
     if (!r.ok) return say(r.error);
     toast("Classes saved.", "green");
     onSaved();
@@ -451,7 +451,6 @@ function ClassesPanel({ champ, onSaved, bind }: { champ: { id: string; oneCarPer
         <thead>
           <tr>
             <th className="is-left">Car</th>
-            <th className="is-left" style={{ width: 160 }}>Insurance price</th>
             <th style={{ width: 90 }} />
           </tr>
         </thead>
@@ -459,7 +458,6 @@ function ClassesPanel({ champ, onSaved, bind }: { champ: { id: string; oneCarPer
           {cs.map((c, k) => (
             <tr key={k}>
               <td style={{ padding: 2 }}><input className="r-field r-fill" aria-label={`${label} car ${k + 1} name`} maxLength={60} value={c.name} onChange={(e) => onCar(k, { name: e.target.value })} /></td>
-              <td style={{ padding: 2 }}><input className="r-field r-fill" aria-label={`${label} car ${k + 1} insurance price`} maxLength={30} placeholder="None" value={c.insurance} onChange={(e) => onCar(k, { insurance: e.target.value })} /></td>
               <td style={{ padding: 2 }}>
                 <div className="r-grid" style={{ ["--cols" as string]: 1 }}>
                   <button className="r-cell r-cell--red" aria-label={`Remove ${label} car ${k + 1}`} onClick={() => onRemove(k)}>Remove</button>

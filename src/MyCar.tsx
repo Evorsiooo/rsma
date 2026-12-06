@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { dollars } from "../shared/championships";
 import { myCarApi, ownersApi, type MyCarEvent, type MyCarView } from "./api";
 import { NotFound } from "./NotFound";
 import { useMe } from "./me";
 import { fmtWhen } from "./regUi";
 import { Bd, Box } from "./site/parts";
-import { toast } from "./ui";
+import { Dialog, toast } from "./ui";
 
 const ERRORS: Record<string, string> = {
   invalid_car: "Pick a car from the list.",
@@ -94,6 +95,7 @@ export function MyCarEventPage() {
   const [v, setV] = useState<MyCarEvent | null>(null);
   const [denied, setDenied] = useState(false);
   const [name, setName] = useState<Record<string, string>>({});
+  const [leave, setLeave] = useState<MyCarEvent["cars"][number] | null>(null);
   const reload = useCallback(() => myCarApi.event(raceId).then(setV, () => setDenied(true)), [raceId]);
   useEffect(() => {
     reload();
@@ -142,9 +144,14 @@ export function MyCarEventPage() {
   };
   return (
     <>
+      {leave && (
+        <Dialog title="Withdraw car" size="s" onClose={() => setLeave(null)} foot={<><button className="r-btn" onClick={() => setLeave(null)}>Cancel</button><button className="r-btn" onClick={() => { enter(leave, false); setLeave(null); }}>Withdraw</button></>}>
+          <div>{leave.car} leaves {v.race.name}. Its drivers and insurance choice for this event are removed.</div>
+        </Dialog>
+      )}
       <Box title={v.race.name}>
         <Bd>
-          <Link to="/my-car">My Car</Link>
+          <Link className="btn sm" to="/my-car">&larr; Back to My Car</Link>
           <span className="mute"> &middot; {v.race.championship}{v.race.closes ? ` · registration ${v.race.open ? "closes" : "closed"} ${fmtWhen(v.race.closes)}` : ""}</span>
           {(v.settings.partner || v.settings.instructions) && <div className="mute">{v.settings.partner && <>Insurance partner: {v.settings.partner}. </>}{v.settings.instructions}</div>}
         </Bd>
@@ -154,7 +161,8 @@ export function MyCarEventPage() {
         <Box key={c.id} title={`${c.car}${c.class ? ` · ${c.class}` : ""}`}>
           <Bd bar>
             <label className="plain"><input type="checkbox" checked={!!c.entry} disabled={locked || (!v.race.open && !c.entry)} onChange={(e) => enter(c, e.target.checked)} /> Entered in this event</label>
-            {c.entry && <label className="plain"><input type="checkbox" checked={c.entry.insured} disabled={locked} onChange={(e) => insure(c, e.target.checked)} /> Insure the car{c.price ? ` (${c.price})` : ""}</label>}
+            {c.entry && <label className="plain"><input type="checkbox" checked={c.entry.insured} disabled={locked} onChange={(e) => insure(c, e.target.checked)} /> Insure the car{c.price ? ` (${dollars(c.price)})` : ""}</label>}
+            {c.entry && <button className="btn sm red" disabled={locked} onClick={() => setLeave(c)}>Withdraw car</button>}
           </Bd>
           {c.entry && (
             <>

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { eventStatus } from "../../shared/event-status";
 import type { EventView } from "../../shared/registration";
 import { currentSession } from "../../shared/sessions";
+import type { Championship } from "../../shared/championships";
 import type { AdminRace, EntryType, SessionSummary } from "../../shared/types";
 import { admin, registrationApi } from "../api";
 import { NotFound } from "../NotFound";
@@ -419,6 +420,7 @@ function ResultsTab({ race }: { race: AdminRace }) {
   );
 }
 
+type OwnSettings = { partner: string; instructions: string; numbers: boolean; prices: Record<string, string> };
 const WHO: [EntryType, string, string][] = [
   ["teams", "Teams and independent drivers", "Teams register their drivers; drivers without a team register themselves."],
   ["teams_only", "Teams only", "Teams register their drivers. No independent drivers."],
@@ -441,12 +443,12 @@ function SettingsTab({ race, ev, reload }: { race: AdminRace; ev: EventView | nu
   const [steward, setSteward] = useState("");
   const [expires, setExpires] = useState(() => toInput(race.expiresAt));
   const [del, setDel] = useState(false);
-  const [champs, setChamps] = useState<{ id: string; name: string }[]>([]);
+  const [champs, setChamps] = useState<Championship[]>([]);
   const [champId, setChampId] = useState(race.championshipId);
   const [trackId, setTrackId] = useState<string | null>(race.trackId);
   const [type, setType] = useState<EntryType>(race.entryType);
-  const [own, setOwn] = useState<{ partner: string; instructions: string; numbers: boolean } | null>(null);
-  const [ownSaved, setOwnSaved] = useState<{ partner: string; instructions: string; numbers: boolean } | null>(null);
+  const [own, setOwn] = useState<OwnSettings | null>(null);
+  const [ownSaved, setOwnSaved] = useState<OwnSettings | null>(null);
   const regs = ev ? Object.values(ev.sessions).map((v) => v.view.settings).filter((x): x is NonNullable<typeof x> => !!x) : [];
   const fmtOf = regs.find((x) => x.follows === null) ?? regs[0];
   const [endurance, setEndurance] = useState(!!fmtOf?.endurance);
@@ -456,7 +458,7 @@ function SettingsTab({ race, ev, reload }: { race: AdminRace; ev: EventView | nu
   const fmtSaved = { endurance: !!fmtOf?.endurance, cars: String(fmtOf?.endurance ? fmtOf.carsPerTeam : 2), seats: String(fmtOf?.endurance ? fmtOf.seatsPerCar : 3), lock: fmtOf?.endurance && fmtOf.pickCutoff != null ? toInput(fmtOf.pickCutoff) : "" };
   useEffect(() => {
     admin.championships().then(setChamps, () => setChamps([]));
-    admin.owners(race.id).then((o) => { const v = { partner: o.settings.partner, instructions: o.settings.instructions, numbers: o.settings.numbers }; setOwn(v); setOwnSaved(v); }, () => {});
+    admin.owners(race.id).then((o) => { const v = { partner: o.settings.partner, instructions: o.settings.instructions, numbers: o.settings.numbers, prices: o.settings.prices }; setOwn(v); setOwnSaved(v); }, () => {});
   }, [race.id]);
   const patch = async (p: Parameters<typeof admin.patchRace>[1]) => {
     const r = await admin.patchRace(race.id, p);
@@ -534,7 +536,19 @@ function SettingsTab({ race, ev, reload }: { race: AdminRace; ev: EventView | nu
             <>
               <Row label="Insurance partner"><input className="r-field r-fill" aria-label="Insurance partner" maxLength={120} value={own.partner} onChange={(e) => setOwn({ ...own, partner: e.target.value })} /></Row>
               <Row label="How to pay the insurer"><textarea className="r-field r-fill" rows={2} maxLength={1000} aria-label="Payment instructions" value={own.instructions} onChange={(e) => setOwn({ ...own, instructions: e.target.value })} /></Row>
-              <span className="mute">Cars, classes and insurance prices are set per championship, under Championships.</span>
+              <b>Insurance price per car</b>
+              <table className="r-table">
+                <thead><tr><th className="is-left">Car</th><th className="is-left" style={{ width: 200 }}>Insurance price</th></tr></thead>
+                <tbody>
+                  {(champs.find((c) => c.id === champId)?.classes ?? []).flatMap((k) => k.cars).map((c) => (
+                    <tr key={c.name}>
+                      <td className="is-left">{c.name}</td>
+                      <td style={{ padding: 2 }}><input className="r-field r-fill" aria-label={`Insurance price for ${c.name}`} maxLength={30} placeholder="None" value={own.prices[c.name] ?? ""} onChange={(e) => setOwn({ ...own, prices: { ...own.prices, [c.name]: e.target.value } })} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <span className="mute">Cars and classes are set under Championships.</span>
             </>
           )}
         </div>

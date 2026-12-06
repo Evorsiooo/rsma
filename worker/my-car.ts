@@ -7,7 +7,7 @@ import { SESSION_COOKIE } from "./auth/session";
 import { cleanUsername, resolveUser, type AdminEnv } from "./admin";
 import { parseCars } from "./sessions";
 import { syncSessions } from "./stage";
-import { classesOf, ownerCarsOf, ownerSettings } from "./owners";
+import { classesOf, ownerCarsOf, ownerSettings, priceOf } from "./owners";
 
 type E = { Bindings: AdminEnv; Variables: { me: Me } };
 type C = Context<E>;
@@ -98,7 +98,7 @@ myCar.get("/events/:raceId", async (c) => {
       .filter((x) => classOf(classes, x.car))
       .map((x) => {
         const e = mine.find((m) => m.car.toLowerCase() === x.car.toLowerCase());
-        const price = classes.flatMap((k) => k.cars).find((m) => m.name.toLowerCase() === x.car.toLowerCase())?.insurance ?? "";
+        const price = priceOf(settings.prices, x.car);
         return { id: x.id, car: x.car, class: classOf(classes, x.car), price, entry: e ? { id: e.id, insured: e.insured, drivers: e.drivers.map((d) => ({ id: d.id, username: d.username, paid: d.paid })) } : null };
       }),
   });
@@ -212,12 +212,14 @@ export function mountCarOwnersAdmin(app: Hono<E>, g: import("hono").MiddlewareHa
   /** CSV: one owner per line, a Roblox username and optionally a car from a championship's list. With dryRun nothing is saved. */
   app.post("/car-owners/import", g, async (c) => {
     const b = (await c.req.json().catch(() => ({}))) as { text?: unknown; dryRun?: unknown };
-    const lines = String(b.text ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 300);
+    const lines = String(b.text ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (/^"?(roblox )?(user ?name|user)"?\s*([,;\t]|$)/i.test(lines[0] ?? "")) lines.shift();
+    lines.splice(300);
     const models = await allModels(c.env.DB);
     const existing = new Set((await c.env.DB.prepare("SELECT roblox_id FROM car_owners").all<{ roblox_id: string }>()).results.map((r) => r.roblox_id));
     const rows: { username: string; car: string | null; error?: string; isNew?: boolean }[] = [];
     for (const line of lines) {
-      const [u, ...rest] = line.split(/[,;\t]/);
+      const [u, ...rest] = line.split(/[,;\t]/).map((x) => x.replace(/^"|"$/g, ""));
       const username = cleanUsername(u);
       const car = rest.join(",").trim();
       if (!username) { rows.push({ username: u.trim(), car: car || null, error: "Not a Roblox username." }); continue; }
