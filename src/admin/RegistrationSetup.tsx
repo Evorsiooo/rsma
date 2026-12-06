@@ -111,6 +111,8 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
   const taken = (sid: string) => used.has(sid) && !members.has(sid);
   const sessions = [...race.sessions].sort(byStart);
   const chosen = sessions.filter((s) => d.m[s.id]?.uses);
+  // Spots, staff and car formats are for teams: nothing to set when no chosen session takes teams.
+  const anyTeams = chosen.length === 0 || chosen.some((s) => d.m[s.id].teams);
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
   const setM = (sid: string, patch: Partial<MemberDraft>) => setD((x) => ({ ...x, m: { ...x.m, [sid]: { ...x.m[sid], ...patch } } }));
   const entries = root ? ev?.sessions[root]?.view.registrations.length ?? 0 : 0;
@@ -235,10 +237,10 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
         <div className="r-header">Spots</div>
         <div style={{ padding: 8, display: "grid", gap: 6 }}>
           <Row label={d.endurance ? "Car spots (all teams together)" : "Driver spots"}><input className="r-field r-fill" inputMode="numeric" aria-label={d.endurance ? "Car spots" : "Driver spots"} value={d.drivers} onChange={(e) => set({ drivers: e.target.value })} /></Row>
-          <Row label="Reserved per factory team"><input className="r-field r-fill" inputMode="numeric" aria-label="Reserved per factory team" value={d.reserved} onChange={(e) => set({ reserved: e.target.value })} /></Row>
-          {!d.endurance && <Row label="Most drivers all teams together (blank: none)"><input className="r-field r-fill" inputMode="numeric" aria-label="Most drivers all teams together" value={d.teamCap} onChange={(e) => set({ teamCap: e.target.value })} /></Row>}
-          <Row label="Team staff spots"><input className="r-field r-fill" inputMode="numeric" aria-label="Team staff spots" value={d.employees} onChange={(e) => set({ employees: e.target.value })} /></Row>
-          <Row label="Guest spots"><input className="r-field r-fill" inputMode="numeric" aria-label="Guest spots" value={d.spectators} onChange={(e) => set({ spectators: e.target.value })} /></Row>
+          {anyTeams && <Row label="Reserved per factory team"><input className="r-field r-fill" inputMode="numeric" aria-label="Reserved per factory team" value={d.reserved} onChange={(e) => set({ reserved: e.target.value })} /></Row>}
+          {anyTeams && !d.endurance && <Row label="Most drivers all teams together (blank: none)"><input className="r-field r-fill" inputMode="numeric" aria-label="Most drivers all teams together" value={d.teamCap} onChange={(e) => set({ teamCap: e.target.value })} /></Row>}
+          {anyTeams && <Row label="Team staff spots"><input className="r-field r-fill" inputMode="numeric" aria-label="Team staff spots" value={d.employees} onChange={(e) => set({ employees: e.target.value })} /></Row>}
+          {anyTeams && <Row label="Guest spots"><input className="r-field r-fill" inputMode="numeric" aria-label="Guest spots" value={d.spectators} onChange={(e) => set({ spectators: e.target.value })} /></Row>}
         </div>
       </div>
       <div className="r-panel">
@@ -288,7 +290,8 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
           </tbody>
         </table>
       </div>
-      <div className="r-panel">
+      {anyTeams && (
+        <div className="r-panel">
         <div className="r-header">Format</div>
         <div style={{ padding: 8, display: "grid", gap: 6 }}>
           <label className="r-check"><input type="checkbox" checked={d.endurance} onChange={(e) => set({ endurance: e.target.checked })} /><span>Endurance: teams enter cars with several drivers</span></label>
@@ -301,6 +304,7 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
           )}
         </div>
       </div>
+      )}
       <div className="r-row" style={{ justifyContent: "flex-end", alignItems: "center" }}>
         {chosen.length === 0 && <span style={tdim}>Choose at least one session.</span>}
         {root && <button className="r-btn r-cell--red" style={{ width: 200 }} disabled={busy} onClick={() => setConfirm("off")}>Turn registration off</button>}

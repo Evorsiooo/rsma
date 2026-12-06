@@ -437,6 +437,12 @@ admin.put("/sessions/:id/registration", guard("races"), async (c) => {
   )
     .bind(id, opensAt, deadline, drivers, employees, spectators, reserved, b.independents === true ? 1 : 0, follows, teamCap, teamLimit, pickCutoff, endurance ? 1 : 0, carsPerTeam, seatsPerCar, b.attendance === true ? 1 : 0, attendOpens, attendCloses, b.teams === false ? 0 : 1)
     .run();
+  // Teams time themselves only where teams take part: when no session of the event takes teams, self-timing is switched off.
+  await c.env.DB.prepare(
+    `UPDATE sessions SET self_timed = 0 WHERE self_timed = 1 AND race_id = (SELECT race_id FROM sessions WHERE id = ?1)
+     AND EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = sessions.race_id)
+     AND NOT EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = sessions.race_id AND r.teams = 1)`,
+  ).bind(id).run();
   await syncRegistered(c.env, id);
   return c.json({ ok: true });
 });
