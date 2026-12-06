@@ -10,7 +10,7 @@ import { myCar } from "./my-car";
 import { attendance } from "./attendance";
 import { registration } from "./registration";
 import { segmentLabelOf, tracks } from "./tracks";
-import { owners } from "./owners";
+import { owners, ownerCarsOf } from "./owners";
 import { syncRegistered, teamWithCar } from "./stage";
 import { loadConfig, loadStandings } from "./standings";
 import { publicResults } from "./session-results";
@@ -56,6 +56,10 @@ app.route("/api/my-car", myCar);
 app.route("/api/registration", registration);
 app.route("/api/attendance", attendance);
 app.route("/api/tracks", tracks);
+app.get("/api/owner-entries/:raceId", async (c) => {
+  const cars = await ownerCarsOf(c.env.DB, c.req.param("raceId"));
+  return c.json(cars.map((x) => ({ id: x.id, car: x.car, class: x.class, owner: x.ownerName, drivers: x.drivers.map((d) => d.username) })));
+});
 app.route("/api/owners", owners);
 
 app.get("/api/config", async (c) => {

@@ -52,7 +52,9 @@ export function Schedule() {
       </Box>
       {races && groups.length === 0 && <Box title="Upcoming"><Bd><div className="note">No sessions are scheduled.</div></Bd></Box>}
       {!races && <Box title="Upcoming"><Bd><div className="note">Loading...</div></Bd></Box>}
-      {groups.map(({ race, sessions }) => (
+      {groups.map(({ race, sessions }) => {
+        const owners = race.entryType === "owners";
+        return (
         <Box key={race.id} title={race.championship ? `${race.name} · ${race.championship}` : race.name} right={sessions.some((s) => regs.some((r) => r.sessionId === s.id)) ? <Link className="btn sm" to={eventPath(race.id)}>Event page</Link> : undefined}>
           <Bd flush>
             <table className="t">
@@ -71,7 +73,7 @@ export function Schedule() {
                   const st = reg ? regStatus(reg, now) : null;
                   const live = s.startsAt <= now;
                   const when = whenText(s.startsAt, s.endsAt);
-                  const note = [head ? `Same registration as ${head.name}` : st?.text, reg?.teamsOnly ? "Teams only" : "", reg && !reg.teams ? "No teams" : "", reg?.teams && reg.teamLimit != null ? `${reg.teamLimit} drivers per team` : ""].filter(Boolean).join(" · ");
+                  const note = [owners ? "" : head ? `Same registration as ${head.name}` : st?.text, owners ? "Owners enter cars from My Car" : "", !owners && reg?.teamsOnly ? "Teams only" : "", !owners && reg && !reg.teams ? "No teams" : "", !owners && reg?.teams && reg.teamLimit != null ? `${reg.teamLimit} drivers per team` : ""].filter(Boolean).join(" · ");
                   return (
                     <tr key={s.id}>
                       <td><b>{s.name}</b> <span className="mute">{TYPE_LABEL[s.type]}</span></td>
@@ -80,7 +82,7 @@ export function Schedule() {
                       </td>
                       <td className="mute">{note}</td>
                       <td className="n">
-                        {!head && st?.phase === "open" && <Link className="btn pri sm" to={eventPath(race.id)}>Register</Link>}{" "}
+                        {!head && !owners && st?.phase === "open" && <Link className="btn pri sm" to={eventPath(race.id)}>Register</Link>}{" "}
                         <Link className="btn sm" to={`/session/${s.id}`}>Timing</Link>
                       </td>
                     </tr>
@@ -90,7 +92,8 @@ export function Schedule() {
             </table>
           </Bd>
         </Box>
-      ))}
+        );
+      })}
     </>
   );
 }

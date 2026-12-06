@@ -134,7 +134,7 @@ export async function loadEventData(env: AuthEnv, c: Context | null, by: Selecto
   const inRace = `(SELECT id FROM sessions WHERE race_id = ${rid})`;
   const now = Date.now();
   const stmts = [
-    db.prepare(`SELECT id, name, expires_at AS expiresAt, track_id AS trackId, (SELECT name FROM championships WHERE id = races.championship_id) AS championship, (status = 'archived' OR expires_at <= ?2) AS ended FROM races WHERE id = ${rid}`).bind(arg, now),
+    db.prepare(`SELECT id, name, expires_at AS expiresAt, track_id AS trackId, entry_type AS entryType, (SELECT name FROM championships WHERE id = races.championship_id) AS championship, (status = 'archived' OR expires_at <= ?2) AS ended FROM races WHERE id = ${rid}`).bind(arg, now),
     db.prepare(`SELECT ${SESSION_COLS} FROM sessions WHERE race_id = ${rid} ORDER BY starts_at, position`).bind(arg),
     db
       .prepare(

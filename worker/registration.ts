@@ -125,7 +125,13 @@ export async function loadGroup(env: AdminEnv, sid: string): Promise<{ root: str
 
 /** Independent drivers can self-register when any session of the group takes them. */
 export async function independentsOpen(env: AdminEnv, sid: string): Promise<boolean> {
+  if (await ownersEvent(env, sid)) return false;
   return (await loadGroup(env, sid)).members.some((m) => m.independents);
+}
+
+/** Owner-car events take no direct registration: owners enter cars and co-drivers from My Car. */
+export async function ownersEvent(env: AdminEnv, sid: string): Promise<boolean> {
+  return !!(await env.DB.prepare("SELECT 1 FROM races r JOIN sessions s ON s.race_id = r.id WHERE s.id = ? AND r.entry_type = 'owners'").bind(sid).first());
 }
 
 
@@ -252,6 +258,7 @@ async function teamGate(c: C): Promise<Gate> {
   const sid = c.req.param("sid") ?? "";
   const d = await loadEventData(c.env, c, { sessionId: sid });
   if (!d.me) return c.json({ error: "unauthorized" }, 401);
+  if (await ownersEvent(c.env, sid)) return c.json({ error: "owners_only" }, 403);
   const mine = managedTeams(d.me).find((t) => t.id === c.req.param("teamId"));
   if (!mine) return c.json({ error: "forbidden" }, 403);
   if (!d.champTeams.has(mine.id)) return c.json({ error: "team_not_in_championship" }, 403);

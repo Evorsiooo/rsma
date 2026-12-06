@@ -5,7 +5,6 @@ import { api, myCarApi, ownersApi, type MyCarView } from "./api";
 import { NotFound } from "./NotFound";
 import { useBootData } from "./Layouts";
 import { useMe } from "./me";
-import { copyNumber } from "./OwnersBox";
 import { fmtWhen } from "./regUi";
 import { Bd, Box } from "./site/parts";
 import { Dialog, toast } from "./ui";
@@ -117,7 +116,6 @@ export function MyCarPage() {
       )}
       {v.cars.map((car) => {
         const entries = v.entries.filter((e) => e.carId === car.id);
-        const num = (id: string) => entries.map((e) => (id === me.id ? e.number : e.drivers.find((d) => d.id === id)?.number)).find((n) => n != null) ?? null;
         return (
           <Box key={car.id} title={`${car.car}${car.class ? ` · ${car.class}` : ""}`}>
             <Bd flush>
@@ -125,7 +123,6 @@ export function MyCarPage() {
                 <thead>
                   <tr>
                     <th>Username</th>
-                    {entries.some((e) => e.numbersOn) && <th>Number</th>}
                     {entries.map((e) => <th key={e.id}>{e.raceName}: paid you</th>)}
                     <th style={{ width: 90 }} />
                   </tr>
@@ -133,14 +130,12 @@ export function MyCarPage() {
                 <tbody>
                   <tr style={{ background: "#fff0a6" }}>
                     <td><b>{me.username}</b> <span className="mute">owner</span></td>
-                    {entries.some((e) => e.numbersOn) && <td>{num(me.id) != null ? <>{num(me.id)} <button className="btn sm" onClick={() => copyNumber(num(me.id)!)}>Copy</button></> : <span className="mute">Not requested</span>}</td>}
                     {entries.map((e) => <td key={e.id} className="mute">{e.insured ? `Insurance${e.price ? `, ${e.price}` : ""}` : "Not insured"}</td>)}
                     <td />
                   </tr>
                   {car.roster.map((d) => (
                     <tr key={d.id}>
                       <td>{d.username}</td>
-                      {entries.some((e) => e.numbersOn) && <td>{num(d.id) != null ? num(d.id) : <span className="mute">Not requested</span>}</td>}
                       {entries.map((e) => {
                         const ed = e.drivers.find((x) => x.id === d.id);
                         return <td key={e.id}>{ed && <input type="checkbox" aria-label={`${d.username} paid for ${e.raceName}`} checked={ed.paid} onChange={(x) => act(ownersApi.paid(e.id, d.id, x.target.checked))} />}</td>;
