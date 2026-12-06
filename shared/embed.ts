@@ -61,15 +61,17 @@ export function routeOf(pathname: string): EmbedRoute {
 export function sessionEmbed(info: SessionInfo): Embed {
   const { session: s, race } = info;
   const title = `${race.name} · ${s.name}`;
-  if (race.ended) return { title, description: `Results for ${s.name} of ${race.name}.`, image: "results" };
-  if (s.type === "race") return { title, description: `Timing and results for ${s.name} of ${race.name}.`, image: "timing" };
-  return { title, description: `Live timing for ${s.name} of ${race.name}.`, image: "timing" };
+  const part = race.championship ? ` (${race.championship})` : "";
+  if (race.ended) return { title, description: `Results for ${s.name} of ${race.name}${part}.`, image: "results" };
+  if (s.type === "race") return { title, description: `Timing and results for ${s.name} of ${race.name}${part}.`, image: "timing" };
+  return { title, description: `Live timing for ${s.name} of ${race.name}${part}.`, image: "timing" };
 }
 
 export function raceEmbed(race: RaceSummary): Embed {
+  const part = race.championship ? ` (${race.championship})` : "";
   return race.ended
-    ? { title: race.name, description: `Results for ${race.name}.`, image: "results" }
-    : { title: race.name, description: `Live timing and results for ${race.name}.`, image: "timing" };
+    ? { title: race.name, description: `Results for ${race.name}${part}.`, image: "results" }
+    : { title: race.name, description: `Live timing and results for ${race.name}${part}.`, image: "timing" };
 }
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

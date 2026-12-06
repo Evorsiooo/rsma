@@ -184,7 +184,7 @@ admin.put("/users/:id/roles", guard("users"), async (c) => {
 
 async function loadRaces(env: AdminEnv): Promise<AdminRace[]> {
   const { results } = await env.DB.prepare(
-    "SELECT id, name, status, expires_at AS expiresAt, track_id AS trackId, championship_id AS championshipId FROM races ORDER BY status ASC, expires_at DESC",
+    "SELECT id, name, status, expires_at AS expiresAt, track_id AS trackId, championship_id AS championshipId, (SELECT name FROM championships WHERE id = races.championship_id) AS championship, (EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = races.id) AND NOT EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = races.id AND r.teams = 1)) AS teamsOff FROM races ORDER BY status ASC, expires_at DESC",
   ).all<Omit<AdminRace, "stewards" | "sessions">>();
   const sessions = await sessionsOf(env.DB, results.map((r) => r.id));
   const stew = (
@@ -192,7 +192,7 @@ async function loadRaces(env: AdminEnv): Promise<AdminRace[]> {
       "SELECT s.race_id AS raceId, u.roblox_id AS id, u.username FROM race_stewards s JOIN users u ON u.roblox_id = s.roblox_id ORDER BY lower(u.username)",
     ).all<{ raceId: string; id: string; username: string }>()
   ).results;
-  return results.map((r) => ({ ...r, sessions: sessions.get(r.id) ?? [], stewards: stew.filter((s) => s.raceId === r.id).map(({ id, username }) => ({ id, username })) }));
+  return results.map((r) => ({ ...r, teamsOff: !!r.teamsOff, sessions: sessions.get(r.id) ?? [], stewards: stew.filter((s) => s.raceId === r.id).map(({ id, username }) => ({ id, username })) }));
 }
 
 admin.get("/races", guard("races"), async (c) => c.json(await loadRaces(c.env)));

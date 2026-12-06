@@ -96,7 +96,7 @@ export function MyTeamPage() {
                   const st = regStatus(reg, now);
                   return (
                     <tr key={race.id}>
-                      <td>{race.name}</td>
+                      <td>{race.name}{race.championship && <span className="mute"> &middot; {race.championship}</span>}</td>
                       <td className="mute">{reg.teams ? st.text : "Teams not allowed"}</td>
                       <td className="n">
                         {st.phase === "upcoming" || !reg.teams ? null : <Link className={`btn sm${st.phase === "open" ? " pri" : ""}`} to={`/event/${race.id}`}>{st.phase === "open" ? "Register drivers" : "View"}</Link>}
@@ -116,7 +116,7 @@ export function MyTeamPage() {
               <tbody>
                 {sessions.map(({ race, session }) => (
                   <tr key={session.id}>
-                    <td>{race.name} · {session.name}</td>
+                    <td>{race.name} · {session.name}{race.championship && <span className="mute"> &middot; {race.championship}</span>}</td>
                     <td>{fmtWhen(session.startsAt)}</td>
                     <td className="n"><Link className="btn sm" to={`/session/${session.id}/team/${team.id}`}>Team panel</Link></td>
                   </tr>

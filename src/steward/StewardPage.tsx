@@ -265,7 +265,7 @@ function Panel({ raceId, info }: { raceId: string; info: SessionInfo }) {
   return (
     <div className="page">
       <Topbar>
-        <span className="r-text r-text--dim">{race.name}</span>
+        <span className="r-text r-text--dim">{race.name}{race.championship ? ` · ${race.championship}` : ""}</span>
         <SessionSelect sessions={race.sessions} current={session.id} suffix="/steward" width={180} />
         <input
           className="r-field"
@@ -312,14 +312,14 @@ function Panel({ raceId, info }: { raceId: string; info: SessionInfo }) {
               <>
                 <div className="r-section"><span>Staging</span></div>
                 <input className="r-field" placeholder="Driver" aria-label="Driver name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && stage()} />
-                <div className="r-select">
+                {!race.teamsOff && <div className="r-select">
                   <select aria-label="Team" value={teamId} onChange={(e) => setTeamId(e.target.value)}>
                     <option value="">Independent</option>
                     {teams.map((t) => (
                       <option key={t.id} value={t.id}>{t.name}</option>
                     ))}
                   </select>
-                </div>
+                </div>}
                 <div className="r-row">
                   <input className="r-field r-fill" placeholder="Plate" aria-label="Plate" value={plate} onChange={(e) => setPlate(e.target.value)} onKeyDown={(e) => e.key === "Enter" && stage()} />
                   <input className="r-field" style={{ width: 64 }} placeholder="No" aria-label="Driver number" maxLength={4} value={number} onChange={(e) => setNumber(e.target.value)} onKeyDown={(e) => e.key === "Enter" && stage()} />
@@ -410,7 +410,7 @@ function Panel({ raceId, info }: { raceId: string; info: SessionInfo }) {
         <div className="r-row" style={{ flex: "1 1 0", minHeight: 0 }}>
           <div className="r-stack r-fill">
             <div className="r-panel r-fill" style={{ overflow: "auto" }}>
-              <TimingTable rows={rows} now={now} selId={selId} onSelect={setSelId} bestFinal={bestFinal} modeLabel={rows.some((r) => r.mode === "long") ? modeText : undefined} onRadio={state.onRadio} classes={race.classes} />
+              <TimingTable rows={rows} now={now} selId={selId} onSelect={setSelId} bestFinal={bestFinal} modeLabel={rows.some((r) => r.mode === "long") ? modeText : undefined} onRadio={state.onRadio} classes={race.classes} noTeams={race.teamsOff} />
             </div>
 
             <div className="r-row" style={{ height: "clamp(170px, 24vh, 270px)", flex: "none" }}>
@@ -430,9 +430,9 @@ function Panel({ raceId, info }: { raceId: string; info: SessionInfo }) {
                   <button className={`r-cell${!teamTo && to !== "all" ? " is-on" : ""}`} aria-pressed={!teamTo && to !== "all"} onClick={() => setDialog({ kind: "recipients" })}>
                     {to === "all" || teamTo ? "Drivers" : `Drivers (${radioTarget.length})`}
                   </button>
-                  <button className={`r-cell${teamTo ? " is-on" : ""}`} aria-pressed={!!teamTo} onClick={() => setDialog({ kind: "teams" })}>
+                  {!race.teamsOff && <button className={`r-cell${teamTo ? " is-on" : ""}`} aria-pressed={!!teamTo} onClick={() => setDialog({ kind: "teams" })}>
                     {teamTo ? `Teams (${teamTarget?.length ?? 0})` : "Teams"}
-                  </button>
+                  </button>}
                   <button className="r-cell" disabled={!canTransmit} onClick={transmit}>Transmit</button>
                 </div>
               </div>

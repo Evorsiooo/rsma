@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { carName, inGroup, lineupLine, sessionStatusText, statusText, CUT_LABEL, REG_KIND_LABEL, REG_KIND_PLURAL, REG_KINDS, type Car, type GroupStatus, type RegKind, type Registration, type RegistrationView } from "../../shared/registration";
+import { carName, groupTakesTeams, inGroup, lineupLine, sessionStatusText, statusText, CUT_LABEL, REG_KIND_LABEL, REG_KIND_PLURAL, REG_KINDS, type Car, type GroupStatus, type RegKind, type Registration, type RegistrationView } from "../../shared/registration";
 import type { AdminRace } from "../../shared/types";
 import { api, attendanceApi, registrationApi } from "../api";
 import { ATTENDANCE_LABEL, type AttendanceStatus, type AttendanceView } from "../../shared/attendance";
@@ -63,7 +63,7 @@ export function EntriesTab({ race }: { race: AdminRace }) {
           <div className="r-header">Counts</div>
           <table className="r-table">
             <tbody>
-              {REG_KINDS.map((k) => (
+              {REG_KINDS.filter((k) => k === "driver" || groupTakesTeams(view.group)).map((k) => (
                 <tr key={k}>
                   <td className="is-left" style={{ width: 160 }}>{k === "driver" && view.settings?.endurance ? "Cars" : REG_KIND_PLURAL[k]}</td>
                   <td className="is-left">{countLine(view.counts[k])}</td>
@@ -73,7 +73,7 @@ export function EntriesTab({ race }: { race: AdminRace }) {
           </table>
         </div>
       )}
-      {view?.settings?.endurance && <CarsSection view={view} sid={current} act={act} />}
+      {view?.settings?.endurance && groupTakesTeams(view.group) && <CarsSection view={view} sid={current} act={act} />}
       {view && <StaffSection view={view} sid={current} act={act} />}
       {view && <AttendancePanel group={view.group} root={current} />}
     </>
@@ -86,6 +86,7 @@ const countLine = (c: { spots: number; taken: number; waiting: number; held: num
 
 /** Attendance of one session of the group: who confirmed, and staff overrides. Hidden while no session of the group takes attendance. */
 function AttendancePanel({ group, root }: { group: RegistrationView["group"]; root: string }) {
+  const teamsOn = groupTakesTeams(group);
   const [sid, setSid] = useState(root);
   const [v, setV] = useState<AttendanceView | null>(null);
   const [any, setAny] = useState<boolean | null>(null);
@@ -122,7 +123,7 @@ function AttendancePanel({ group, root }: { group: RegistrationView["group"]; ro
           <thead>
             <tr>
               <th className="is-left">Driver</th>
-              <th className="is-left" style={{ width: 140 }}>Team</th>
+              {teamsOn && <th className="is-left" style={{ width: 140 }}>Team</th>}
               <th style={{ width: 150 }}>Answer</th>
               <th className="is-left" style={{ width: 110 }}>Set by</th>
               <th style={{ width: 240 }} />
@@ -154,6 +155,7 @@ function AttendancePanel({ group, root }: { group: RegistrationView["group"]; ro
 type EntryFilter = "all" | "waiting" | "denied" | "group";
 
 export function StaffSection({ view, sid, act }: { view: RegistrationView; sid: string; act: (p: Promise<Res>) => Promise<boolean> }) {
+  const teamsOn = groupTakesTeams(view.group);
   const [edit, setEdit] = useState<Registration | null>(null);
   const [adding, setAdding] = useState(false);
   const tokens = useTokenMode();
@@ -220,7 +222,7 @@ export function StaffSection({ view, sid, act }: { view: RegistrationView; sid: 
             </select>
           </div>
         )}
-        <input className="r-field r-fill" placeholder="Search name or team" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="r-field r-fill" placeholder={teamsOn ? "Search name or team" : "Search name"} aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="r-btn" style={{ width: 160 }} onClick={() => setAdding(true)}>Register someone</button>
       </div>
       <div className="r-panel">
@@ -233,7 +235,7 @@ export function StaffSection({ view, sid, act }: { view: RegistrationView; sid: 
               <tr>
                 <th className="is-left">Name</th>
                 <th className="is-left" style={{ width: 90 }}>Type</th>
-                <th className="is-left" style={{ width: 130 }}>Team</th>
+                {teamsOn && <th className="is-left" style={{ width: 130 }}>Team</th>}
                 {endurance && <th className="is-left" style={{ width: 140 }}>Car</th>}
                 <th style={{ width: 96 }}>Roblox group</th>
                 <th style={{ width: 100 }}>Entry status</th>
@@ -250,7 +252,7 @@ export function StaffSection({ view, sid, act }: { view: RegistrationView; sid: 
                   <tr key={`${r.userId}:${r.kind}`}>
                     <td className="is-left" style={clip}>{r.username}{r.discord && <span style={dim}> · {r.discord}</span>}</td>
                     <td className="is-left" style={clip}>{REG_KIND_LABEL[r.kind]}</td>
-                    <td className="is-left" style={clip}>{r.teamName ?? "Independent"}</td>
+                    {teamsOn && <td className="is-left" style={clip}>{r.teamName ?? "Independent"}</td>}
                     {endurance && <td className="is-left" style={{ ...dim, ...clip }}>{carOf(r)}</td>}
                     <td>{r.kind === "driver" ? (inGroup(r.group) ? "In group" : "Not in group") : ""}</td>
                     <td style={{ color: tone(r.cut), fontWeight: "bold" }}>{statusText(r)}</td>
@@ -272,10 +274,11 @@ export function StaffSection({ view, sid, act }: { view: RegistrationView; sid: 
         )}
       </div>
       {codeFor && <CodeDialog name={codeFor.username} issue={() => registrationApi.staffCode(sid, codeFor.userId)} onClose={() => setCodeFor(null)} />}
-      {adding && <PersonDialog title="Register someone" teams={teams} onClose={() => setAdding(false)} onSave={async (v) => act(registrationApi.staffAdd(sid, { username: v.username!, kind: v.kind, teamId: v.teamId, discord: v.discord || undefined, group: v.group }))} />}
+      {adding && <PersonDialog title="Register someone" teamsOn={teamsOn} teams={teams} onClose={() => setAdding(false)} onSave={async (v) => act(registrationApi.staffAdd(sid, { username: v.username!, kind: v.kind, teamId: v.teamId, discord: v.discord || undefined, group: v.group }))} />}
       {edit && (
         <PersonDialog
           title={`Edit ${edit.username}`}
+          teamsOn={teamsOn}
           teams={teams}
           initial={edit}
           onClose={() => setEdit(null)}
@@ -294,7 +297,7 @@ interface PersonValues {
   discord: string;
 }
 
-function PersonDialog({ title, teams, initial, onSave, onClose }: { title: string; teams: { id: string; name: string }[]; initial?: Registration; onSave: (v: PersonValues) => Promise<boolean>; onClose: () => void }) {
+function PersonDialog({ title, teamsOn, teams, initial, onSave, onClose }: { title: string; teamsOn: boolean; teams: { id: string; name: string }[]; initial?: Registration; onSave: (v: PersonValues) => Promise<boolean>; onClose: () => void }) {
   const [v, setV] = useState<PersonValues>({ username: "", kind: initial?.kind ?? "driver", teamId: initial ? initial.teamId : null, group: initial?.group ?? "unverified", discord: initial?.discord ?? "" });
   const ok = initial ? true : !!v.username?.trim();
   return (
@@ -312,15 +315,15 @@ function PersonDialog({ title, teams, initial, onSave, onClose }: { title: strin
       {!initial && <input className="r-field" placeholder="Roblox username" aria-label="Roblox username" value={v.username} onChange={(e) => setV({ ...v, username: e.target.value })} />}
       <div className="r-select">
         <select aria-label="Type" value={v.kind} onChange={(e) => setV({ ...v, kind: e.target.value as RegKind })}>
-          {REG_KINDS.map((k) => <option key={k} value={k}>{REG_KIND_LABEL[k]}</option>)}
+          {REG_KINDS.filter((k) => teamsOn || k === "driver").map((k) => <option key={k} value={k}>{REG_KIND_LABEL[k]}</option>)}
         </select>
       </div>
-      <div className="r-select">
+      {teamsOn && <div className="r-select">
         <select aria-label="Team" value={v.teamId ?? ""} onChange={(e) => setV({ ...v, teamId: e.target.value || null })}>
           <option value="">Independent</option>
           {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
-      </div>
+      </div>}
       <label className="r-check">
         <input type="checkbox" checked={inGroup(v.group)} onChange={(e) => setV({ ...v, group: e.target.checked ? "pending" : "unverified" })} />
         <span>Joined the RSMA Roblox group or request pending</span>

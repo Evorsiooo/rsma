@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { eventStatus } from "../shared/event-status";
-import { carName, CUT_LABEL, driverUnit, fullNotice, GROUP_URL, inGroup, lineupLine, moveRank, REG_KIND_LABEL, REG_KIND_PLURAL, REG_KINDS, sessionStatusText, spotsLine, statusText, statusTone, type Car, type EventView, type RegistrationView, type RegTeam } from "../shared/registration";
+import { carName, groupTakesTeams, CUT_LABEL, driverUnit, fullNotice, GROUP_URL, inGroup, lineupLine, moveRank, REG_KIND_LABEL, REG_KIND_PLURAL, REG_KINDS, sessionStatusText, spotsLine, statusText, statusTone, type Car, type EventView, type RegistrationView, type RegTeam } from "../shared/registration";
 import { PANEL_ROLES, hasAny } from "../shared/teams";
 import type { SessionSummary } from "../shared/types";
 import { startSignIn, useTokenMode } from "./access";
@@ -139,7 +139,7 @@ export function EventPage() {
   const status = eventStatus(race, roots.map((r) => views[r].settings!), now);
   return (
     <>
-      <Title end={<Tone tone={status.tone}>{status.text}</Tone>}>{race.name}</Title>
+      <Title end={<>{race.championship && <span className="mute">{race.championship} &middot; </span>}<Tone tone={status.tone}>{status.text}</Tone></>}>{race.name}</Title>
       <KeyTimes race={race} roots={roots} mine={mine} views={views} />
       <OwnersBox raceId={race.id} />
       {roots.map((root) => {
@@ -247,7 +247,7 @@ function Group({ root, sessions, views, opt, ord, act, reload, many }: { root: s
 }
 
 /** Teams can register for this group: for a single session its own setting, for linked sessions any of them. */
-const groupTeams = (rv: RegistrationView) => (rv.group.length > 1 ? rv.group.some((m) => m.teams) : rv.settings?.teams !== false);
+const groupTeams = (rv: RegistrationView) => groupTakesTeams(rv.group);
 
 const groupCheckText = "I have joined the RSMA Roblox group or my request is pending";
 

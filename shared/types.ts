@@ -37,6 +37,10 @@ export interface RaceSummary {
   trackId: string | null;
   /** The championship its events score in, and that championship's classes (filled by the public race routes). */
   championshipId?: string;
+  /** Name of that championship. */
+  championship?: string;
+  /** The event has registration and no session of it takes teams: no team controls are shown. */
+  teamsOff?: boolean;
   classes?: ChampClass[];
 }
 
@@ -95,6 +99,8 @@ export interface AdminRace {
   expiresAt: number;
   trackId: string | null;
   championshipId: string;
+  championship: string;
+  teamsOff: boolean;
   sessions: SessionSummary[];
   stewards: { id: string; username: string }[];
 }

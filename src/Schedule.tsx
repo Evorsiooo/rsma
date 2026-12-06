@@ -53,7 +53,7 @@ export function Schedule() {
       {races && groups.length === 0 && <Box title="Upcoming"><Bd><div className="note">No sessions are scheduled.</div></Bd></Box>}
       {!races && <Box title="Upcoming"><Bd><div className="note">Loading...</div></Bd></Box>}
       {groups.map(({ race, sessions }) => (
-        <Box key={race.id} title={race.name} right={sessions.some((s) => regs.some((r) => r.sessionId === s.id)) ? <Link className="btn sm" to={eventPath(race.id)}>Event page</Link> : undefined}>
+        <Box key={race.id} title={race.championship ? `${race.name} · ${race.championship}` : race.name} right={sessions.some((s) => regs.some((r) => r.sessionId === s.id)) ? <Link className="btn sm" to={eventPath(race.id)}>Event page</Link> : undefined}>
           <Bd flush>
             <table className="t">
               <thead>
@@ -71,7 +71,7 @@ export function Schedule() {
                   const st = reg ? regStatus(reg, now) : null;
                   const live = s.startsAt <= now;
                   const when = whenText(s.startsAt, s.endsAt);
-                  const note = [head ? `Same registration as ${head.name}` : st?.text, reg?.teamsOnly ? "Teams only" : "", reg?.teamLimit != null ? `${reg.teamLimit} drivers per team` : ""].filter(Boolean).join(" · ");
+                  const note = [head ? `Same registration as ${head.name}` : st?.text, reg?.teamsOnly ? "Teams only" : "", reg && !reg.teams ? "No teams" : "", reg?.teams && reg.teamLimit != null ? `${reg.teamLimit} drivers per team` : ""].filter(Boolean).join(" · ");
                   return (
                     <tr key={s.id}>
                       <td><b>{s.name}</b> <span className="mute">{TYPE_LABEL[s.type]}</span></td>

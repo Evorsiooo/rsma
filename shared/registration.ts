@@ -72,6 +72,9 @@ export interface RegGroupMember {
   independentsOnly: boolean;
 }
 
+/** Teams can register for this registration: any session of its group takes them. */
+export const groupTakesTeams = (group: RegGroupMember[]): boolean => group.length === 0 || group.some((m) => m.teams);
+
 export interface SpotCount {
   spots: number;
   taken: number;
