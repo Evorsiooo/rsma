@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { dollars } from "../shared/championships";
 import { myCarApi, ownersApi, type MyCarEvent, type MyCarView } from "./api";
 import { NotFound } from "./NotFound";
 import { useMe } from "./me";
@@ -154,7 +155,7 @@ export function MyCarEventPage() {
         <Box key={c.id} title={`${c.car}${c.class ? ` · ${c.class}` : ""}`}>
           <Bd bar>
             <label className="plain"><input type="checkbox" checked={!!c.entry} disabled={locked || (!v.race.open && !c.entry)} onChange={(e) => enter(c, e.target.checked)} /> Entered in this event</label>
-            {c.entry && <label className="plain"><input type="checkbox" checked={c.entry.insured} disabled={locked} onChange={(e) => insure(c, e.target.checked)} /> Insure the car{c.price ? ` (${c.price})` : ""}</label>}
+            {c.entry && <label className="plain"><input type="checkbox" checked={c.entry.insured} disabled={locked} onChange={(e) => insure(c, e.target.checked)} /> Insure the car{c.price ? ` (${dollars(c.price)})` : ""}</label>}
           </Bd>
           {c.entry && (
             <>

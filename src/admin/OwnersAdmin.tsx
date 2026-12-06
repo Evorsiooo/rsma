@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { dollars } from "../../shared/championships";
 import type { AdminRace } from "../../shared/types";
 import { admin, ownersApi, type OwnerCarView, type OwnersView } from "../api";
 import { toast } from "../ui";
@@ -46,7 +47,7 @@ export function OwnerEntries({ race }: { race: AdminRace }) {
                     <td className="is-left">{c.ownerName}</td>
                     <td className="is-left">{c.car}</td>
                     <td className="is-left">{c.class ?? ""}</td>
-                    <td className="is-left">{c.insured ? `${c.price || "Yes"}` : "No"}</td>
+                    <td className="is-left">{c.insured ? (c.price ? dollars(c.price) : "Yes") : "No"}</td>
                     <td className="is-left">{c.drivers.map((d) => `${d.username}${d.paid ? "" : " (not paid)"}`).join(", ")}</td>
                     <td style={{ padding: 2 }}>
                       <div className="r-grid" style={{ ["--cols" as string]: 1 }}>

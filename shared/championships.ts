@@ -41,3 +41,6 @@ export function carsFromText(text: string): ClassCar[] {
   }
   return out.slice(0, MAX_CLASS_CARS);
 }
+
+/** An insurance price as shown: 5000 becomes $5000; a price that already has a currency sign is left alone. */
+export const dollars = (price: string) => (/^\d/.test(price.trim()) ? "$" + price.trim() : price.trim());
