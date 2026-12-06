@@ -6,6 +6,7 @@ import { getCookie } from "hono/cookie";
 import { SESSION_COOKIE } from "./auth/session";
 import { admin } from "./admin";
 import { myTeams } from "./my-team";
+import { myCar } from "./my-car";
 import { attendance } from "./attendance";
 import { registration } from "./registration";
 import { segmentLabelOf, tracks } from "./tracks";
@@ -51,6 +52,7 @@ app.use("/api/*", async (c, next) => {
 app.route("/api/auth", auth);
 app.route("/api/admin", admin);
 app.route("/api/my-teams", myTeams);
+app.route("/api/my-car", myCar);
 app.route("/api/registration", registration);
 app.route("/api/attendance", attendance);
 app.route("/api/tracks", tracks);

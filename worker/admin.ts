@@ -15,6 +15,7 @@ import { mountTracksAdmin } from "./tracks";
 import { mountStandingsAdmin } from "./standings";
 import { mountChampionshipsAdmin } from "./championships";
 import { mountOwnersAdmin } from "./owners";
+import { mountCarOwnersAdmin } from "./my-car";
 import { formatDiscordStewardMessage, getDiscordWebhook, sendDiscordWebhook, setDiscordWebhook } from "./discord";
 import { pruneStatements } from "./entries";
 import { clearStatements, mountSessionResults } from "./session-results";
@@ -67,6 +68,7 @@ export const cleanUsername = (v: unknown) => (typeof v === "string" && /^[A-Za-z
 mountStandingsAdmin(admin, guard("races") as MiddlewareHandler);
 mountChampionshipsAdmin(admin, guard("races") as MiddlewareHandler);
 mountOwnersAdmin(admin, guard("races") as MiddlewareHandler);
+mountCarOwnersAdmin(admin, guard("users") as MiddlewareHandler);
 mountSessionResults(admin, guard("races") as MiddlewareHandler);
 mountTracksAdmin(admin, guard("races") as MiddlewareHandler);
 

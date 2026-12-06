@@ -36,7 +36,7 @@ export async function ownerSettings(db: D1Database, raceId: string): Promise<Own
 }
 
 /** The classes of the championship an event scores in. */
-async function classesOf(db: D1Database, raceId: string): Promise<ChampClass[]> {
+export async function classesOf(db: D1Database, raceId: string): Promise<ChampClass[]> {
   const rows = (await db.prepare("SELECT id, name, cars FROM classes WHERE championship_id = (SELECT championship_id FROM races WHERE id = ?) ORDER BY position, lower(name)").bind(raceId).all<{ id: string; name: string; cars: string }>()).results;
   return rows.map((r) => ({ id: r.id, name: r.name, cars: parseCars(r.cars) }));
 }
@@ -157,25 +157,6 @@ async function ownCar(c: C, id: string): Promise<{ id: string; raceId: string; o
   return car;
 }
 
-/** Enter a car: the owner picks a model from the classes of the event's championship. */
-owners.post("/:raceId/cars", async (c) => {
-  const raceId = c.req.param("raceId");
-  const me = c.get("me");
-  if (me.via !== "roblox") return c.json({ error: "forbidden" }, 403);
-  const s = await openEvent(c, raceId);
-  if (s instanceof Response) return s;
-  const b = (await c.req.json().catch(() => ({}))) as { car?: unknown; insured?: unknown };
-  const car = text(b.car, 60);
-  const classes = await classesOf(c.env.DB, raceId);
-  if (!car || !classOf(classes, car)) return c.json({ error: "invalid_car" }, 400);
-  if (await c.env.DB.prepare("SELECT 1 FROM owner_cars WHERE race_id = ? AND owner_id = ?").bind(raceId, me.id).first()) return c.json({ error: "already_entered" }, 409);
-  if (await c.env.DB.prepare("SELECT 1 FROM owner_car_drivers d JOIN owner_cars o ON o.id = d.car_id WHERE o.race_id = ? AND d.roblox_id = ?").bind(raceId, me.id).first()) return c.json({ error: "already_driver" }, 409);
-  const id = newId();
-  await c.env.DB.prepare("INSERT INTO owner_cars (id, race_id, owner_id, car, insured, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(id, raceId, me.id, classes.flatMap((k) => k.cars).find((x) => x.name.toLowerCase() === car.toLowerCase())!.name, b.insured === true ? 1 : 0, Date.now()).run();
-  c.executionCtx.waitUntil(stageRace(c, raceId));
-  return c.json({ id });
-});
-
 owners.patch("/cars/:id", async (c) => {
   const car = await ownCar(c, c.req.param("id") ?? "");
   if (car instanceof Response) return car;
@@ -197,35 +178,12 @@ owners.delete("/cars/:id", async (c) => {
   return c.json({ ok: true });
 });
 
-owners.post("/cars/:id/drivers", async (c) => {
-  const car = await ownCar(c, c.req.param("id") ?? "");
-  if (car instanceof Response) return car;
-  const username = cleanUsername(((await c.req.json().catch(() => ({}))) as { username?: unknown }).username);
-  if (!username) return c.json({ error: "invalid_username" }, 400);
-  const user = await resolveUser(c, username);
-  if (user instanceof Response) return user;
-  if (user.id === car.ownerId) return c.json({ error: "is_owner" }, 409);
-  if (await c.env.DB.prepare("SELECT 1 FROM owner_car_drivers d JOIN owner_cars o ON o.id = d.car_id WHERE o.race_id = ? AND d.roblox_id = ?").bind(car.raceId, user.id).first()) return c.json({ error: "already_driver" }, 409);
-  if (await c.env.DB.prepare("SELECT 1 FROM owner_cars WHERE race_id = ? AND owner_id = ?").bind(car.raceId, user.id).first()) return c.json({ error: "is_owner_elsewhere" }, 409);
-  await c.env.DB.prepare("INSERT INTO owner_car_drivers (car_id, roblox_id, username) VALUES (?, ?, ?)").bind(car.id, user.id, user.username).run();
-  c.executionCtx.waitUntil(stageRace(c, car.raceId));
-  return c.json({ ok: true });
-});
-
 owners.patch("/cars/:id/drivers/:uid", async (c) => {
   const car = await ownCar(c, c.req.param("id") ?? "");
   if (car instanceof Response) return car;
   const paid = ((await c.req.json().catch(() => ({}))) as { paid?: unknown }).paid;
   if (typeof paid !== "boolean") return c.json({ error: "invalid" }, 400);
   await c.env.DB.prepare("UPDATE owner_car_drivers SET paid = ? WHERE car_id = ? AND roblox_id = ?").bind(paid ? 1 : 0, car.id, c.req.param("uid")).run();
-  return c.json({ ok: true });
-});
-
-owners.delete("/cars/:id/drivers/:uid", async (c) => {
-  const car = await ownCar(c, c.req.param("id") ?? "");
-  if (car instanceof Response) return car;
-  await c.env.DB.prepare("DELETE FROM owner_car_drivers WHERE car_id = ? AND roblox_id = ?").bind(car.id, c.req.param("uid")).run();
-  c.executionCtx.waitUntil(stageRace(c, car.raceId));
   return c.json({ ok: true });
 });
 

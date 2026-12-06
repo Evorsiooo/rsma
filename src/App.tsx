@@ -18,6 +18,7 @@ import { EventPage, EventRedirect, RegisterRedirect } from "./EventPage";
 import { Attend } from "./Attend";
 import { NotFound } from "./NotFound";
 import { RaceRedirect } from "./RaceRedirect";
+import { MyCarPage } from "./MyCar";
 
 // Pages most visitors never open are separate downloads. The one this address needs starts downloading at once.
 const load = {
@@ -67,6 +68,7 @@ export function App() {
           <Route path="/driver-registration" element={<DriverRegistration />} />
           <Route path="/team-registration" element={<TeamRegistration />} />
           <Route path="/work-at-rsma" element={<WorkAtRSMA />} />
+          <Route path="/my-car" element={<MyCarPage />} />
           <Route path="/my-team" element={<MyTeamPicker />} />
           <Route path="/my-team/:teamId" element={<MyTeamPage />} />
           <Route path="/admin" element={<Suspense fallback={<div className="note">Loading...</div>}><AdminPage /></Suspense>} />

@@ -116,6 +116,10 @@ export const admin = {
   owners: (raceId: string) => get<{ settings: OwnersView["settings"]; cars: OwnerCarView[]; numbers: Record<string, number> }>(`/api/admin/races/${raceId}/owners`),
   setOwners: (raceId: string, s: OwnersView["settings"]) => send("PUT", `/api/admin/races/${raceId}/owners`, s),
   championships: () => get<Championship[]>("/api/admin/championships"),
+  carOwners: () => get<{ id: string; username: string; cars: string[] }[]>("/api/admin/car-owners"),
+  addCarOwner: (username: string) => send("POST", "/api/admin/car-owners", { username }),
+  removeCarOwner: (id: string) => send("DELETE", `/api/admin/car-owners/${id}`),
+  importCarOwners: (text: string, dryRun: boolean) => send("POST", "/api/admin/car-owners/import", { text, dryRun }),
   createChampionship: (name: string) => send("POST", "/api/admin/championships", { name }),
   renameChampionship: (id: string, name: string) => send("PATCH", `/api/admin/championships/${id}`, { name }),
   deleteChampionship: (id: string) => send("DELETE", `/api/admin/championships/${id}`),
@@ -219,13 +223,26 @@ export interface OwnerCarView {
 }
 export const ownersApi = {
   get: (raceId: string) => get<OwnersView>(`/api/owners/${raceId}`),
-  enter: (raceId: string, car: string, insured: boolean) => send("POST", `/api/owners/${raceId}/cars`, { car, insured }),
   patch: (carId: string, p: { insured?: boolean; insurancePaid?: boolean }) => send("PATCH", `/api/owners/cars/${carId}`, p),
   withdraw: (carId: string) => send("DELETE", `/api/owners/cars/${carId}`),
-  addDriver: (carId: string, username: string) => send("POST", `/api/owners/cars/${carId}/drivers`, { username }),
   paid: (carId: string, userId: string, paid: boolean) => send("PATCH", `/api/owners/cars/${carId}/drivers/${userId}`, { paid }),
-  removeDriver: (carId: string, userId: string) => send("DELETE", `/api/owners/cars/${carId}/drivers/${userId}`),
   number: (raceId: string) => send("POST", `/api/owners/${raceId}/number`),
+};
+
+export interface MyCarView {
+  cars: { id: string; car: string; class: string | null; roster: { id: string; username: string }[] }[];
+  entries: { id: string; carId: string | null; raceId: string; raceName: string; championship: string; insured: boolean; insurancePaid: boolean; price: string; partner: string; instructions: string; numbersOn: boolean; number: number | null; drivers: { id: string; username: string; paid: boolean; number: number | null }[] }[];
+  events: { raceId: string; name: string; championship: string; opens: number | null; closes: number | null; open: boolean }[];
+  models: { name: string; class: string; championship: string }[];
+}
+export const myCarApi = {
+  access: () => get<{ owner: boolean }>("/api/my-car/access"),
+  get: () => get<MyCarView>("/api/my-car"),
+  addCar: (car: string) => send("POST", "/api/my-car/cars", { car }),
+  removeCar: (id: string) => send("DELETE", `/api/my-car/cars/${id}`),
+  addDriver: (id: string, username: string) => send("POST", `/api/my-car/cars/${id}/drivers`, { username }),
+  removeDriver: (id: string, userId: string) => send("DELETE", `/api/my-car/cars/${id}/drivers/${userId}`),
+  enter: (id: string, raceId: string, insured: boolean) => send("POST", `/api/my-car/cars/${id}/entries`, { raceId, insured }),
 };
 
 export const registrationApi = {
