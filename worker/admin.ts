@@ -304,8 +304,15 @@ admin.post("/races/:id/sessions", guard("races"), async (c) => {
   await c.env.DB.prepare("INSERT INTO sessions (id, race_id, name, type, position, starts_at, ends_at, created_at, self_timed, championship, half_points, scoring, window_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
     .bind(id, raceId, name, type, pos, startsAt, endsAt, Date.now(), type === "practice" && body.selfTimed === true ? 1 : 0, ch.championship ? 1 : 0, ch.halfPoints ? 1 : 0, ch.scoring, ch.windowMs)
     .run();
+  await extendExpiry(c.env, raceId, endsAt);
   return c.json({ id });
 });
+
+/** An event stays up for a few days after its last session ends, so staff are not asked for an expiry. */
+const EXPIRY_GRACE_MS = 3 * 86400_000;
+async function extendExpiry(env: AdminEnv, raceId: string, endsAt: number) {
+  await env.DB.prepare("UPDATE races SET expires_at = MAX(expires_at, ?) WHERE id = ?").bind(endsAt + EXPIRY_GRACE_MS, raceId).run();
+}
 
 admin.patch("/sessions/:id", guard("races"), async (c) => {
   const id = c.req.param("id");
@@ -332,6 +339,8 @@ admin.patch("/sessions/:id", guard("races"), async (c) => {
   await c.env.DB.prepare("UPDATE sessions SET name = ?, type = ?, starts_at = ?, ends_at = ?, self_timed = ?, staging = ?, championship = ?, half_points = ?, scoring = ?, window_ms = ?, qualifying_session = ? WHERE id = ?")
     .bind(name, type, startsAt, endsAt, selfTimed ? 1 : 0, staging ? 1 : 0, ch.championship ? 1 : 0, ch.halfPoints ? 1 : 0, ch.scoring, ch.windowMs, qualifying, id)
     .run();
+  const raceOf = await c.env.DB.prepare("SELECT race_id AS id FROM sessions WHERE id = ?").bind(id).first<{ id: string }>();
+  if (raceOf) await extendExpiry(c.env, raceOf.id, endsAt);
   return c.json({ ok: true });
 });
 
@@ -420,6 +429,34 @@ admin.put("/sessions/:id/registration", guard("races"), async (c) => {
     .bind(id, opensAt, deadline, drivers, employees, spectators, reserved, b.independents === true ? 1 : 0, follows, teamCap, teamLimit, pickCutoff, endurance ? 1 : 0, carsPerTeam, seatsPerCar, b.attendance === true ? 1 : 0, attendOpens, attendCloses)
     .run();
   await syncRegistered(c.env, id);
+  return c.json({ ok: true });
+});
+
+/**
+ * Moves a registration's home to another session that shares it: the entries, cars and shared settings go to `to`,
+ * and the old first session now follows it. Staff do this when they take the first session out of a registration.
+ */
+admin.post("/sessions/:id/registration/root", guard("races"), async (c) => {
+  const from = c.req.param("id") ?? "";
+  const to = ((await c.req.json().catch(() => ({}))) as { to?: unknown }).to;
+  if (typeof to !== "string" || to === from || (await rootOf(c.env, to)) !== from || (await rootOf(c.env, from)) !== from) return c.json({ error: "invalid_link" }, 400);
+  const w = await c.env.DB.prepare(
+    "SELECT opens_at AS opensAt, deadline, drivers, employees, spectators, factory_reserved AS factoryReserved, team_cap AS teamCap, endurance, cars_per_team AS carsPerTeam, seats_per_car AS seatsPerCar, pick_cutoff AS pickCutoff FROM session_registration WHERE session_id = ?",
+  )
+    .bind(from)
+    .first<{ opensAt: number; deadline: number; drivers: number; employees: number; spectators: number; factoryReserved: number; teamCap: number | null; endurance: number; carsPerTeam: number; seatsPerCar: number; pickCutoff: number | null }>();
+  if (!w) return c.json({ error: "not_found" }, 404);
+  await c.env.DB.batch([
+    c.env.DB.prepare("UPDATE registrations SET session_id = ?1 WHERE session_id = ?2").bind(to, from),
+    c.env.DB.prepare("UPDATE entries SET root_session = ?1 WHERE root_session = ?2").bind(to, from),
+    c.env.DB.prepare("UPDATE entry_drivers SET root_session = ?1 WHERE root_session = ?2").bind(to, from),
+    c.env.DB.prepare("UPDATE session_registration SET follows = ?1 WHERE follows = ?2 AND session_id != ?1").bind(to, from),
+    c.env.DB.prepare(
+      "UPDATE session_registration SET opens_at = ?2, deadline = ?3, drivers = ?4, employees = ?5, spectators = ?6, factory_reserved = ?7, team_cap = ?8, endurance = ?9, cars_per_team = ?10, seats_per_car = ?11, pick_cutoff = CASE WHEN ?9 = 1 THEN ?12 ELSE pick_cutoff END, follows = NULL WHERE session_id = ?1",
+    ).bind(to, w.opensAt, w.deadline, w.drivers, w.employees, w.spectators, w.factoryReserved, w.teamCap, w.endurance, w.carsPerTeam, w.seatsPerCar, w.pickCutoff),
+    c.env.DB.prepare("UPDATE session_registration SET follows = ?1 WHERE session_id = ?2").bind(to, from),
+  ]);
+  await syncSessions(c.env, [from, to]);
   return c.json({ ok: true });
 });
 

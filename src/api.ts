@@ -107,6 +107,7 @@ export const admin = {
   removeMember: (teamId: string, userId: string) => send("DELETE", `/api/admin/teams/${teamId}/members/${userId}`),
   setRegistration: (sessionId: string, s: RegSettings) => send("PUT", `/api/admin/sessions/${sessionId}/registration`, s),
   clearRegistration: (sessionId: string) => send("DELETE", `/api/admin/sessions/${sessionId}/registration`),
+  moveRegistrationRoot: (sessionId: string, to: string) => send("POST", `/api/admin/sessions/${sessionId}/registration/root`, { to }),
   standings: () => get<StandingsData & { teams: string[] }>("/api/admin/standings"),
   setPoints: (c: PointsConfig) => send("PUT", "/api/admin/standings/config", c),
   createEvent: (e: object) => send("POST", "/api/admin/standings/events", e),

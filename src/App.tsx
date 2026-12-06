@@ -70,6 +70,8 @@ export function App() {
           <Route path="/my-team" element={<MyTeamPicker />} />
           <Route path="/my-team/:teamId" element={<MyTeamPage />} />
           <Route path="/admin" element={<Suspense fallback={<div className="note">Loading...</div>}><AdminPage /></Suspense>} />
+          <Route path="/admin/event/:id" element={<Suspense fallback={<div className="note">Loading...</div>}><AdminPage /></Suspense>} />
+          <Route path="/admin/event/:id/:tab" element={<Suspense fallback={<div className="note">Loading...</div>}><AdminPage /></Suspense>} />
           <Route path="/terms" element={<Terms />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="*" element={<NotFound />} />
