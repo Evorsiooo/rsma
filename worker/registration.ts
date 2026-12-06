@@ -25,7 +25,7 @@ import { SESSION_COOKIE } from "./auth/session";
 import { pruneStatements } from "./entries";
 import { syncRegistered } from "./stage";
 import { cleanUsername, resolveUser, type AdminEnv } from "./admin";
-import { eventIn, loadEventData, lineupLockIn, managedTeams, pickUntilIn, rootIn, settingsIn, viewIn, type EntryRow, type EventData } from "./reg-data";
+import { eventIn, loadEventData, groupIn, lineupLockIn, managedTeams, pickUntilIn, rootIn, settingsIn, viewIn, type EntryRow, type EventData } from "./reg-data";
 
 type E = { Bindings: AdminEnv; Variables: { me: Me | null } };
 type C = Context<E>;
@@ -47,6 +47,7 @@ interface SettingsRow {
   spectators: number;
   factoryReserved: number;
   independents: number;
+  teams: number;
   teamCap: number | null;
   teamLimit: number | null;
   pickCutoff: number | null;
@@ -81,7 +82,7 @@ export async function rootOf(env: AdminEnv, sid: string): Promise<string> {
 export async function loadSettings(env: AdminEnv, sid: string): Promise<RegSettings | null> {
   const [r, root] = await Promise.all([
     env.DB.prepare(
-      `SELECT opens_at AS opensAt, deadline, drivers, employees, spectators, factory_reserved AS factoryReserved, independents, team_cap AS teamCap, team_limit AS teamLimit, pick_cutoff AS pickCutoff, follows, endurance, cars_per_team AS carsPerTeam, seats_per_car AS seatsPerCar, attendance, attendance_opens AS attendanceOpens, attendance_closes AS attendanceCloses
+      `SELECT opens_at AS opensAt, deadline, drivers, employees, spectators, factory_reserved AS factoryReserved, independents, teams, team_cap AS teamCap, team_limit AS teamLimit, pick_cutoff AS pickCutoff, follows, endurance, cars_per_team AS carsPerTeam, seats_per_car AS seatsPerCar, attendance, attendance_opens AS attendanceOpens, attendance_closes AS attendanceCloses
        FROM session_registration WHERE session_id = ?`,
     )
       .bind(sid)
@@ -95,10 +96,10 @@ export async function loadSettings(env: AdminEnv, sid: string): Promise<RegSetti
       "SELECT opens_at AS opensAt, deadline, drivers, employees, spectators, factory_reserved AS factoryReserved, team_cap AS teamCap, endurance, cars_per_team AS carsPerTeam, seats_per_car AS seatsPerCar FROM session_registration WHERE session_id = ?",
     )
       .bind(root)
-      .first<Omit<SettingsRow, "independents" | "follows" | "teamLimit" | "pickCutoff" | "attendance" | "attendanceOpens" | "attendanceCloses">>();
+      .first<Omit<SettingsRow, "independents" | "teams" | "follows" | "teamLimit" | "pickCutoff" | "attendance" | "attendanceOpens" | "attendanceCloses">>();
     if (w) Object.assign(r, w);
   }
-  const out = { ...r, independents: !!r.independents, endurance: !!r.endurance, attendance: !!r.attendance, follows: root === sid ? null : r.follows };
+  const out = { ...r, independents: !!r.independents, teams: !!r.teams, endurance: !!r.endurance, attendance: !!r.attendance, follows: root === sid ? null : r.follows };
   return out.endurance ? { ...out, teamLimit: null } : out;
 }
 
@@ -106,12 +107,12 @@ export async function loadSettings(env: AdminEnv, sid: string): Promise<RegSetti
 export async function loadGroup(env: AdminEnv, sid: string): Promise<{ root: string; members: (RegGroupMember & { independents: boolean })[] }> {
   const root = await rootOf(env, sid);
   const { results } = await env.DB.prepare(
-    `SELECT r.session_id AS id, r.follows, r.independents, s.name, s.starts_at AS startsAt
+    `SELECT r.session_id AS id, r.follows, r.independents, r.teams, s.name, s.starts_at AS startsAt
      FROM session_registration r JOIN sessions s ON s.id = r.session_id
      WHERE s.race_id = (SELECT race_id FROM sessions WHERE id = ?) ORDER BY s.starts_at`,
   )
     .bind(root)
-    .all<{ id: string; follows: string | null; independents: number; name: string; startsAt: number }>();
+    .all<{ id: string; follows: string | null; independents: number; teams: number; name: string; startsAt: number }>();
   const ids = new Set([root]);
   for (let grew = true; grew; ) {
     grew = false;
@@ -119,7 +120,7 @@ export async function loadGroup(env: AdminEnv, sid: string): Promise<{ root: str
   }
   const members = results.filter((r) => ids.has(r.id));
   const linked = members.length > 1;
-  return { root, members: members.map((m) => ({ id: m.id, name: m.name, teamsOnly: linked && !m.independents, independents: !!m.independents })) };
+  return { root, members: members.map((m) => ({ id: m.id, name: m.name, teamsOnly: linked && !m.independents, teams: !!m.teams, independentsOnly: linked && !m.teams, independents: !!m.independents })) };
 }
 
 /** Independent drivers can self-register when any session of the group takes them. */
@@ -138,12 +139,12 @@ async function pickUntil(env: AdminEnv, sid: string, s: RegSettings): Promise<nu
 registration.get("/", async (c) => {
   const now = Date.now();
   const { results } = await c.env.DB.prepare(
-    `SELECT r.session_id AS sessionId, r.opens_at AS opensAt, r.deadline, r.independents, r.follows, r.team_limit AS teamLimit, r.pick_cutoff AS pickCutoff, r.endurance, s.starts_at AS startsAt, s.ends_at AS endsAt
+    `SELECT r.session_id AS sessionId, r.opens_at AS opensAt, r.deadline, r.independents, r.teams, r.follows, r.team_limit AS teamLimit, r.pick_cutoff AS pickCutoff, r.endurance, s.starts_at AS startsAt, s.ends_at AS endsAt
      FROM session_registration r JOIN sessions s ON s.id = r.session_id JOIN races a ON a.id = s.race_id
      WHERE a.status = 'active' AND a.expires_at > ?`,
   )
     .bind(now)
-    .all<{ sessionId: string; opensAt: number; deadline: number; independents: number; follows: string | null; teamLimit: number | null; pickCutoff: number | null; endurance: number; startsAt: number; endsAt: number }>();
+    .all<{ sessionId: string; opensAt: number; deadline: number; independents: number; teams: number; follows: string | null; teamLimit: number | null; pickCutoff: number | null; endurance: number; startsAt: number; endsAt: number }>();
   const by = new Map(results.map((r) => [r.sessionId, r]));
   const rootOfRow = (r: (typeof results)[number]) => {
     let cur = r;
@@ -153,8 +154,12 @@ registration.get("/", async (c) => {
   const rootFor = new Map(results.map((r) => [r.sessionId, rootOfRow(r)]));
   const groupSize = new Map<string, number>();
   const anyIndependents = new Map<string, boolean>();
+  const anyTeams = new Map<string, boolean>();
   for (const [, root] of rootFor) groupSize.set(root.sessionId, (groupSize.get(root.sessionId) ?? 0) + 1);
-  for (const [id, root] of rootFor) if (by.get(id)!.independents) anyIndependents.set(root.sessionId, true);
+  for (const [id, root] of rootFor) {
+    if (by.get(id)!.independents) anyIndependents.set(root.sessionId, true);
+    if (by.get(id)!.teams) anyTeams.set(root.sessionId, true);
+  }
   return c.json(
     results
       .filter((r) => r.endsAt > now)
@@ -167,6 +172,8 @@ registration.get("/", async (c) => {
           independents: anyIndependents.get(root.sessionId) ?? false,
           root: root.sessionId,
           teamsOnly: (groupSize.get(root.sessionId) ?? 1) > 1 && !r.independents,
+          teams: anyTeams.get(root.sessionId) ?? false,
+          independentsOnly: (groupSize.get(root.sessionId) ?? 1) > 1 && !r.teams,
           // The lineups of an endurance event replace the per-team driver limit.
           teamLimit: root.endurance ? null : r.teamLimit,
           pickUntil: r.teamLimit === null || root.endurance ? null : (r.pickCutoff ?? r.startsAt),
@@ -252,6 +259,8 @@ async function teamGate(c: C): Promise<Gate> {
 function openSettings(c: C, d: EventData, sid: string): RegSettings | Response {
   const s = settingsIn(d, sid);
   if (!s) return c.json({ error: "no_registration" }, 404);
+  // Teams register nothing where no session of the registration takes them.
+  if (!groupIn(d, sid).members.some((m) => m.teams)) return c.json({ error: "teams_closed" }, 403);
   return regPhase(s, Date.now()) === "open" ? s : c.json({ error: "not_open" }, 409);
 }
 

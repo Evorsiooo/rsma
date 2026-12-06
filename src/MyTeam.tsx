@@ -97,9 +97,9 @@ export function MyTeamPage() {
                   return (
                     <tr key={race.id}>
                       <td>{race.name}</td>
-                      <td className="mute">{st.text}</td>
+                      <td className="mute">{reg.teams ? st.text : "Teams not allowed"}</td>
                       <td className="n">
-                        {st.phase === "upcoming" ? null : <Link className={`btn sm${st.phase === "open" ? " pri" : ""}`} to={`/event/${race.id}`}>{st.phase === "open" ? "Register drivers" : "View"}</Link>}
+                        {st.phase === "upcoming" || !reg.teams ? null : <Link className={`btn sm${st.phase === "open" ? " pri" : ""}`} to={`/event/${race.id}`}>{st.phase === "open" ? "Register drivers" : "View"}</Link>}
                       </td>
                     </tr>
                   );

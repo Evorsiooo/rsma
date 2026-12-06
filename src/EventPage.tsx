@@ -33,6 +33,7 @@ const ERRORS: Record<string, string> = {
   invalid_discord: "Enter your Discord username.",
   group_required: "Tick the box to confirm you are in the group or have sent a join request.",
   independents_closed: "Independent drivers cannot register for this event.",
+  teams_closed: "Teams cannot register for this event.",
   forbidden: "Not allowed.",
   unauthorized: "You are signed out. Sign in again.",
   network: "Could not reach the server. Check your connection.",
@@ -162,13 +163,13 @@ function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots
     rows.push({
       key: `reg:${root}`,
       item: <b>Registration</b>,
-      what: roots.length > 1 ? names : s.endurance ? "Teams enter cars, staff and guests" : "Teams register drivers, staff and guests",
+      what: roots.length > 1 ? names : !groupTeams(rv) ? "Independent drivers register themselves" : s.endurance ? "Teams enter cars, staff and guests" : "Teams register drivers, staff and guests",
       at: rv.phase === "upcoming" ? `Opens ${fmt.format(s.opensAt)}` : rv.phase === "open" ? `Closes ${fmt.format(s.deadline)}` : `Closed ${fmt.format(s.deadline)}`,
     });
     if (rv.lineupLock !== null) rows.push({ key: `lock:${root}`, item: <b>Lineups lock</b>, what: "Teams change car lineups until", at: fmt.format(rv.lineupLock) });
     for (const m of mine.filter((g) => g.root === root)) {
       const v = views[m.sessionId];
-      if (v?.settings?.teamLimit != null && v.pickUntil != null) {
+      if (v?.settings?.teams !== false && v?.settings?.teamLimit != null && v.pickUntil != null) {
         rows.push({ key: `pick:${m.sessionId}`, item: <b>Choose racers</b>, what: `${nameOf(m.sessionId)}: each team fields ${v.settings.teamLimit} of its registered drivers`, at: `Until ${fmt.format(v.pickUntil)}` });
       }
     }
@@ -199,7 +200,8 @@ function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots
               const bits = [
                 !link ? "No registration needed" : link.root !== x.id ? `Same entries as ${nameOf(link.root)}` : "Registration required",
                 link && v?.group.find((g) => g.id === x.id)?.teamsOnly ? "Teams only" : "",
-                v?.settings?.teamLimit != null ? `${v.settings.teamLimit} drivers per team` : "",
+                link && (v?.group.find((g) => g.id === x.id)?.independentsOnly || (v?.group.length === 1 && v?.settings?.teams === false)) ? "No teams" : "",
+                v?.settings?.teams !== false && v?.settings?.teamLimit != null ? `${v.settings.teamLimit} drivers per team` : "",
                 v?.settings?.attendance ? `Confirm attendance from ${clockFmt.format(x.startsAt - v.settings.attendanceOpens * 60000)}` : "",
               ].filter(Boolean);
               return (
@@ -220,12 +222,12 @@ function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots
         const full = rv.phase === "open" ? fullNotice(rv.counts.driver, s.endurance ? "car" : "driver", { ownReserved: rv.teams.some((t) => t.factory), team: rv.teams.length > 0 }) : null;
         return (
           <Bd top key={root}>
-            {REG_KINDS.filter((k) => rv.counts[k].spots > 0).map((k) => (
+            {REG_KINDS.filter((k) => rv.counts[k].spots > 0 && (k === "driver" || groupTeams(rv))).map((k) => (
               <div key={k}>
                 <b>{k === "driver" && s.endurance ? "Cars" : REG_KIND_PLURAL[k]}:</b> {spotsLine(rv.counts[k])}
               </div>
             ))}
-            {s.factoryReserved > 0 && <div className="mute">Each factory team has {s.factoryReserved} reserved {s.endurance ? "car" : "driver"} {s.factoryReserved === 1 ? "spot" : "spots"}.</div>}
+            {s.factoryReserved > 0 && groupTeams(rv) && <div className="mute">Each factory team has {s.factoryReserved} reserved {s.endurance ? "car" : "driver"} {s.factoryReserved === 1 ? "spot" : "spots"}.</div>}
             {full && <div style={{ marginTop: 4 }}><b>{full}</b></div>}
           </Bd>
         );
@@ -239,10 +241,13 @@ function Group({ root, sessions, views, opt, ord, act, reload, many }: { root: s
   return (
     <>
       <MyRegistration root={root} sessions={sessions} views={views} act={act} reload={reload} title={many ? `My registration · ${sessions.map((x) => x.name).join(", ")}` : "My registration"} />
-      {rv.phase !== "upcoming" && rv.teams.map((t) => <TeamBox key={t.id} team={t} root={root} sessions={sessions} views={views} opt={opt} ord={ord} act={act} />)}
+      {rv.phase !== "upcoming" && groupTeams(rv) && rv.teams.map((t) => <TeamBox key={t.id} team={t} root={root} sessions={sessions} views={views} opt={opt} ord={ord} act={act} />)}
     </>
   );
 }
+
+/** Teams can register for this group: for a single session its own setting, for linked sessions any of them. */
+const groupTeams = (rv: RegistrationView) => (rv.group.length > 1 ? rv.group.some((m) => m.teams) : rv.settings?.teams !== false);
 
 const groupCheckText = "I have joined the RSMA Roblox group or my request is pending";
 
@@ -256,6 +261,7 @@ function MyRegistration({ root, sessions, views, act, reload, title }: { root: s
   const open = rv.phase === "open";
   const linked = rv.group.length > 1;
   const indep = linked ? rv.group.some((m) => !m.teamsOnly) : s.independents;
+  const teamsOn = groupTeams(rv);
   const teams = me?.memberships ?? [];
   const names = teams.map((t) => t.name).join(", ");
   const [discord, setDiscord] = useState("");
@@ -369,7 +375,7 @@ function MyRegistration({ root, sessions, views, act, reload, title }: { root: s
               <button className="btn pri" onClick={() => startSignIn(location.pathname)}>Sign in</button>
             </Bd>
           )
-        ) : open && indep && teams.length > 0 && !solo ? (
+        ) : open && indep && teams.length > 0 && teamsOn && !solo ? (
           <Bd bar>
             <span>Not registered. {teams.length === 1 ? names : "Your teams"} register{teams.length === 1 ? "s" : ""} drivers for each event.</span>
             <button className="btn" onClick={() => setSolo(true)}>Register as independent</button>
@@ -378,19 +384,32 @@ function MyRegistration({ root, sessions, views, act, reload, title }: { root: s
           <Bd>
             <div className="frm">
               <label>Status</label>
-              <span>Not registered</span>
+              <span>Not registered{teams.length > 0 && !teamsOn ? ". Teams do not take part in this event, so you register yourself." : ""}</span>
               <label htmlFor="dn">Discord username</label>
               <input id="dn" type="text" style={{ maxWidth: 260 }} maxLength={32} value={discord} onChange={(e) => setDiscord(e.target.value)} />
               <span />
               {groupCheck}
               <span />
-              <button className="btn pri" style={{ justifySelf: "start" }} disabled={!discord.trim() || !joined} onClick={() => (teams.length > 0 ? setConfirm(true) : run(() => registrationApi.independent(root, discord.trim())))}>
+              <button className="btn pri" style={{ justifySelf: "start" }} disabled={!discord.trim() || !joined} onClick={() => (teams.length > 0 && teamsOn ? setConfirm(true) : run(() => registrationApi.independent(root, discord.trim())))}>
                 Register as independent
               </button>
             </div>
           </Bd>
         ) : (
-          <Bd>Not registered{teams.length > 0 ? `. ${teams.length === 1 ? names : "Your teams"} register${teams.length === 1 ? "s" : ""} drivers for each event.` : ""}</Bd>
+          <Bd>
+            Not registered.{" "}
+            {!indep && !teamsOn
+              ? "This event takes no team or independent registrations."
+              : !indep
+                ? teams.length > 0
+                  ? `This event is for teams only. ${teams.length === 1 ? names : "Your teams"} register${teams.length === 1 ? "s" : ""} drivers for each event.`
+                  : "This event is for teams only. Teams register their drivers."
+                : !teamsOn
+                  ? "Teams do not take part in this event."
+                  : teams.length > 0
+                    ? `${teams.length === 1 ? names : "Your teams"} register${teams.length === 1 ? "s" : ""} drivers for each event.`
+                    : ""}
+          </Bd>
         )}
       </Box>
       {confirm && (

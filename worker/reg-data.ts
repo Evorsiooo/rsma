@@ -44,6 +44,7 @@ export interface SettingsRow {
   spectators: number;
   factoryReserved: number;
   independents: number;
+  teams: number;
   teamCap: number | null;
   teamLimit: number | null;
   pickCutoff: number | null;
@@ -135,7 +136,7 @@ export async function loadEventData(env: AuthEnv, c: Context | null, by: Selecto
     db.prepare(`SELECT ${SESSION_COLS} FROM sessions WHERE race_id = ${rid} ORDER BY starts_at, position`).bind(arg),
     db
       .prepare(
-        `SELECT session_id AS sessionId, opens_at AS opensAt, deadline, drivers, employees, spectators, factory_reserved AS factoryReserved, independents, team_cap AS teamCap, team_limit AS teamLimit, pick_cutoff AS pickCutoff, follows, endurance, cars_per_team AS carsPerTeam, seats_per_car AS seatsPerCar, attendance, attendance_opens AS attendanceOpens, attendance_closes AS attendanceCloses
+        `SELECT session_id AS sessionId, opens_at AS opensAt, deadline, drivers, employees, spectators, factory_reserved AS factoryReserved, independents, teams, team_cap AS teamCap, team_limit AS teamLimit, pick_cutoff AS pickCutoff, follows, endurance, cars_per_team AS carsPerTeam, seats_per_car AS seatsPerCar, attendance, attendance_opens AS attendanceOpens, attendance_closes AS attendanceCloses
          FROM session_registration WHERE session_id IN ${inRace}`,
       )
       .bind(arg),
@@ -222,6 +223,7 @@ export function settingsIn(d: EventData, sid: string): RegSettings | null {
     seatsPerCar: r.seatsPerCar,
     ...shared,
     independents: !!r.independents,
+    teams: !!r.teams,
     follows: root === sid ? null : r.follows,
     // Attendance is each session's own, even when the registration is shared.
     attendance: !!r.attendance,
@@ -244,7 +246,7 @@ export function groupIn(d: EventData, sid: string): { root: string; members: (Re
   }
   const members = rows.filter((r) => ids.has(r.sessionId));
   const linked = members.length > 1;
-  return { root, members: members.map((m) => ({ id: m.sessionId, name: m.name, teamsOnly: linked && !m.independents, independents: !!m.independents })) };
+  return { root, members: members.map((m) => ({ id: m.sessionId, name: m.name, teamsOnly: linked && !m.independents, teams: !!m.teams, independentsOnly: linked && !m.teams, independents: !!m.independents })) };
 }
 
 /** The cars of a group's registration, as the cut sees them: ranked driver ids, only those still really in the car. */
@@ -374,7 +376,7 @@ export function viewIn(d: EventData, sid: string, now = Date.now()): Registratio
   const all = regsIn(d, sid, settings, group);
   const g = groupRegs(d, group);
   view.pickUntil = pickUntilIn(d, sid, settings);
-  view.group = group.members.map(({ id, name, teamsOnly }) => ({ id, name, teamsOnly }));
+  view.group = group.members.map(({ id, name, teamsOnly, teams, independentsOnly }) => ({ id, name, teamsOnly, teams, independentsOnly }));
   view.cars = view.staff ? g.cars : g.cars.filter((c) => managed.some((t) => t.id === c.teamId));
   view.lineupLock = lineupLockIn(d, sid);
   const gs = g.settings ?? settings;

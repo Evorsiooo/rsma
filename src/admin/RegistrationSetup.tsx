@@ -9,6 +9,7 @@ import { fromLocalInput, inDays, say, toLocalInput } from "./common";
 interface MemberDraft {
   uses: boolean;
   independents: boolean;
+  teams: boolean;
   limit: string;
   until: string;
   attend: boolean;
@@ -45,6 +46,7 @@ function draftOf(race: AdminRace, ev: EventView | null, root: string | null): Dr
     m[s.id] = {
       uses,
       independents: root && uses ? !!st?.independents : true,
+      teams: root && uses ? st?.teams !== false : true,
       limit: root && st?.teamLimit != null ? String(st.teamLimit) : "",
       until: root && st?.pickCutoff != null && !rs?.endurance ? toLocalInput(st.pickCutoff) : "",
       attend: root ? !!st?.attendance && uses : false,
@@ -130,6 +132,7 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
     return {
       ...sh,
       independents: m.independents,
+      teams: m.teams,
       teamCap: d.endurance ? num(d.carsPerTeam) : d.teamCap.trim() === "" ? null : num(d.teamCap),
       teamLimit: d.endurance ? null : limit,
       pickCutoff: follows === null && d.endurance ? (d.lock === "" ? null : fromLocalInput(d.lock)) : !d.endurance && limit !== null && m.until !== "" ? fromLocalInput(m.until) : null,
@@ -245,6 +248,7 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
             <tr>
               <th className="is-left">Session</th>
               <th style={{ width: 54 }}>Uses it</th>
+              <th style={{ width: 70 }}>Teams</th>
               <th style={{ width: 90 }}>Independents</th>
               <th style={{ width: 80 }}>Most per team</th>
               <th style={{ width: 196 }}>Teams choose until</th>
@@ -264,8 +268,9 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
                   <td><input type="checkbox" aria-label={`${s.name} uses this registration`} checked={m.uses} disabled={other} onChange={(e) => setM(s.id, { uses: e.target.checked })} /></td>
                   {m.uses && !other ? (
                     <>
+                      <td><input type="checkbox" aria-label={`${s.name} teams`} checked={m.teams} onChange={(e) => setM(s.id, { teams: e.target.checked })} /></td>
                       <td><input type="checkbox" aria-label={`${s.name} independents`} checked={m.independents} onChange={(e) => setM(s.id, { independents: e.target.checked })} /></td>
-                      <td>{d.endurance ? <span style={tdim}>-</span> : <input className="r-field" aria-label={`${s.name} most drivers per team`} placeholder="No limit" value={m.limit} onChange={(e) => setM(s.id, { limit: e.target.value })} />}</td>
+                      <td>{d.endurance ? <span style={tdim}>-</span> : <input className="r-field" disabled={!m.teams} aria-label={`${s.name} most drivers per team`} placeholder="No limit" value={m.limit} onChange={(e) => setM(s.id, { limit: e.target.value })} />}</td>
                       <td>{!d.endurance && m.limit.trim() !== "" ? <input className="r-field" type="datetime-local" aria-label={`${s.name} teams choose until`} value={m.until} onChange={(e) => setM(s.id, { until: e.target.value })} /> : <span style={tdim}>-</span>}</td>
                       <td><input type="checkbox" aria-label={`${s.name} attendance`} checked={m.attend} onChange={(e) => setM(s.id, { attend: e.target.checked })} /></td>
                       <td>{m.attend ? <input className="r-field" aria-label={`${s.name} attendance opens`} value={m.opens} onChange={(e) => setM(s.id, { opens: e.target.value })} /> : <span style={tdim}>-</span>}</td>
@@ -274,7 +279,7 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
                     </>
                   ) : (
                     <>
-                      <td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td>
+                      <td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td>
                     </>
                   )}
                 </tr>

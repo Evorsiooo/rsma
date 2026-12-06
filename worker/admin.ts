@@ -431,11 +431,11 @@ admin.put("/sessions/:id/registration", guard("races"), async (c) => {
   const attendCloses = attendOpens === null ? null : b.attendanceCloses === undefined ? ATTENDANCE_DEFAULT_CLOSES : cleanCloses(b.attendanceCloses, attendOpens);
   if (attendOpens === null || attendCloses === null) return c.json({ error: "invalid" }, 400);
   await c.env.DB.prepare(
-    `INSERT INTO session_registration (session_id, opens_at, deadline, drivers, employees, spectators, factory_reserved, independents, follows, team_cap, team_limit, pick_cutoff, endurance, cars_per_team, seats_per_car, attendance, attendance_opens, attendance_closes)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)
-     ON CONFLICT(session_id) DO UPDATE SET opens_at = ?2, deadline = ?3, drivers = ?4, employees = ?5, spectators = ?6, factory_reserved = ?7, independents = ?8, follows = ?9, team_cap = ?10, team_limit = ?11, pick_cutoff = ?12, endurance = ?13, cars_per_team = ?14, seats_per_car = ?15, attendance = ?16, attendance_opens = ?17, attendance_closes = ?18`,
+    `INSERT INTO session_registration (session_id, opens_at, deadline, drivers, employees, spectators, factory_reserved, independents, follows, team_cap, team_limit, pick_cutoff, endurance, cars_per_team, seats_per_car, attendance, attendance_opens, attendance_closes, teams)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
+     ON CONFLICT(session_id) DO UPDATE SET opens_at = ?2, deadline = ?3, drivers = ?4, employees = ?5, spectators = ?6, factory_reserved = ?7, independents = ?8, follows = ?9, team_cap = ?10, team_limit = ?11, pick_cutoff = ?12, endurance = ?13, cars_per_team = ?14, seats_per_car = ?15, attendance = ?16, attendance_opens = ?17, attendance_closes = ?18, teams = ?19`,
   )
-    .bind(id, opensAt, deadline, drivers, employees, spectators, reserved, b.independents === true ? 1 : 0, follows, teamCap, teamLimit, pickCutoff, endurance ? 1 : 0, carsPerTeam, seatsPerCar, b.attendance === true ? 1 : 0, attendOpens, attendCloses)
+    .bind(id, opensAt, deadline, drivers, employees, spectators, reserved, b.independents === true ? 1 : 0, follows, teamCap, teamLimit, pickCutoff, endurance ? 1 : 0, carsPerTeam, seatsPerCar, b.attendance === true ? 1 : 0, attendOpens, attendCloses, b.teams === false ? 0 : 1)
     .run();
   await syncRegistered(c.env, id);
   return c.json({ ok: true });
