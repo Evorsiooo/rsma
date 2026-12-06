@@ -62,9 +62,9 @@ export function SiteShell({ children }: { children: ReactNode }) {
         <div className="chk" />
         <nav className="tabs">
           {tab("/", "Home", pathname === "/" || pathname.startsWith("/race/") || (pathname.startsWith("/session/") && !onTeam))}
-          {tab("/schedule", "Schedule", pathname === "/schedule" || pathname.startsWith("/event/"))}
+          {tab("/schedule", "Schedule", pathname === "/schedule")}
           {tab("/standings", "Standings", pathname.startsWith("/standings"))}
-          {tab("/driver-registration", "Become a Driver")}
+          {tab("/driver-registration", "Take part in an Event", pathname === "/driver-registration" || pathname.startsWith("/event/"))}
           {!owner && tab("/team-registration", "Team Registration")}
           {tab("/work-at-rsma", "Work at the RSMA")}
           <span className="sp" />

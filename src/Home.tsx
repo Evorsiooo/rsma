@@ -60,7 +60,7 @@ function About() {
           ) : (
             <Link className="btn pri" to="/team-registration">Register a Team</Link>
           )}
-          <Link className="btn" to="/driver-registration">Become a Driver</Link>
+          <Link className="btn" to="/driver-registration">Take part in an Event</Link>
         </div>
       </Bd>
     </Box>

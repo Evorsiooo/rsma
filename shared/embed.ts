@@ -25,8 +25,8 @@ const STATIC: Record<string, Embed> = {
     image: "standings",
   },
   "/driver-registration": {
-    title: "Become a Driver",
-    description: "Become an RSMA driver: race for a team, or register for a session on your own without one.",
+    title: "Take part in an Event",
+    description: "Take part in an RSMA event: race for a team, or register for a session on your own without one.",
     image: "driver",
   },
   "/team-registration": {
