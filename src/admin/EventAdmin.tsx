@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { eventStatus } from "../../shared/event-status";
 import type { EventView } from "../../shared/registration";
@@ -11,7 +11,7 @@ import { Dialog, toast } from "../ui";
 import { say, TYPE_LABEL, zoneFmt } from "./common";
 import { EntriesTab } from "./RegistrationsTab";
 import { RegistrationSetup } from "./RegistrationSetup";
-import { OwnerEntries, OwnersSetup, type SaveHook } from "./OwnersAdmin";
+import { OwnerEntries } from "./OwnersAdmin";
 import { ResultsEditor } from "./ResultsEditor";
 import { setFormat } from "./regPatch";
 import { SessionForm } from "./SessionForm";
@@ -55,6 +55,7 @@ export function EventsTab() {
   const reload = useCallback(() => admin.races().then(setRaces, () => setFailed(true)), []);
   const [champs, setChamps] = useState<{ id: string; name: string }[]>([]);
   const [champ, setChamp] = useState("");
+  const [newType, setNewType] = useState<EntryType>("teams");
   useEffect(() => {
     // Newest championship first: it is the one a new event usually belongs to.
     admin.championships().then((l) => setChamps([...l].reverse()), () => setChamps([]));
@@ -69,7 +70,7 @@ export function EventsTab() {
   const create = async () => {
     if (!name.trim()) return;
     // The event stays up for a few days after its last session; adding sessions extends this.
-    const r = await admin.createRace(name.trim(), Date.now() + 30 * 86400_000, champ || champs[0]?.id);
+    const r = await admin.createRace(name.trim(), Date.now() + 30 * 86400_000, champ || champs[0]?.id, newType);
     if (!r.ok) return say(r.error);
     nav(`/admin/event/${(r.data as { id: string }).id}/sessions`);
   };
@@ -77,14 +78,28 @@ export function EventsTab() {
   return (
     <div className="r-panel">
       <div className="r-header">Events</div>
-      <div className="r-row" style={{ padding: 4 }}>
-        <input className="r-field r-fill" placeholder="New event name" aria-label="New event name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} />
-        <div className="r-select" style={{ width: 220, flex: "none" }}>
-          <select aria-label="Championship for the new event" value={champ || champs[0]?.id || ""} onChange={(e) => setChamp(e.target.value)}>
-            {champs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+      <div style={{ padding: 8, display: "grid", gap: 6, borderBottom: "1px solid var(--r-line, #c3cbe0)" }}>
+        <label className="r-row" style={{ alignItems: "center" }}>
+          <span style={{ width: 240, flex: "none" }}>New event name</span>
+          <input className="r-field r-fill" aria-label="New event name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} />
+        </label>
+        <label className="r-row" style={{ alignItems: "center" }}>
+          <span style={{ width: 240, flex: "none" }}>Championship</span>
+          <div className="r-select r-fill">
+            <select aria-label="Championship for the new event" value={champ || champs[0]?.id || ""} onChange={(e) => setChamp(e.target.value)}>
+              {champs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
+        </label>
+        {WHO.map(([id, label, text]) => (
+          <label key={id} className="r-check" style={{ alignItems: "flex-start" }}>
+            <input type="radio" name="new-entry-type" checked={newType === id} onChange={() => setNewType(id)} />
+            <span><b>{label}</b> <span className="mute">{text}</span></span>
+          </label>
+        ))}
+        <div className="r-row" style={{ justifyContent: "flex-end" }}>
+          <button className="r-btn pri" style={{ width: 160 }} disabled={!name.trim()} onClick={create}>Create event</button>
         </div>
-        <button className="r-btn pri" style={{ width: 140 }} disabled={!name.trim()} onClick={create}>Create event</button>
       </div>
       {failed ? (
         <div className="r-empty">Could not load events.</div>
@@ -136,10 +151,10 @@ export function EventsTab() {
 const TABS = [
   ["overview", "Overview"],
   ["sessions", "Sessions"],
-  ["registration", "Registration setup"],
+  ["registration", "Registration"],
   ["entries", "Entries"],
   ["results", "Results"],
-  ["settings", "Event settings"],
+  ["settings", "Settings"],
 ] as const;
 type TabId = (typeof TABS)[number][0];
 
@@ -195,7 +210,7 @@ export function EventDetail({ raceId, tab }: { raceId: string; tab: string }) {
       {active === "sessions" && <SessionsTab race={race} reload={reload} />}
       {active === "registration" && (
         <>
-          <RegistrationTab race={race} ev={ev} reload={reload} />
+          <RegistrationSetup race={race} ev={ev} reload={reload} />
         </>
       )}
       {active === "entries" && (
@@ -609,14 +624,3 @@ function SettingsTab({ race, ev, reload }: { race: AdminRace; ev: EventView | nu
 }
 
 const toInput = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-
-
-function RegistrationTab({ race, ev, reload }: { race: AdminRace; ev: EventView | null; reload: () => void }) {
-  const hook: SaveHook = useRef(null);
-  return (
-    <>
-      <RegistrationSetup race={race} ev={ev} reload={reload} also={hook} />
-      <OwnersSetup race={race} hook={hook} />
-    </>
-  );
-}

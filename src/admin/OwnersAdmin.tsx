@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type MutableRefObject } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { AdminRace } from "../../shared/types";
 import { admin, ownersApi, type OwnerCarView, type OwnersView } from "../api";
 import { toast } from "../ui";
@@ -16,52 +16,6 @@ function useOwners(raceId: string) {
 }
 
 /** Registration setup: the Owners' Cup of this event (owners enter a car from the classes of its championship) and driver numbers. */
-export type SaveHook = MutableRefObject<(() => Promise<boolean>) | null>;
-
-export function OwnersSetup({ race, hook }: { race: AdminRace; hook: SaveHook }) {
-  const { data, reload } = useOwners(race.id);
-  const [s, setS] = useState<OwnersView["settings"] | null>(null);
-  useEffect(() => { if (data) setS(data.settings); }, [data]);
-  const changed = !!data && !!s && JSON.stringify(s) !== JSON.stringify(data.settings);
-  // Saved together with the registration by its one Save button.
-  hook.current = async () => {
-    if (!s || !changed) return true;
-    const r = await admin.setOwners(race.id, s);
-    if (!r.ok) { say(r.error); return false; }
-    reload();
-    return true;
-  };
-  useEffect(() => () => { hook.current = null; }, [hook]);
-  if (!data || !s) return null;
-  return (
-    <div className="r-panel">
-      <div className="r-header">Owner entries and driver numbers</div>
-      <div style={{ padding: 8, display: "grid", gap: 6 }}>
-        <label className="r-check">
-          <input type="checkbox" checked={s.enabled} onChange={(e) => setS({ ...s, enabled: e.target.checked })} />
-          <span>Owners enter their own car (cars and insurance prices are in the championship's classes)</span>
-        </label>
-        {s.enabled && (
-          <>
-            <div className="r-form-field">
-              <span className="r-label">Insurance partner for this event</span>
-              <input className="r-field" aria-label="Insurance partner" maxLength={120} value={s.partner} onChange={(e) => setS({ ...s, partner: e.target.value })} />
-            </div>
-            <div className="r-form-field">
-              <span className="r-label">How to pay the insurer (shown to owners and their drivers)</span>
-              <textarea className="r-field" aria-label="Payment instructions" rows={3} maxLength={1000} value={s.instructions} onChange={(e) => setS({ ...s, instructions: e.target.value })} />
-            </div>
-          </>
-        )}
-        <label className="r-check">
-          <input type="checkbox" checked={s.numbers} onChange={(e) => setS({ ...s, numbers: e.target.checked })} />
-          <span>Driver numbers (drivers copy their number into the chat, stewards type it in)</span>
-        </label>
-      </div>
-    </div>
-  );
-}
-
 /** Entries: every car entered by an owner with its drivers and what is owed. */
 export function OwnerEntries({ race }: { race: AdminRace }) {
   const { data, reload } = useOwners(race.id);

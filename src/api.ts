@@ -90,7 +90,7 @@ export const admin = {
   setRoles: (id: string, roles: Role[]) => send("PUT", `/api/admin/users/${id}/roles`, { roles }),
   races: () => get<AdminRace[]>("/api/admin/races"),
   deleteRace: (id: string) => send("DELETE", `/api/admin/races/${id}`),
-  createRace: (name: string, expiresAt: number, championshipId?: string) => send("POST", "/api/admin/races", { name, expiresAt, championshipId }),
+  createRace: (name: string, expiresAt: number, championshipId?: string, entryType?: EntryType) => send("POST", "/api/admin/races", { name, expiresAt, championshipId, entryType }),
   patchRace: (id: string, patch: { name?: string; expiresAt?: number; status?: "active" | "archived"; trackId?: string | null; championshipId?: string; entryType?: EntryType }) =>
     send("PATCH", `/api/admin/races/${id}`, patch),
   addSteward: (raceId: string, username: string) => send("POST", `/api/admin/races/${raceId}/stewards`, { username }),
