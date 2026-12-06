@@ -268,10 +268,13 @@ admin.patch("/races/:id", guard("races"), async (c) => {
     const n = entryDefaults(newType);
     // Sessions that took the event's old default take the new one; a session with its own setting keeps it.
     const stmts = [
-      c.env.DB.prepare("UPDATE session_registration SET teams = ?1, independents = ?2 WHERE teams = ?3 AND independents = ?4 AND session_id IN (SELECT id FROM sessions WHERE race_id = ?5)").bind(n.teams ? 1 : 0, n.independents ? 1 : 0, o.teams ? 1 : 0, o.independents ? 1 : 0, id),
+      // Leaving custom resets every session; otherwise only sessions that took the old default change.
+      before.t === "custom"
+        ? c.env.DB.prepare("UPDATE session_registration SET teams = ?1, independents = ?2 WHERE session_id IN (SELECT id FROM sessions WHERE race_id = ?3)").bind(n.teams ? 1 : 0, n.independents ? 1 : 0, id)
+        : c.env.DB.prepare("UPDATE session_registration SET teams = ?1, independents = ?2 WHERE teams = ?3 AND independents = ?4 AND session_id IN (SELECT id FROM sessions WHERE race_id = ?5)").bind(n.teams ? 1 : 0, n.independents ? 1 : 0, o.teams ? 1 : 0, o.independents ? 1 : 0, id),
       c.env.DB.prepare("INSERT INTO owner_settings (race_id, enabled) VALUES (?1, ?2) ON CONFLICT(race_id) DO UPDATE SET enabled = ?2").bind(id, newType === "owners" ? 1 : 0),
     ];
-    if (!n.teams) stmts.push(c.env.DB.prepare("UPDATE sessions SET self_timed = 0 WHERE race_id = ?1 AND NOT EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = ?1 AND r.teams = 1)").bind(id));
+    if (!n.teams && newType !== "custom") stmts.push(c.env.DB.prepare("UPDATE sessions SET self_timed = 0 WHERE race_id = ?1 AND NOT EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = ?1 AND r.teams = 1)").bind(id));
     await c.env.DB.batch(stmts);
   }
   return c.json({ ok: true });

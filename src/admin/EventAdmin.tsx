@@ -421,9 +421,19 @@ function ResultsTab({ race }: { race: AdminRace }) {
 
 const WHO: [EntryType, string, string][] = [
   ["teams", "Teams and independent drivers", "Teams register their drivers; drivers without a team register themselves."],
+  ["teams_only", "Teams only", "Teams register their drivers. No independent drivers."],
   ["independents", "Independent drivers only", "No teams. Everyone registers themselves."],
   ["owners", "Owner cars", "No teams. An owner enters a car from the championship's classes and adds co-drivers."],
+  ["custom", "Custom", "Choose who enters for each session, on the Registration tab."],
 ];
+
+/** Defined at module level: a component declared inside another's render remounts on every keystroke and drops focus. */
+const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <label className="r-row" style={{ alignItems: "center" }}>
+    <span style={{ width: 240, flex: "none" }}>{label}</span>
+    {children}
+  </label>
+);
 
 function SettingsTab({ race, ev, reload }: { race: AdminRace; ev: EventView | null; reload: () => void }) {
   const nav = useNavigate();
@@ -490,12 +500,6 @@ function SettingsTab({ race, ev, reload }: { race: AdminRace; ev: EventView | nu
     toast("Saved.", "green");
     reload();
   };
-  const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
-    <label className="r-row" style={{ alignItems: "center" }}>
-      <span style={{ width: 240, flex: "none" }}>{label}</span>
-      {children}
-    </label>
-  );
   return (
     <>
       <div className="r-panel">
@@ -554,13 +558,9 @@ function SettingsTab({ race, ev, reload }: { race: AdminRace; ev: EventView | nu
             </>
           )}
           {own && (
-            <label className="r-check"><input type="checkbox" checked={own.numbers} onChange={(e) => setOwn({ ...own, numbers: e.target.checked })} /><span>Drivers use numbers (road-car events: drivers copy their number into the chat, stewards type it in)</span></label>
+            <label className="r-check"><input type="checkbox" checked={own.numbers} onChange={(e) => setOwn({ ...own, numbers: e.target.checked })} /><span>Drivers paste their number in chat (for events with cars that have no driver number)</span></label>
           )}
         </div>
-      </div>
-      <div className="r-row" style={{ justifyContent: "flex-end", alignItems: "center" }}>
-        {dirty && <span className="mute" style={{ flex: 1 }}>Unsaved changes</span>}
-        <button className="r-btn pri" style={{ width: 160 }} disabled={!dirty || !valid} onClick={saveEvent}>Save</button>
       </div>
       <div className="r-panel">
         <div className="r-header">Stewards</div>
@@ -593,6 +593,10 @@ function SettingsTab({ race, ev, reload }: { race: AdminRace; ev: EventView | nu
           <button className="r-btn" style={{ width: 160 }} onClick={() => patch({ status: race.status === "archived" ? "active" : "archived" })}>{race.status === "archived" ? "Restore event" : "Archive event"}</button>
           {race.status === "archived" && <button className="r-btn r-cell--red" style={{ width: 160 }} onClick={() => setDel(true)}>Delete event</button>}
         </div>
+      </div>
+      <div className="r-row" style={{ justifyContent: "flex-end", alignItems: "center" }}>
+        {dirty && <span className="mute" style={{ flex: 1 }}>Unsaved changes</span>}
+        <button className="r-btn pri" style={{ width: 160 }} disabled={!dirty || !valid} onClick={saveEvent}>Save</button>
       </div>
       {del && (
         <Dialog

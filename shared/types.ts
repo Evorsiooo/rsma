@@ -111,10 +111,11 @@ export interface AdminRace {
   stewards: { id: string; username: string }[];
 }
 
-export type EntryType = "teams" | "independents" | "owners";
-export const ENTRY_TYPES: EntryType[] = ["teams", "independents", "owners"];
+export type EntryType = "teams" | "teams_only" | "independents" | "owners" | "custom";
+export const ENTRY_TYPES: EntryType[] = ["teams", "teams_only", "independents", "owners", "custom"];
 /** What a session of an event takes by default: teams only for "teams" events, independents always. */
-export const entryDefaults = (t: EntryType) => ({ teams: t === "teams", independents: true });
+/** The flags a session starts with: custom events start as teams and independents, and each session is then set on its own. */
+export const entryDefaults = (t: EntryType) => ({ teams: t === "teams" || t === "teams_only" || t === "custom", independents: t !== "teams_only" });
 
 export interface SystemInfo {
   users: number;

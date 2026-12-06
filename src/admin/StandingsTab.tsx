@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { eventProblem, fmtPoints, fmtSpan, parseGap, parseTime, type ChampEvent, type ScoringMode, type StandingsData } from "../../shared/standings";
 import { MAX_CLASSES, type ChampClass } from "../../shared/championships";
 import { useNavigate } from "react-router-dom";
@@ -13,6 +13,9 @@ const dateFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short
 const toLocalInput = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 const say = (e: string) => toast(e === "invalid" ? "Check the values and try again." : e === "not_found" ? "Not found." : "Request failed.");
 
+type SaveState = { changed: boolean; problem: string | null; save: () => Promise<void> };
+type Bind = (key: string, s: SaveState) => void;
+
 export function StandingsTab() {
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
@@ -21,6 +24,15 @@ export function StandingsTab() {
   const [champ, setChamp] = useState<string | undefined>(undefined);
   const [name, setName] = useState<"new" | "rename" | "delete" | null>(null);
   const nav = useNavigate();
+  // The Classes and Points panels report their state here so the tab has one Save button at the bottom.
+  const saves = useRef<Record<string, SaveState>>({});
+  const [, tick] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const bind: Bind = (key, st) => {
+    const prev = saves.current[key];
+    saves.current[key] = st;
+    if (!prev || prev.changed !== st.changed || prev.problem !== st.problem) queueMicrotask(() => tick((n) => n + 1));
+  };
   const [races, setRaces] = useState<AdminRace[]>([]);
   const reload = useCallback(() => {
     admin.standings(champ).then(setData, () => setFailed(true));
@@ -59,8 +71,6 @@ export function StandingsTab() {
           <button className="r-btn" style={{ width: 90 }} disabled={data.championships.length < 2} onClick={() => setName("delete")}>Delete</button>
         </div>
       </div>
-      <ClassesPanel key={current.id} champ={current} onSaved={reload} />
-      <PointsPanel data={data} onSaved={reload} />
       <div className="r-panel">
         <div className="r-header">Events</div>
         <div className="r-row" style={{ padding: 4 }}>
@@ -161,11 +171,26 @@ export function StandingsTab() {
           <div>{del.name} and its results are removed from the standings.</div>
         </Dialog>
       )}
+      <ClassesPanel key={current.id} champ={current} onSaved={reload} bind={bind} />
+      <PointsPanel data={data} onSaved={reload} bind={bind} />
+      <div className="r-row" style={{ justifyContent: "flex-end", alignItems: "center" }}>
+        {(() => {
+          const all = Object.values(saves.current);
+          const problem = all.find((x) => x.problem && x.changed)?.problem ?? null;
+          const dirty = all.some((x) => x.changed);
+          return (
+            <>
+              {problem ? <span className="r-form-field__error" style={{ flex: 1 }}>{problem}</span> : dirty ? <span className="mute" style={{ flex: 1 }}>Unsaved changes</span> : null}
+              <button className="r-btn pri" style={{ width: 160 }} disabled={!dirty || !!problem || saving} onClick={async () => { setSaving(true); for (const x of all) if (x.changed) await x.save(); setSaving(false); }}>Save</button>
+            </>
+          );
+        })()}
+      </div>
     </>
   );
 }
 
-function PointsPanel({ data, onSaved }: { data: Data; onSaved: () => void }) {
+function PointsPanel({ data, onSaved, bind }: { data: Data; onSaved: () => void; bind: Bind }) {
   const [rows, setRows] = useState(data.config.points.map(fmtPoints));
   const [windowS, setWindowS] = useState(String(data.config.windowMs / 1000));
   const list = rows.map((r) => (r.trim() === "" ? NaN : Number(r.replace(",", "."))));
@@ -178,6 +203,7 @@ function PointsPanel({ data, onSaved }: { data: Data; onSaved: () => void }) {
     toast("Points saved.", "green");
     onSaved();
   };
+  bind("points", { changed, problem: ok ? null : "Check the points and the time window.", save });
   return (
     <div className="r-panel">
       <div className="r-header">Points, all championships</div>
@@ -211,7 +237,6 @@ function PointsPanel({ data, onSaved }: { data: Data; onSaved: () => void }) {
       <div className="r-row" style={{ padding: 4, alignItems: "center" }}>
         <span style={{ width: 240, flex: "none" }}>Time window (seconds)</span>
         <input className="r-field r-fill" inputMode="decimal" aria-label="Window in seconds" value={windowS} onChange={(e) => setWindowS(e.target.value)} />
-        <button className="r-btn pri" style={{ width: 140 }} disabled={!ok || !changed} onClick={save}>Save points</button>
       </div>
     </div>
   );
@@ -397,7 +422,7 @@ interface ClassDraft { id?: string; name: string; cars: CarDraft[] }
 const asOneEach = (rows: ClassDraft[]): ClassDraft[] => rows.flatMap((r) => r.cars.map((c) => ({ id: r.cars.length === 1 && r.name === c.name ? r.id : undefined, name: c.name, cars: [c] })));
 
 /** The classes of one championship: a table of cars for each class, or one table of cars when every car is its own class. */
-function ClassesPanel({ champ, onSaved }: { champ: { id: string; oneCarPerClass: boolean; classes: ChampClass[] }; onSaved: () => void }) {
+function ClassesPanel({ champ, onSaved, bind }: { champ: { id: string; oneCarPerClass: boolean; classes: ChampClass[] }; onSaved: () => void; bind: Bind }) {
   const initial: ClassDraft[] = champ.classes.map((c) => ({ id: c.id, name: c.name, cars: c.cars.map((x) => ({ name: x.name, insurance: x.insurance })) }));
   const [rows, setRows] = useState<ClassDraft[]>(initial);
   const [one, setOne] = useState(champ.oneCarPerClass);
@@ -419,6 +444,7 @@ function ClassesPanel({ champ, onSaved }: { champ: { id: string; oneCarPerClass:
     toast("Classes saved.", "green");
     onSaved();
   };
+  bind("classes", { changed, problem, save });
   const carTable = (cs: CarDraft[], onCar: (k: number, p: Partial<CarDraft>) => void, onRemove: (k: number) => void, onAdd: () => void, label: string) => (
     <>
       <table className="r-table">
@@ -483,10 +509,6 @@ function ClassesPanel({ champ, onSaved }: { champ: { id: string; oneCarPerClass:
           </div>
         </>
       )}
-      <div className="r-row" style={{ padding: 4, alignItems: "center" }}>
-        {problem ? <span className="r-form-field__error" style={{ flex: 1 }}>{problem}</span> : <span style={{ flex: 1 }} />}
-        <button className="r-btn pri" style={{ width: 140 }} disabled={!!problem || !changed} onClick={save}>Save classes</button>
-      </div>
     </div>
   );
 }

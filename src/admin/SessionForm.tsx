@@ -4,7 +4,6 @@ import { admin, registrationApi } from "../api";
 import { Dialog } from "../ui";
 import type { EventView } from "../../shared/registration";
 import { fromLocalInput, say, toLocalInput } from "./common";
-import { setSessionEntry } from "./regPatch";
 
 /** Add or edit one session: the only dialog the Sessions tab opens. */
 export function SessionForm({ race, session, onDone, onClose }: { race: AdminRace; session?: SessionSummary; onDone: () => void; onClose: () => void }) {
@@ -15,14 +14,9 @@ export function SessionForm({ race, session, onDone, onClose }: { race: AdminRac
   const [selfTimed, setSelfTimed] = useState(session?.selfTimed ?? false);
   // Teams time themselves only where teams can take part: hidden once registration says no session of the event takes teams.
   const [teamsAllowed, setTeamsAllowed] = useState<boolean | null>(null);
-  const [evv, setEvv] = useState<EventView | null>(null);
-  const [who, setWho] = useState<"event" | "teams" | "independents">("event");
   useEffect(() => {
     registrationApi.event(race.id).then(
       (e) => {
-        setEvv(e);
-        const st = session ? e.sessions[session.id]?.view.settings : null;
-        if (st) setWho(st.teams === false ? "independents" : st.independents ? "event" : "teams");
         const all = Object.values(e.sessions).map((v) => v.view.settings).filter((s) => !!s);
         setTeamsAllowed(all.length === 0 || all.some((s) => s!.teams !== false));
       },
@@ -47,10 +41,6 @@ export function SessionForm({ race, session, onDone, onClose }: { race: AdminRac
       ? await admin.patchSession(session.id, { name: name.trim() || session.name, type, startsAt, endsAt, selfTimed: type === "practice" && selfTimed && teamsAllowed !== false, qualifyingSession: grid === "auto" ? null : grid, ...ch })
       : await admin.createSession(race.id, { name: name.trim(), type, startsAt, endsAt, selfTimed: type === "practice" && selfTimed && teamsAllowed !== false, ...ch });
     if (!r.ok) return say(r.error);
-    if (session && evv && race.entryType === "teams" && evv.sessions[session.id]?.view.settings) {
-      const e = await setSessionEntry(evv, session.id, who, true);
-      if (!e.ok) return say(e.error);
-    }
     onDone();
   };
   return (
@@ -75,18 +65,6 @@ export function SessionForm({ race, session, onDone, onClose }: { race: AdminRac
           </select>
         </div>
       </div>
-      {session && evv?.sessions[session.id]?.view.settings && race.entryType === "teams" && (
-        <div className="r-form-field">
-          <span className="r-label">Who can enter</span>
-          <div className="r-select">
-            <select aria-label="Who can enter" value={who} onChange={(e) => setWho(e.target.value as "event" | "teams" | "independents")}>
-              <option value="event">Same as event (teams and independent drivers)</option>
-              <option value="teams">Teams only</option>
-              <option value="independents">Independent drivers only</option>
-            </select>
-          </div>
-        </div>
-      )}
       {type === "practice" && teamsAllowed === true && (
         <label className="r-check">
           <input type="checkbox" checked={selfTimed} onChange={(e) => setSelfTimed(e.target.checked)} />
