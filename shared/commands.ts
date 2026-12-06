@@ -30,7 +30,7 @@ export type Command =
   | { type: "nextDriver"; runId: string; team?: string }
   | { type: "swapDriver"; runId: string; team?: string }
   | { type: "pitDel"; team: string; id: string }
-  | { type: "syncReg"; drivers: { name: string; team?: { id: string; name: string; car?: string }; entry?: { id: string; number?: string; plate?: string } }[] }
+  | { type: "syncReg"; drivers: { name: string; car?: string; number?: string; team?: { id: string; name: string; car?: string }; entry?: { id: string; number?: string; plate?: string } }[] }
   | { type: "remove"; runId: string }
   | { type: "move"; runId: string; dir: -1 | 1 }
   | { type: "go" }
@@ -160,6 +160,14 @@ export function applyCommand(prev: RaceState, cmd: Command, ctx: Ctx): Result {
                 delete r.entry;
                 changed++;
               }
+              // A driver number or owner's car from the registration follows while the run is still queued.
+              const num = clean(d.number, 4) || r.number;
+              const own = clean(d.car, 40) || r.car;
+              if (r.status === "queued" && !r.team && (num !== r.number || own !== r.car)) {
+                r.number = num;
+                r.car = own;
+                changed++;
+              }
               continue;
             }
             const moved = r.entry !== car.id;
@@ -174,7 +182,7 @@ export function applyCommand(prev: RaceState, cmd: Command, ctx: Ctx): Result {
           continue;
         }
         const team = d.team && clean(d.team.id, 60) && clean(d.team.name, 40) ? { id: clean(d.team.id, 60), name: clean(d.team.name, 40) } : undefined;
-        s.runs.push({ id: ctx.newId(), name: clean(d.name, 40), plate: car?.plate ?? "", number: car?.number, entry: car?.id, reg: true, status: "queued", penalties: [], penaltyMs: 0, team: team?.id, teamName: team?.name, car: team ? clean(d.team?.car, 40) || undefined : undefined });
+        s.runs.push({ id: ctx.newId(), name: clean(d.name, 40), plate: car?.plate ?? "", number: car?.number ?? (clean(d.number, 4) || undefined), entry: car?.id, reg: true, status: "queued", penalties: [], penaltyMs: 0, team: team?.id, teamName: team?.name, car: team ? clean(d.team?.car, 40) || undefined : clean(d.car, 40) || undefined });
         added++;
       }
       if (!added && !removed && !changed) return { error: "nothing_to_add" };

@@ -7,6 +7,7 @@ import type { SessionSummary } from "../shared/types";
 import { startSignIn, useTokenMode } from "./access";
 import { api, registrationApi } from "./api";
 import { useMe } from "./me";
+import { OwnersBox } from "./OwnersBox";
 import { NotFound } from "./NotFound";
 import { Bd, Box, Title, Tone } from "./site/parts";
 import { Dialog, toast } from "./ui";
@@ -139,6 +140,7 @@ export function EventPage() {
     <>
       <Title end={<Tone tone={status.tone}>{status.text}</Tone>}>{race.name}</Title>
       <KeyTimes race={race} roots={roots} mine={mine} views={views} />
+      <OwnersBox raceId={race.id} />
       {roots.map((root) => {
         // A session that is over is not registered for any more.
         const sessions = race.sessions.filter((s) => s.endsAt > now && mine.some((g) => g.sessionId === s.id && g.root === root)).sort((a, b) => a.startsAt - b.startsAt);

@@ -11,6 +11,7 @@ import { Dialog, toast } from "../ui";
 import { say, TYPE_LABEL, zoneFmt } from "./common";
 import { EntriesTab } from "./RegistrationsTab";
 import { RegistrationSetup } from "./RegistrationSetup";
+import { OwnerEntries, OwnersSetup } from "./OwnersAdmin";
 import { ResultsEditor } from "./ResultsEditor";
 import { SessionForm } from "./SessionForm";
 import { TrackSettings } from "./TrackSettings";
@@ -177,8 +178,18 @@ export function EventDetail({ raceId, tab }: { raceId: string; tab: string }) {
       </div>
       {active === "overview" && <Overview race={race} ev={ev} go={(t) => nav(`/admin/event/${race.id}/${t}`)} reload={reload} />}
       {active === "sessions" && <SessionsTab race={race} reload={reload} />}
-      {active === "registration" && <RegistrationSetup race={race} ev={ev} reload={reload} />}
-      {active === "entries" && <EntriesTab race={race} />}
+      {active === "registration" && (
+        <>
+          <RegistrationSetup race={race} ev={ev} reload={reload} />
+          <OwnersSetup race={race} />
+        </>
+      )}
+      {active === "entries" && (
+        <>
+          <EntriesTab race={race} />
+          <OwnerEntries race={race} />
+        </>
+      )}
       {active === "results" && <ResultsTab race={race} />}
       {active === "settings" && <SettingsTab race={race} reload={reload} />}
     </>

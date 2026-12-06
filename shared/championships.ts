@@ -2,7 +2,7 @@
 
 export interface ClassCar {
   name: string;
-  /** What insuring this car costs, as the organiser writes it ("5,000"); empty for none. Used for the Owners' Cup. */
+  /** What insuring this car costs, as the organiser writes it ("5,000"); empty for none. Used for owner entries. */
   insurance: string;
 }
 

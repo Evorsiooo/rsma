@@ -9,6 +9,7 @@ import { myTeams } from "./my-team";
 import { attendance } from "./attendance";
 import { registration } from "./registration";
 import { segmentLabelOf, tracks } from "./tracks";
+import { owners } from "./owners";
 import { syncRegistered, teamWithCar } from "./stage";
 import { loadConfig, loadStandings } from "./standings";
 import { publicResults } from "./session-results";
@@ -53,6 +54,7 @@ app.route("/api/my-teams", myTeams);
 app.route("/api/registration", registration);
 app.route("/api/attendance", attendance);
 app.route("/api/tracks", tracks);
+app.route("/api/owners", owners);
 
 app.get("/api/config", async (c) => {
   const [token, aiVoice] = await Promise.all([tokenMode(c.env.DB), aiVoiceOn(c.env.DB)]);
@@ -278,6 +280,18 @@ app.post("/api/sessions/:id/team/:teamId/pit", async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as { fromMs?: unknown; toMs?: unknown; entry?: unknown };
   const cmd = { type: "pitAdd", team: r.team.id, teamName: r.team.name, entry: typeof body.entry === "string" ? body.entry : undefined, fromMs: Number(body.fromMs), toMs: Number(body.toMs), lengthMs: r.info.session.endsAt - r.info.session.startsAt };
   return doOf(c.env, r.id).fetch("http://do/cmd", { method: "POST", body: JSON.stringify({ cmd, actor: r.me.username }) });
+});
+
+// Stewards: who holds a driver number at this event.
+app.get("/api/sessions/:id/number/:n", async (c) => {
+  const me = await getMe(c.env, getCookie(c, SESSION_COOKIE));
+  if (!me) return c.json({ error: "unauthorized" }, 401);
+  const info = await loadSession(c.env.DB, c.req.param("id"));
+  if (!info) return c.json({ error: "not_found" }, 404);
+  if (!(await isRaceSteward(c.env, me, info.race.id))) return c.json({ error: "forbidden" }, 403);
+  const n = Number(c.req.param("n"));
+  const row = Number.isInteger(n) ? await c.env.DB.prepare("SELECT u.username FROM driver_numbers d JOIN users u ON u.roblox_id = d.roblox_id WHERE d.race_id = ? AND d.number = ?").bind(info.race.id, n).first<{ username: string }>() : null;
+  return row ? c.json({ username: row.username }) : c.json({ error: "not_found" }, 404);
 });
 
 // Yellow flags: a team reports a segment (only stewards see it, and the team its own report) or withdraws its report.
