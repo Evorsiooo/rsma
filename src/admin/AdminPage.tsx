@@ -106,7 +106,7 @@ function Users({ isAdmin, myId }: { isAdmin: boolean; myId: string }) {
       <div className="r-panel">
         <div className="r-header">Add user</div>
         <div className="r-row" style={{ padding: 4 }}>
-          <input className="r-field r-fill" placeholder="Roblox username" aria-label="Roblox username" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
+          <input className="r-field" style={{ width: 280, flex: "none" }} placeholder="Roblox username" aria-label="Roblox username" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
           <button className="r-btn pri" style={{ width: 120 }} disabled={!name.trim() || busy} onClick={add}>Add</button>
         </div>
       </div>
@@ -186,17 +186,18 @@ const draftOk = (d: TeamDraft) => !!d.name.trim() && (d.kind === "factory" ? !!d
 const draftBody = (d: TeamDraft) => ({ name: d.name.trim(), kind: d.kind, car: d.kind === "factory" ? d.car.trim() : undefined, factoryId: d.kind === "customer" ? d.factoryId : undefined });
 
 /** Factory team (own car) or customer team (a factory team's car). */
-function TeamKindFields({ draft, setDraft, factories }: { draft: TeamDraft; setDraft: (d: TeamDraft) => void; factories: AdminTeam[] }) {
+function TeamKindFields({ draft, setDraft, factories, inline }: { draft: TeamDraft; setDraft: (d: TeamDraft) => void; factories: AdminTeam[]; inline?: boolean }) {
+  const w = inline ? { width: 200, flex: "none" as const } : undefined;
   return (
     <>
-      <div className="r-grid" style={{ ["--cols" as string]: 2 }}>
+      <div className="r-grid" style={{ ["--cols" as string]: 2, ...(inline ? { width: 250, flex: "none" } : {}) }}>
         <button className="r-btn" aria-pressed={draft.kind === "factory"} onClick={() => setDraft({ ...draft, kind: "factory" })}>Factory team</button>
         <button className="r-btn" aria-pressed={draft.kind === "customer"} onClick={() => setDraft({ ...draft, kind: "customer" })}>Customer team</button>
       </div>
       {draft.kind === "factory" ? (
-        <input className="r-field" placeholder="Car name" aria-label="Car name" maxLength={40} value={draft.car} onChange={(e) => setDraft({ ...draft, car: e.target.value })} />
+        <input className="r-field" style={w} placeholder="Car name" aria-label="Car name" maxLength={40} value={draft.car} onChange={(e) => setDraft({ ...draft, car: e.target.value })} />
       ) : (
-        <div className="r-select">
+        <div className="r-select" style={w}>
           <select aria-label="Factory team" value={draft.factoryId} onChange={(e) => setDraft({ ...draft, factoryId: e.target.value })}>
             <option value="">Factory team</option>
             {factories.map((f) => (
@@ -215,7 +216,6 @@ function Teams() {
   const [open, setOpen] = useState<string | null>(null);
   const [edit, setEdit] = useState<AdminTeam | null>(null);
   const [del, setDel] = useState<AdminTeam | null>(null);
-  const [champsOf, setChampsOf] = useState<AdminTeam | null>(null);
   const [champs, setChamps] = useState<{ id: string; name: string }[]>([]);
   const [newChamp, setNewChamp] = useState("");
   useEffect(() => {
@@ -234,15 +234,15 @@ function Teams() {
     <>
       <div className="r-panel">
         <div className="r-header">New team</div>
-        <div className="r-stack" style={{ padding: 4 }}>
-          <input className="r-field" placeholder="Name" aria-label="Team name" maxLength={40} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-          <TeamKindFields draft={draft} setDraft={setDraft} factories={factories} />
-          <div className="r-select">
+        <div className="r-row" style={{ padding: 4, alignItems: "center" }}>
+          <input className="r-field" style={{ width: 200, flex: "none" }} placeholder="Name" aria-label="Team name" maxLength={40} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+          <TeamKindFields draft={draft} setDraft={setDraft} factories={factories} inline />
+          <div className="r-select" style={{ width: 200, flex: "none" }}>
             <select aria-label="Championship of the new team" value={newChamp} onChange={(e) => setNewChamp(e.target.value)}>
               {champs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
-          <button className="r-btn pri" disabled={!draftOk(draft)} onClick={create}>Create</button>
+          <button className="r-btn pri" style={{ width: 120, flex: "none" }} disabled={!draftOk(draft)} onClick={create}>Create</button>
         </div>
       </div>
       <div className="r-panel">
@@ -260,7 +260,7 @@ function Teams() {
                 <th className="is-left" style={{ width: 160 }}>Car or factory</th>
                 <th style={{ width: 80 }}>Members</th>
                 <th className="is-left" style={{ width: 200 }}>Championships</th>
-                <th style={{ width: 400 }} />
+                <th style={{ width: 260 }} />
               </tr>
             </thead>
             <tbody>
@@ -272,9 +272,8 @@ function Teams() {
                   <td>{t.members.length || ""}</td>
                   <td className="is-left">{t.championships.map((x) => x.name).join(", ")}{t.requests.length > 0 && <b style={{ color: "#8a6d00" }}> {t.requests.length} request{t.requests.length === 1 ? "" : "s"}</b>}</td>
                   <td style={{ padding: 2 }}>
-                    <div className="r-grid" style={{ ["--cols" as string]: 4 }}>
+                    <div className="r-grid" style={{ ["--cols" as string]: 3 }}>
                       <button className="r-cell" onClick={() => setEdit(t)}>Edit</button>
-                      <button className="r-cell" onClick={() => setChampsOf(t)}>Championships</button>
                       <button className="r-cell" onClick={() => setOpen(t.id)}>Members</button>
                       <button className="r-cell r-cell--red" onClick={() => setDel(t)}>Delete</button>
                     </div>
@@ -287,7 +286,9 @@ function Teams() {
       </div>
       {edit && (
         <EditTeamDialog
-          team={edit}
+          team={data?.find((t) => t.id === edit.id) ?? edit}
+          champs={champs}
+          onChange={reload}
           factories={factories.filter((f) => f.id !== edit.id)}
           onDone={() => {
             setEdit(null);
@@ -296,7 +297,6 @@ function Teams() {
           onClose={() => setEdit(null)}
         />
       )}
-      {champsOf && <TeamChampionships team={data?.find((t) => t.id === champsOf.id) ?? champsOf} all={champs} onChange={reload} onClose={() => setChampsOf(null)} />}
       {team && <MembersDialog team={team} onChange={reload} onClose={() => setOpen(null)} />}
       {del && (
         <Dialog
@@ -326,15 +326,18 @@ function Teams() {
   );
 }
 
-/** The championships a team takes part in, with the requests waiting for an answer. */
-function TeamChampionships({ team, all, onChange, onClose }: { team: AdminTeam; all: { id: string; name: string }[]; onChange: () => void; onClose: () => void }) {
+function EditTeamDialog({ team, champs, factories, onChange, onDone, onClose }: { team: AdminTeam; champs: { id: string; name: string }[]; factories: AdminTeam[]; onChange: () => void; onDone: () => void; onClose: () => void }) {
+  const [draft, setDraft] = useState<TeamDraft>({ name: team.name, kind: team.kind, car: team.car ?? "", factoryId: team.factoryId ?? "" });
   const [on, setOn] = useState(() => new Set(team.championships.map((x) => x.id)));
-  const changed = on.size !== team.championships.length || team.championships.some((x) => !on.has(x.id));
+  const champsChanged = on.size !== team.championships.length || team.championships.some((x) => !on.has(x.id));
   const save = async () => {
-    const r = await admin.setTeamChampionships(team.id, [...on]);
-    if (!r.ok) return say(r.error === "has_entries" ? "The team has entries in a running event of that championship." : r.error);
-    onChange();
-    onClose();
+    const r = await admin.patchTeam(team.id, draftBody(draft));
+    if (!r.ok) return say(r.error);
+    if (champsChanged) {
+      const c = await admin.setTeamChampionships(team.id, [...on]);
+      if (!c.ok) return say(c.error === "has_entries" ? "The team has entries in a running event of that championship." : c.error);
+    }
+    onDone();
   };
   const answer = async (cid: string, approve: boolean) => {
     const r = await admin.answerRequest(team.id, cid, approve);
@@ -344,17 +347,20 @@ function TeamChampionships({ team, all, onChange, onClose }: { team: AdminTeam; 
   };
   return (
     <Dialog
-      title={`Championships: ${team.name}`}
+      title={`Edit team: ${team.name}`}
       size="l"
       onClose={onClose}
       foot={
         <>
           <button className="r-btn" onClick={onClose}>Cancel</button>
-          <button className="r-btn pri" disabled={!changed || on.size === 0} onClick={save}>Save</button>
+          <button className="r-btn pri" disabled={!draftOk(draft) || on.size === 0} onClick={save}>Save</button>
         </>
       }
     >
-      {all.map((c) => (
+      <input className="r-field" aria-label="Team name" maxLength={40} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+      <TeamKindFields draft={draft} setDraft={setDraft} factories={factories} />
+      <b>Championships</b>
+      {champs.map((c) => (
         <label key={c.id} className="r-check">
           <input type="checkbox" checked={on.has(c.id)} onChange={(e) => setOn((x) => { const n = new Set(x); if (e.target.checked) n.add(c.id); else n.delete(c.id); return n; })} />
           <span>{c.name}</span>
@@ -379,31 +385,6 @@ function TeamChampionships({ team, all, onChange, onClose }: { team: AdminTeam; 
           </tbody>
         </table>
       )}
-    </Dialog>
-  );
-}
-
-function EditTeamDialog({ team, factories, onDone, onClose }: { team: AdminTeam; factories: AdminTeam[]; onDone: () => void; onClose: () => void }) {
-  const [draft, setDraft] = useState<TeamDraft>({ name: team.name, kind: team.kind, car: team.car ?? "", factoryId: team.factoryId ?? "" });
-  const save = async () => {
-    const r = await admin.patchTeam(team.id, draftBody(draft));
-    if (!r.ok) return say(r.error);
-    onDone();
-  };
-  return (
-    <Dialog
-      title={`Edit team: ${team.name}`}
-      size="l"
-      onClose={onClose}
-      foot={
-        <>
-          <button className="r-btn" onClick={onClose}>Cancel</button>
-          <button className="r-btn pri" disabled={!draftOk(draft)} onClick={save}>Save</button>
-        </>
-      }
-    >
-      <input className="r-field" aria-label="Team name" maxLength={40} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-      <TeamKindFields draft={draft} setDraft={setDraft} factories={factories} />
     </Dialog>
   );
 }
@@ -594,7 +575,7 @@ function CarOwners() {
       <div className="r-panel">
         <div className="r-header">Car owners</div>
         <div className="r-row" style={{ padding: 4 }}>
-          <input className="r-field r-fill" placeholder="Roblox username" aria-label="Roblox username" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
+          <input className="r-field" style={{ width: 280, flex: "none" }} placeholder="Roblox username" aria-label="Roblox username" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
           <button className="r-btn pri" style={{ width: 120 }} disabled={!name.trim()} onClick={add}>Add owner</button>
           <button className="r-btn" style={{ width: 120 }} onClick={() => setCsv(csv === null ? "" : null)}>Import CSV</button>
         </div>

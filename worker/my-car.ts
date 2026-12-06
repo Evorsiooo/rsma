@@ -7,7 +7,7 @@ import { SESSION_COOKIE } from "./auth/session";
 import { cleanUsername, resolveUser, type AdminEnv } from "./admin";
 import { parseCars } from "./sessions";
 import { syncSessions } from "./stage";
-import { numbersOf, ownerCarsOf, ownerSettings } from "./owners";
+import { classesOf, ownerCarsOf, ownerSettings } from "./owners";
 
 type E = { Bindings: AdminEnv; Variables: { me: Me } };
 type C = Context<E>;
@@ -45,55 +45,62 @@ myCar.get("/", async (c) => {
   const me = c.get("me");
   const db = c.env.DB;
   const now = Date.now();
-  const [cars, roster, races, models] = await Promise.all([
+  const [cars, races, mine, models] = await Promise.all([
     db.prepare("SELECT id, car FROM cars WHERE owner_id = ? ORDER BY created_at").bind(me.id).all<{ id: string; car: string }>(),
-    db.prepare("SELECT car_id AS carId, roblox_id AS id, username FROM car_roster WHERE car_id IN (SELECT id FROM cars WHERE owner_id = ?) ORDER BY rowid").bind(me.id).all<{ carId: string; id: string; username: string }>(),
     db
       .prepare(
-        `SELECT r.id, r.name, r.status, r.expires_at AS expiresAt, (SELECT name FROM championships WHERE id = r.championship_id) AS championship,
+        `SELECT r.id, r.name, (SELECT name FROM championships WHERE id = r.championship_id) AS championship,
            (SELECT MIN(deadline) FROM session_registration g JOIN sessions x ON x.id = g.session_id WHERE x.race_id = r.id AND g.follows IS NULL) AS closes,
            (SELECT MIN(opens_at) FROM session_registration g JOIN sessions x ON x.id = g.session_id WHERE x.race_id = r.id AND g.follows IS NULL) AS opens
          FROM races r WHERE r.entry_type = 'owners' AND r.status = 'active' AND r.expires_at > ? ORDER BY r.expires_at`,
       )
       .bind(now)
-      .all<{ id: string; name: string; status: string; expiresAt: number; championship: string | null; closes: number | null; opens: number | null }>(),
+      .all<{ id: string; name: string; championship: string | null; closes: number | null; opens: number | null }>(),
+    db.prepare("SELECT race_id AS raceId, car FROM owner_cars WHERE owner_id = ?").bind(me.id).all<{ raceId: string; car: string }>(),
     allModels(db),
   ]);
-  const entries = [];
-  for (const r of races.results) {
-    const [settings, owned, numbers] = await Promise.all([ownerSettings(db, r.id), ownerCarsOf(db, r.id), numbersOf(db, r.id)]);
-    for (const e of owned.filter((x) => x.ownerId === me.id)) {
-      const id = (await db.prepare("SELECT car_id AS carId FROM owner_cars WHERE id = ?").bind(e.id).first<{ carId: string | null }>())?.carId ?? null;
-      entries.push({
-        id: e.id,
-        carId: id,
-        raceId: r.id,
-        raceName: r.name,
-        championship: r.championship ?? "",
-        insured: e.insured,
-        insurancePaid: e.insurancePaid,
-        price: e.price,
-        partner: settings.partner,
-        instructions: settings.instructions,
-        numbersOn: settings.numbers,
-        number: numbers.get(me.id) ?? null,
-        drivers: e.drivers.map((d) => ({ ...d, number: numbers.get(d.id) ?? null })),
-      });
-    }
-  }
-  const events = races.results.map((r) => ({
-    raceId: r.id,
-    name: r.name,
-    championship: r.championship ?? "",
-    opens: r.opens,
-    closes: r.closes,
-    open: (r.opens === null || r.opens <= now) && (r.closes === null || now <= r.closes),
-  }));
   return c.json({
-    cars: cars.results.map((x) => ({ id: x.id, car: x.car, class: models.find((m) => m.name.toLowerCase() === x.car.toLowerCase())?.class ?? null, roster: roster.results.filter((d) => d.carId === x.id).map(({ id, username }) => ({ id, username })) })),
-    entries,
-    events,
+    cars: cars.results.map((x) => ({ id: x.id, car: x.car })),
+    events: races.results.map((r) => ({
+      raceId: r.id,
+      name: r.name,
+      championship: r.championship ?? "",
+      opens: r.opens,
+      closes: r.closes,
+      open: (r.opens === null || r.opens <= now) && (r.closes === null || now <= r.closes),
+      entered: mine.results.filter((x) => x.raceId === r.id).map((x) => x.car),
+    })),
     models,
+  });
+});
+
+/** One event for the signed-in owner: each of their cars that can enter it, with its entry, insurance and drivers. */
+myCar.get("/events/:raceId", async (c) => {
+  if (!(await isOwner(c))) return c.json({ error: "forbidden" }, 403);
+  const raceId = c.req.param("raceId") ?? "";
+  const me = c.get("me");
+  const db = c.env.DB;
+  const race = await db.prepare("SELECT id, name, status, expires_at AS expiresAt, entry_type AS entryType, championship_id AS championshipId, (SELECT name FROM championships WHERE id = races.championship_id) AS championship FROM races WHERE id = ?").bind(raceId).first<{ id: string; name: string; status: string; expiresAt: number; entryType: string; championshipId: string; championship: string | null }>();
+  if (!race || race.entryType !== "owners") return c.json({ error: "not_found" }, 404);
+  const [cars, entries, settings, classes, reg] = await Promise.all([
+    db.prepare("SELECT id, car FROM cars WHERE owner_id = ? ORDER BY created_at").bind(me.id).all<{ id: string; car: string }>(),
+    ownerCarsOf(db, raceId),
+    ownerSettings(db, raceId),
+    classesOf(db, raceId),
+    db.prepare("SELECT MIN(opens_at) AS opens, MIN(deadline) AS closes FROM session_registration g JOIN sessions x ON x.id = g.session_id WHERE x.race_id = ? AND g.follows IS NULL").bind(raceId).first<{ opens: number | null; closes: number | null }>(),
+  ]);
+  const now = Date.now();
+  const mine = entries.filter((e) => e.ownerId === me.id);
+  return c.json({
+    race: { id: race.id, name: race.name, championship: race.championship ?? "", ended: race.status === "archived" || race.expiresAt <= now, opens: reg?.opens ?? null, closes: reg?.closes ?? null, open: (reg?.opens == null || reg.opens <= now) && (reg?.closes == null || now <= reg.closes) },
+    settings: { partner: settings.partner, instructions: settings.instructions },
+    cars: cars.results
+      .filter((x) => classOf(classes, x.car))
+      .map((x) => {
+        const e = mine.find((m) => m.car.toLowerCase() === x.car.toLowerCase());
+        const price = classes.flatMap((k) => k.cars).find((m) => m.name.toLowerCase() === x.car.toLowerCase())?.insurance ?? "";
+        return { id: x.id, car: x.car, class: classOf(classes, x.car), price, entry: e ? { id: e.id, insured: e.insured, drivers: e.drivers.map((d) => ({ id: d.id, username: d.username, paid: d.paid })) } : null };
+      }),
   });
 });
 
@@ -119,47 +126,38 @@ myCar.delete("/cars/:id", async (c) => {
   const car = await ownCar(c, c.req.param("id") ?? "");
   if (car instanceof Response) return car;
   if (await c.env.DB.prepare("SELECT 1 FROM owner_cars o JOIN races r ON r.id = o.race_id WHERE o.car_id = ? AND r.status = 'active' AND r.expires_at > ?").bind(car.id, Date.now()).first()) return c.json({ error: "entered" }, 409);
-  await c.env.DB.batch([c.env.DB.prepare("DELETE FROM car_roster WHERE car_id = ?").bind(car.id), c.env.DB.prepare("DELETE FROM cars WHERE id = ?").bind(car.id)]);
+  await c.env.DB.prepare("DELETE FROM cars WHERE id = ?").bind(car.id).run();
   return c.json({ ok: true });
 });
 
-/** Entries of a car in events that are still on. */
-const activeEntries = async (c: C, carId: string) =>
-  (await c.env.DB.prepare("SELECT o.id, o.race_id AS raceId FROM owner_cars o JOIN races r ON r.id = o.race_id WHERE o.car_id = ? AND r.status = 'active' AND r.expires_at > ?").bind(carId, Date.now()).all<{ id: string; raceId: string }>()).results;
+async function ownEntry(c: C, id: string) {
+  const e = await c.env.DB.prepare("SELECT id, race_id AS raceId, owner_id AS ownerId FROM owner_cars WHERE id = ?").bind(id).first<{ id: string; raceId: string; ownerId: string }>();
+  if (!e) return c.json({ error: "not_found" }, 404);
+  if (e.ownerId !== c.get("me").id) return c.json({ error: "forbidden" }, 403);
+  return e;
+}
 
-myCar.post("/cars/:id/drivers", async (c) => {
-  const car = await ownCar(c, c.req.param("id") ?? "");
-  if (car instanceof Response) return car;
+/** Adds a driver to the car for this event only. The owner is not a driver unless added here. */
+myCar.post("/entries/:id/drivers", async (c) => {
+  const e = await ownEntry(c, c.req.param("id") ?? "");
+  if (e instanceof Response) return e;
   const username = cleanUsername(((await c.req.json().catch(() => ({}))) as { username?: unknown }).username);
   if (!username) return c.json({ error: "invalid_username" }, 400);
   const user = await resolveUser(c as never, username);
   if (user instanceof Response) return user;
-  if (user.id === car.ownerId) return c.json({ error: "is_owner" }, 409);
-  if (await c.env.DB.prepare("SELECT 1 FROM car_roster WHERE car_id = ? AND roblox_id = ?").bind(car.id, user.id).first()) return c.json({ error: "already_driver" }, 409);
-  const entries = await activeEntries(c, car.id);
-  // A driver cannot be in two cars of one event.
-  for (const e of entries) {
-    if (await c.env.DB.prepare("SELECT 1 FROM owner_car_drivers d JOIN owner_cars o ON o.id = d.car_id WHERE o.race_id = ? AND d.roblox_id = ?").bind(e.raceId, user.id).first()) return c.json({ error: "already_driver" }, 409);
-    if (await c.env.DB.prepare("SELECT 1 FROM owner_cars WHERE race_id = ? AND owner_id = ?").bind(e.raceId, user.id).first()) return c.json({ error: "is_owner_elsewhere" }, 409);
-  }
-  await c.env.DB.batch([
-    c.env.DB.prepare("INSERT INTO car_roster (car_id, roblox_id, username) VALUES (?, ?, ?)").bind(car.id, user.id, user.username),
-    ...entries.map((e) => c.env.DB.prepare("INSERT OR IGNORE INTO owner_car_drivers (car_id, roblox_id, username) VALUES (?, ?, ?)").bind(e.id, user.id, user.username)),
-  ]);
-  for (const e of entries) c.executionCtx.waitUntil(stageRace(c, e.raceId));
+  const db = c.env.DB;
+  if (await db.prepare("SELECT 1 FROM owner_car_drivers d JOIN owner_cars o ON o.id = d.car_id WHERE o.race_id = ? AND d.roblox_id = ?").bind(e.raceId, user.id).first()) return c.json({ error: "already_driver" }, 409);
+  if (await db.prepare("SELECT 1 FROM owner_cars WHERE race_id = ? AND owner_id = ? AND id != ?").bind(e.raceId, user.id, e.id).first()) return c.json({ error: "is_owner_elsewhere" }, 409);
+  await db.prepare("INSERT INTO owner_car_drivers (car_id, roblox_id, username) VALUES (?, ?, ?)").bind(e.id, user.id, user.username).run();
+  c.executionCtx.waitUntil(stageRace(c, e.raceId));
   return c.json({ ok: true });
 });
 
-myCar.delete("/cars/:id/drivers/:uid", async (c) => {
-  const car = await ownCar(c, c.req.param("id") ?? "");
-  if (car instanceof Response) return car;
-  const uid = c.req.param("uid") ?? "";
-  const entries = await activeEntries(c, car.id);
-  await c.env.DB.batch([
-    c.env.DB.prepare("DELETE FROM car_roster WHERE car_id = ? AND roblox_id = ?").bind(car.id, uid),
-    ...entries.map((e) => c.env.DB.prepare("DELETE FROM owner_car_drivers WHERE car_id = ? AND roblox_id = ?").bind(e.id, uid)),
-  ]);
-  for (const e of entries) c.executionCtx.waitUntil(stageRace(c, e.raceId));
+myCar.delete("/entries/:id/drivers/:uid", async (c) => {
+  const e = await ownEntry(c, c.req.param("id") ?? "");
+  if (e instanceof Response) return e;
+  await c.env.DB.prepare("DELETE FROM owner_car_drivers WHERE car_id = ? AND roblox_id = ?").bind(e.id, c.req.param("uid") ?? "").run();
+  c.executionCtx.waitUntil(stageRace(c, e.raceId));
   return c.json({ ok: true });
 });
 
@@ -179,17 +177,9 @@ myCar.post("/cars/:id/entries", async (c) => {
   const classes = (await db.prepare("SELECT id, name, cars FROM classes WHERE championship_id = ?").bind(race.championshipId).all<{ id: string; name: string; cars: string }>()).results.map((r) => ({ id: r.id, name: r.name, cars: parseCars(r.cars) })) as ChampClass[];
   if (!classOf(classes, car.car)) return c.json({ error: "invalid_car" }, 400);
   const me = c.get("me");
-  if (await db.prepare("SELECT 1 FROM owner_cars WHERE race_id = ? AND owner_id = ?").bind(raceId, me.id).first()) return c.json({ error: "already_entered" }, 409);
-  if (await db.prepare("SELECT 1 FROM owner_car_drivers d JOIN owner_cars o ON o.id = d.car_id WHERE o.race_id = ? AND d.roblox_id = ?").bind(raceId, me.id).first()) return c.json({ error: "already_driver" }, 409);
-  const roster = (await db.prepare("SELECT roblox_id AS id, username FROM car_roster WHERE car_id = ?").bind(car.id).all<{ id: string; username: string }>()).results;
-  for (const d of roster) {
-    if ((await db.prepare("SELECT 1 FROM owner_car_drivers x JOIN owner_cars o ON o.id = x.car_id WHERE o.race_id = ? AND x.roblox_id = ?").bind(raceId, d.id).first()) || (await db.prepare("SELECT 1 FROM owner_cars WHERE race_id = ? AND owner_id = ?").bind(raceId, d.id).first())) return c.json({ error: "driver_busy", username: d.username }, 409);
-  }
+  if (await db.prepare("SELECT 1 FROM owner_cars WHERE race_id = ? AND car_id = ?").bind(raceId, car.id).first()) return c.json({ error: "already_entered" }, 409);
   const id = newId("oc");
-  await db.batch([
-    db.prepare("INSERT INTO owner_cars (id, race_id, owner_id, car, insured, created_at, car_id) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(id, raceId, me.id, car.car, b.insured === true ? 1 : 0, Date.now(), car.id),
-    ...roster.map((d) => db.prepare("INSERT OR IGNORE INTO owner_car_drivers (car_id, roblox_id, username) VALUES (?, ?, ?)").bind(id, d.id, d.username)),
-  ]);
+  await db.prepare("INSERT INTO owner_cars (id, race_id, owner_id, car, insured, created_at, car_id) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(id, raceId, me.id, car.car, b.insured === true ? 1 : 0, Date.now(), car.id).run();
   c.executionCtx.waitUntil(stageRace(c, raceId));
   return c.json({ id });
 });

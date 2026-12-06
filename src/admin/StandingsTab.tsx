@@ -181,7 +181,7 @@ export function StandingsTab() {
           return (
             <>
               {problem ? <span className="r-form-field__error" style={{ flex: 1 }}>{problem}</span> : dirty ? <span className="mute" style={{ flex: 1 }}>Unsaved changes</span> : null}
-              <button className="r-btn pri" style={{ width: 160 }} disabled={!dirty || !!problem || saving} onClick={async () => { setSaving(true); for (const x of all) if (x.changed) await x.save(); setSaving(false); }}>Save</button>
+              <button className="r-btn pri" style={{ width: 160 }} disabled={!dirty || !!problem || saving} onClick={async () => { setSaving(true); for (const x of Object.values(saves.current)) if (x.changed) await x.save(); setSaving(false); }}>Save</button>
             </>
           );
         })()}

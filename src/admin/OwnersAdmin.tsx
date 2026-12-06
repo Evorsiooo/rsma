@@ -46,7 +46,7 @@ export function OwnerEntries({ race }: { race: AdminRace }) {
                     <td className="is-left">{c.ownerName}</td>
                     <td className="is-left">{c.car}</td>
                     <td className="is-left">{c.class ?? ""}</td>
-                    <td className="is-left">{c.insured ? `${c.price || "Yes"}${c.insurancePaid ? ", paid" : ", not paid"}` : "No"}</td>
+                    <td className="is-left">{c.insured ? `${c.price || "Yes"}` : "No"}</td>
                     <td className="is-left">{c.drivers.map((d) => `${d.username}${d.paid ? "" : " (not paid)"}`).join(", ")}</td>
                     <td style={{ padding: 2 }}>
                       <div className="r-grid" style={{ ["--cols" as string]: 1 }}>

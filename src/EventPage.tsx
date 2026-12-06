@@ -5,7 +5,7 @@ import { carName, groupTakesTeams, CUT_LABEL, driverUnit, fullNotice, GROUP_URL,
 import { PANEL_ROLES, hasAny } from "../shared/teams";
 import type { SessionSummary } from "../shared/types";
 import { startSignIn, useTokenMode } from "./access";
-import { api, ownersApi, registrationApi, type OwnerEntry } from "./api";
+import { api, myCarApi, ownersApi, registrationApi, type OwnerEntry } from "./api";
 import { useMe } from "./me";
 import { NotFound } from "./NotFound";
 import { Bd, Box, Title, Tone } from "./site/parts";
@@ -241,12 +241,17 @@ function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots
 /** An Owner cars event takes no direct registration: the cars owners have entered, with their drivers. */
 function OwnerCars({ raceId }: { raceId: string }) {
   const [cars, setCars] = useState<OwnerEntry[] | null>(null);
+  const [mineCar, setMineCar] = useState(false);
+  const { me } = useMe();
   useEffect(() => {
     ownersApi.entries(raceId).then(setCars, () => setCars([]));
   }, [raceId]);
+  useEffect(() => {
+    if (me?.via === "roblox") myCarApi.access().then((a) => setMineCar(a.owner), () => setMineCar(false));
+  }, [me?.id]);
   return (
     <Box title="Entered cars">
-      <Bd>Owners enter their cars and co-drivers from <Link to="/my-car">My Car</Link>.</Bd>
+      <Bd>{mineCar ? <>Owners enter their cars and co-drivers from <Link to={`/my-car/event/${raceId}`}>My Car</Link>.</> : "Owners enter their cars and co-drivers"}</Bd>
       {cars && cars.length > 0 && (
         <Bd flush top>
           <table className="t">
