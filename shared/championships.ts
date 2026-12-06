@@ -15,6 +15,8 @@ export interface ChampClass {
 export interface Championship {
   id: string;
   name: string;
+  /** Every car is its own class, named after the car. */
+  oneCarPerClass: boolean;
   classes: ChampClass[];
 }
 

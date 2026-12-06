@@ -1,7 +1,7 @@
 import type { AttendanceStatus, AttendanceView } from "../shared/attendance";
 import type { EventView, GroupStatus, RegKind, RegSettings, RegSummary, RegistrationView } from "../shared/registration";
 import type { TeamRole } from "../shared/teams";
-import type { AdminRace, AdminTeam, AdminUser, Me, MyTeam, RaceSummary, Role, SessionInfo, SessionType, SystemInfo, Team } from "../shared/types";
+import type { AdminRace, AdminTeam, EntryType, AdminUser, Me, MyTeam, RaceSummary, Role, SessionInfo, SessionType, SystemInfo, Team } from "../shared/types";
 import type { StandingsData, PointsConfig, ResultRow } from "../shared/standings";
 import type { Championship } from "../shared/championships";
 import type { Command } from "../shared/commands";
@@ -91,7 +91,7 @@ export const admin = {
   races: () => get<AdminRace[]>("/api/admin/races"),
   deleteRace: (id: string) => send("DELETE", `/api/admin/races/${id}`),
   createRace: (name: string, expiresAt: number, championshipId?: string) => send("POST", "/api/admin/races", { name, expiresAt, championshipId }),
-  patchRace: (id: string, patch: { name?: string; expiresAt?: number; status?: "active" | "archived"; trackId?: string | null; championshipId?: string }) =>
+  patchRace: (id: string, patch: { name?: string; expiresAt?: number; status?: "active" | "archived"; trackId?: string | null; championshipId?: string; entryType?: EntryType }) =>
     send("PATCH", `/api/admin/races/${id}`, patch),
   addSteward: (raceId: string, username: string) => send("POST", `/api/admin/races/${raceId}/stewards`, { username }),
   removeSteward: (raceId: string, userId: string) => send("DELETE", `/api/admin/races/${raceId}/stewards/${userId}`),
@@ -117,7 +117,7 @@ export const admin = {
   createChampionship: (name: string) => send("POST", "/api/admin/championships", { name }),
   renameChampionship: (id: string, name: string) => send("PATCH", `/api/admin/championships/${id}`, { name }),
   deleteChampionship: (id: string) => send("DELETE", `/api/admin/championships/${id}`),
-  saveClasses: (id: string, classes: { id?: string; name: string; cars: { name: string; insurance: string }[] }[]) => send("PUT", `/api/admin/championships/${id}/classes`, { classes }),
+  saveClasses: (id: string, classes: { id?: string; name: string; cars: { name: string; insurance: string }[] }[], oneCarPerClass: boolean) => send("PUT", `/api/admin/championships/${id}/classes`, { classes, oneCarPerClass }),
   setPoints: (c: PointsConfig) => send("PUT", "/api/admin/standings/config", c),
   createEvent: (e: object) => send("POST", "/api/admin/standings/events", e),
   saveEvent: (id: string, e: object) => send("PUT", `/api/admin/standings/events/${id}`, e),

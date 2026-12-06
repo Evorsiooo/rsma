@@ -39,6 +39,8 @@ export interface RaceSummary {
   championshipId?: string;
   /** Name of that championship. */
   championship?: string;
+  /** Who enters: teams and independents, independents only, or owners entering cars. */
+  entryType?: EntryType;
   /** The event has registration and no session of it takes teams: no team controls are shown. */
   teamsOff?: boolean;
   classes?: ChampClass[];
@@ -100,10 +102,16 @@ export interface AdminRace {
   trackId: string | null;
   championshipId: string;
   championship: string;
+  entryType: EntryType;
   teamsOff: boolean;
   sessions: SessionSummary[];
   stewards: { id: string; username: string }[];
 }
+
+export type EntryType = "teams" | "independents" | "owners";
+export const ENTRY_TYPES: EntryType[] = ["teams", "independents", "owners"];
+/** What a session of an event takes by default: teams only for "teams" events, independents always. */
+export const entryDefaults = (t: EntryType) => ({ teams: t === "teams", independents: true });
 
 export interface SystemInfo {
   users: number;
