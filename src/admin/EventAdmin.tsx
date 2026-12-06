@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { eventStatus } from "../../shared/event-status";
 import type { EventView } from "../../shared/registration";
@@ -11,7 +11,7 @@ import { Dialog, toast } from "../ui";
 import { say, TYPE_LABEL, zoneFmt } from "./common";
 import { EntriesTab } from "./RegistrationsTab";
 import { RegistrationSetup } from "./RegistrationSetup";
-import { OwnerEntries, OwnersSetup } from "./OwnersAdmin";
+import { OwnerEntries, OwnersSetup, type SaveHook } from "./OwnersAdmin";
 import { ResultsEditor } from "./ResultsEditor";
 import { SessionForm } from "./SessionForm";
 import { TrackSettings } from "./TrackSettings";
@@ -183,8 +183,7 @@ export function EventDetail({ raceId, tab }: { raceId: string; tab: string }) {
       {active === "sessions" && <SessionsTab race={race} reload={reload} />}
       {active === "registration" && (
         <>
-          <RegistrationSetup race={race} ev={ev} reload={reload} />
-          <OwnersSetup race={race} />
+          <RegistrationTab race={race} ev={ev} reload={reload} />
         </>
       )}
       {active === "entries" && (
@@ -509,3 +508,13 @@ function SettingsTab({ race, reload }: { race: AdminRace; reload: () => void }) 
 
 const toInput = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
+
+function RegistrationTab({ race, ev, reload }: { race: AdminRace; ev: EventView | null; reload: () => void }) {
+  const hook: SaveHook = useRef(null);
+  return (
+    <>
+      <RegistrationSetup race={race} ev={ev} reload={reload} also={hook} />
+      <OwnersSetup race={race} hook={hook} />
+    </>
+  );
+}

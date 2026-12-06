@@ -1,3 +1,4 @@
+import type { SaveHook } from "./OwnersAdmin";
 import { useState } from "react";
 import { ATTENDANCE_DEFAULT_CLOSES, ATTENDANCE_DEFAULT_OPENS, ATTENDANCE_MAX_MINUTES } from "../../shared/attendance";
 import type { EventView, RegSettings } from "../../shared/registration";
@@ -82,7 +83,7 @@ const Row = ({ label, children }: { label: string; children: React.ReactNode }) 
 );
 
 /** Registration setup of an event: one block per registration (usually one), or the start of a new one. */
-export function RegistrationSetup({ race, ev, reload }: { race: AdminRace; ev: EventView | null; reload: () => void }) {
+export function RegistrationSetup({ race, ev, reload, also }: { race: AdminRace; ev: EventView | null; reload: () => void; also?: SaveHook }) {
   const roots = ev ? [...new Set(race.sessions.map((s) => ev.sessions[s.id]?.root).filter((r): r is string => !!r))] : [];
   const used = new Set(race.sessions.filter((s) => ev?.sessions[s.id]).map((s) => s.id));
   const [adding, setAdding] = useState(false);
@@ -90,9 +91,9 @@ export function RegistrationSetup({ race, ev, reload }: { race: AdminRace; ev: E
   return (
     <>
       {roots.map((root) => (
-        <GroupEditor key={`${root}:${ev ? JSON.stringify(ev.sessions[root]?.view.settings) : ""}`} race={race} ev={ev} root={root} used={used} reload={reload} several={roots.length > 1} />
+        <GroupEditor key={`${root}:${ev ? JSON.stringify(ev.sessions[root]?.view.settings) : ""}`} race={race} ev={ev} root={root} used={used} reload={reload} several={roots.length > 1} also={also} />
       ))}
-      {roots.length === 0 && <GroupEditor race={race} ev={ev} root={null} used={used} reload={reload} several={false} />}
+      {roots.length === 0 && <GroupEditor race={race} ev={ev} root={null} used={used} reload={reload} several={false} also={also} />}
       {roots.length > 0 && used.size < race.sessions.length && !adding && (
         <div className="r-row" style={{ padding: "4px 0" }}>
           <button className="r-btn" style={{ width: 240 }} onClick={() => setAdding(true)}>Add a separate registration</button>
@@ -103,7 +104,7 @@ export function RegistrationSetup({ race, ev, reload }: { race: AdminRace; ev: E
   );
 }
 
-function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race: AdminRace; ev: EventView | null; root: string | null; used: Set<string>; reload: () => void; several: boolean; onCancel?: () => void }) {
+function GroupEditor({ race, ev, root, used, reload, several, onCancel, also }: { also?: SaveHook; race: AdminRace; ev: EventView | null; root: string | null; used: Set<string>; reload: () => void; several: boolean; onCancel?: () => void }) {
   const [d, setD] = useState(() => draftOf(race, ev, root));
   const [confirm, setConfirm] = useState<null | "off" | "replace">(null);
   const [busy, setBusy] = useState(false);
@@ -195,6 +196,7 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
           if (!p.ok) return say(p.error);
         }
       }
+      if (also?.current && (await also.current()) === false) return;
       toast("Registration saved.", "green");
       reload();
     } finally {
