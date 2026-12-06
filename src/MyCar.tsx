@@ -1,112 +1,81 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import type { RaceSummary } from "../shared/types";
-import { api, myCarApi, ownersApi, type MyCarView } from "./api";
+import { Link, useParams } from "react-router-dom";
+import { myCarApi, ownersApi, type MyCarEvent, type MyCarView } from "./api";
 import { NotFound } from "./NotFound";
-import { useBootData } from "./Layouts";
 import { useMe } from "./me";
 import { fmtWhen } from "./regUi";
 import { Bd, Box } from "./site/parts";
-import { Dialog, toast } from "./ui";
+import { toast } from "./ui";
 
 const ERRORS: Record<string, string> = {
   invalid_car: "Pick a car from the list.",
-  already_entered: "You have already entered a car in this event.",
+  already_entered: "This car is already entered in this event.",
   already_driver: "That person already drives a car in this event.",
-  is_owner: "The owner is already in the car.",
   is_owner_elsewhere: "That person owns another car in this event.",
-  driver_busy: "A driver of this car is already in another car of this event.",
   no_such_roblox_user: "No Roblox user has that username.",
   lookup_failed: "Could not reach Roblox. Try again in a moment.",
   invalid_username: "Enter a Roblox username.",
   race_ended: "This event has ended.",
   not_open: "Registration for this event is closed.",
-  entered: "The car is entered in an event. Withdraw it first.",
+  entered: "The car is entered in an event. Withdraw it there first.",
   forbidden: "Not allowed.",
 };
 const say = (e: string) => toast(ERRORS[e] ?? "Request failed.");
+type Res = { ok: true; data: unknown } | { ok: false; error: string };
 
-/** My Car: the cars a person owns, who drives them and which events they are entered in. Only for car owners an admin added. */
+/** My Car: tick the cars you own. Each event has its own page for entering them. Only for car owners an admin added. */
 export function MyCarPage() {
   const { me } = useMe();
   const [v, setV] = useState<MyCarView | null>(null);
   const [denied, setDenied] = useState(false);
-  const [races, setRaces] = useState<RaceSummary[]>(useBootData()?.races ?? []);
-  const [enter, setEnter] = useState<{ raceId: string; name: string } | null>(null);
-  const [add, setAdd] = useState("");
   const reload = useCallback(() => myCarApi.get().then(setV, () => setDenied(true)), []);
   useEffect(() => {
     reload();
-    api.races().then(setRaces, () => {});
   }, [reload]);
-  const act = async (p: Promise<{ ok: true; data: unknown } | { ok: false; error: string }>) => {
-    const r = await p;
-    if (!r.ok) say(r.error);
-    await reload();
-    return r.ok;
-  };
   if (!me || denied) return <NotFound />;
   if (!v) return <Box title="My Car"><Bd><div className="note">Loading...</div></Bd></Box>;
-  const now = Date.now();
-  const entryOf = (raceId: string) => v.entries.find((e) => e.raceId === raceId);
-  const sessions = v.entries
-    .flatMap((e) => (races.find((r) => r.id === e.raceId)?.sessions ?? []).filter((s) => s.endsAt > now).map((s) => ({ e, s })))
-    .sort((a, b) => a.s.startsAt - b.s.startsAt);
-  const free = v.cars.filter((c) => !v.entries.some((e) => e.carId === c.id));
+  const idOf = (name: string) => v.cars.find((c) => c.car.toLowerCase() === name.toLowerCase())?.id;
+  // The box flips at once; the answer settles it, and a refusal puts it back.
+  const toggle = async (name: string, on: boolean) => {
+    setV((x) => x && { ...x, cars: on ? [...x.cars, { id: `tmp:${name}`, car: name }] : x.cars.filter((c) => c.car.toLowerCase() !== name.toLowerCase()) });
+    const id = idOf(name);
+    const r: Res = on ? await myCarApi.addCar(name) : await myCarApi.removeCar(id!);
+    if (!r.ok) say(r.error);
+    if (on && r.ok) setV((x) => x && { ...x, cars: x.cars.map((c) => (c.id === `tmp:${name}` ? { ...c, id: (r.data as { id: string }).id } : c)) });
+    else if (!r.ok) reload();
+  };
+  const groups = [...new Set(v.models.map((m) => m.championship))];
   return (
     <>
+      <Box title="My cars">
+        <Bd flush>
+          <table className="t">
+            <thead>
+              <tr><th style={{ width: 40 }} /><th>Car</th><th>Class</th><th>Championship</th></tr>
+            </thead>
+            <tbody>
+              {groups.flatMap((g) => v.models.filter((m) => m.championship === g).map((m) => (
+                <tr key={`${g}:${m.name}`}>
+                  <td><input type="checkbox" aria-label={`I own the ${m.name}`} checked={!!idOf(m.name)} onChange={(e) => toggle(m.name, e.target.checked)} /></td>
+                  <td>{m.name}</td>
+                  <td className="mute">{m.class}</td>
+                  <td className="mute">{g}</td>
+                </tr>
+              )))}
+            </tbody>
+          </table>
+        </Bd>
+      </Box>
       {v.events.length > 0 && (
-        <Box title="Registration">
+        <Box title="Events">
           <Bd flush>
             <table className="t">
               <tbody>
-                {v.events.map((ev) => {
-                  const e = entryOf(ev.raceId);
-                  return (
-                    <tr key={ev.raceId}>
-                      <td>{ev.name}{ev.championship && <span className="mute"> &middot; {ev.championship}</span>}</td>
-                      <td className="mute">
-                        {e ? (
-                          <span className="bar">
-                            <span>{v.cars.find((c) => c.id === e.carId)?.car ?? "Car"} entered</span>
-                            <label className="plain">
-                              <input type="checkbox" checked={e.insured} onChange={(x) => act(ownersApi.patch(e.id, { insured: x.target.checked }))} /> Insured{e.price ? ` (${e.price})` : ""}
-                            </label>
-                            {e.insured && (
-                              <label className="plain">
-                                <input type="checkbox" checked={e.insurancePaid} onChange={(x) => act(ownersApi.patch(e.id, { insurancePaid: x.target.checked }))} /> Insurer paid
-                              </label>
-                            )}
-                          </span>
-                        ) : ev.closes != null ? (
-                          ev.open ? `Registration closes ${fmtWhen(ev.closes)}` : ev.opens != null && ev.opens > now ? `Registration opens ${fmtWhen(ev.opens)}` : "Registration closed"
-                        ) : "Open"}
-                      </td>
-                      <td className="n">
-                        {e ? (
-                          <button className="btn sm red" onClick={() => act(ownersApi.withdraw(e.id))}>Withdraw car</button>
-                        ) : ev.open ? (
-                          <button className="btn sm pri" disabled={free.length === 0} title={free.length === 0 ? "Add a car first" : undefined} onClick={() => setEnter({ raceId: ev.raceId, name: ev.name })}>Enter a car</button>
-                        ) : null}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </Bd>
-        </Box>
-      )}
-      {sessions.length > 0 && (
-        <Box title="Upcoming Sessions">
-          <Bd flush>
-            <table className="t">
-              <tbody>
-                {sessions.map(({ e, s }) => (
-                  <tr key={s.id}>
-                    <td>{e.raceName} · {s.name}{e.championship && <span className="mute"> &middot; {e.championship}</span>}</td>
-                    <td>{fmtWhen(s.startsAt)}</td>
-                    <td className="n"><Link className="btn sm" to={`/session/${s.id}`}>Timing</Link></td>
+                {v.events.map((ev) => (
+                  <tr key={ev.raceId}>
+                    <td><b>{ev.name}</b>{ev.championship && <span className="mute"> &middot; {ev.championship}</span>}</td>
+                    <td className="mute">{ev.entered.length > 0 ? `Entered: ${ev.entered.join(", ")}` : ev.open ? "Not entered" : ev.opens && ev.opens > Date.now() ? `Opens ${fmtWhen(ev.opens)}` : "Closed"}</td>
+                    <td className="n"><Link className="btn sm" to={`/my-car/event/${ev.raceId}`}>Manage</Link></td>
                   </tr>
                 ))}
               </tbody>
@@ -114,89 +83,106 @@ export function MyCarPage() {
           </Bd>
         </Box>
       )}
-      {v.cars.map((car) => {
-        const entries = v.entries.filter((e) => e.carId === car.id);
-        return (
-          <Box key={car.id} title={`${car.car}${car.class ? ` · ${car.class}` : ""}`}>
-            <Bd flush>
-              <table className="t">
-                <thead>
-                  <tr>
-                    <th>Username</th>
-                    {entries.map((e) => <th key={e.id}>{e.raceName}: paid you</th>)}
-                    <th style={{ width: 90 }} />
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr style={{ background: "#fff0a6" }}>
-                    <td><b>{me.username}</b> <span className="mute">owner</span></td>
-                    {entries.map((e) => <td key={e.id} className="mute">{e.insured ? `Insurance${e.price ? `, ${e.price}` : ""}` : "Not insured"}</td>)}
-                    <td />
-                  </tr>
-                  {car.roster.map((d) => (
-                    <tr key={d.id}>
-                      <td>{d.username}</td>
-                      {entries.map((e) => {
-                        const ed = e.drivers.find((x) => x.id === d.id);
-                        return <td key={e.id}>{ed && <input type="checkbox" aria-label={`${d.username} paid for ${e.raceName}`} checked={ed.paid} onChange={(x) => act(ownersApi.paid(e.id, d.id, x.target.checked))} />}</td>;
-                      })}
-                      <td className="n"><button className="btn sm red" onClick={() => act(myCarApi.removeDriver(car.id, d.id))}>Remove</button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Bd>
-            <Bd top bar>
-              <AddDriver onAdd={(u) => act(myCarApi.addDriver(car.id, u))} />
-              <button className="btn red" disabled={entries.length > 0} title={entries.length > 0 ? "Withdraw the car from its events first" : undefined} onClick={() => act(myCarApi.removeCar(car.id))}>Remove car</button>
-            </Bd>
-            {entries.filter((e) => e.insured && (e.partner || e.instructions)).map((e) => (
-              <Bd top key={e.id}>
-                <span className="mute">
-                  {e.raceName}: {e.partner && <>pay the insurer ({e.partner}). </>}{e.instructions} Drivers pay you; you pay the insurer. Nothing is paid on this site.
-                </span>
-              </Bd>
-            ))}
-          </Box>
-        );
-      })}
-      <Box title="Add a car">
-        <Bd bar>
-          <div className="select" style={{ minWidth: 260 }}>
-            <select aria-label="Car" value={add} onChange={(e) => setAdd(e.target.value)}>
-              <option value="">Choose a car from the list</option>
-              {v.models.map((m) => <option key={`${m.championship}:${m.name}`} value={m.name}>{m.name} ({m.class})</option>)}
-            </select>
-          </div>
-          <button className="btn pri" disabled={!add} onClick={async () => { if (await act(myCarApi.addCar(add))) setAdd(""); }}>Add car</button>
-        </Bd>
-      </Box>
-      {enter && <EnterDialog name={enter.name} cars={free} onClose={() => setEnter(null)} onEnter={async (carId, insured) => { if (await act(myCarApi.enter(carId, enter.raceId, insured))) setEnter(null); }} />}
     </>
   );
 }
 
-function AddDriver({ onAdd }: { onAdd: (username: string) => Promise<boolean> }) {
-  const [name, setName] = useState("");
-  const go = async () => { if (name.trim() && (await onAdd(name.trim()))) setName(""); };
+/** One event for a car owner: which cars are entered, insurance, and the drivers of this event. */
+export function MyCarEventPage() {
+  const { raceId = "" } = useParams();
+  const { me } = useMe();
+  const [v, setV] = useState<MyCarEvent | null>(null);
+  const [denied, setDenied] = useState(false);
+  const [name, setName] = useState<Record<string, string>>({});
+  const reload = useCallback(() => myCarApi.event(raceId).then(setV, () => setDenied(true)), [raceId]);
+  useEffect(() => {
+    reload();
+  }, [reload]);
+  if (!me || denied) return <NotFound />;
+  if (!v) return <Box title="My Car"><Bd><div className="note">Loading...</div></Bd></Box>;
+  const locked = v.race.ended;
+  const patchCar = (id: string, f: (c: MyCarEvent["cars"][number]) => MyCarEvent["cars"][number]) => setV((x) => x && { ...x, cars: x.cars.map((c) => (c.id === id ? f(c) : c)) });
+  // Each box flips at once and the server's answer settles it; a refusal reloads the page.
+  const run = async (p: Promise<Res>, after?: (r: Res) => void) => {
+    const r = await p;
+    if (!r.ok) {
+      say(r.error);
+      reload();
+    } else after?.(r);
+    return r.ok;
+  };
+  const enter = (c: MyCarEvent["cars"][number], on: boolean) => {
+    if (on) {
+      patchCar(c.id, (x) => ({ ...x, entry: { id: "tmp", insured: false, drivers: [] } }));
+      run(myCarApi.enter(c.id, raceId, false), (r) => patchCar(c.id, (x) => ({ ...x, entry: x.entry && { ...x.entry, id: ((r as { data: unknown }).data as { id: string }).id } })));
+    } else {
+      patchCar(c.id, (x) => ({ ...x, entry: null }));
+      run(ownersApi.withdraw(c.entry!.id));
+    }
+  };
+  const insure = (c: MyCarEvent["cars"][number], on: boolean) => {
+    patchCar(c.id, (x) => ({ ...x, entry: x.entry && { ...x.entry, insured: on } }));
+    run(ownersApi.patch(c.entry!.id, { insured: on }));
+  };
+  const paid = (c: MyCarEvent["cars"][number], uid: string, on: boolean) => {
+    patchCar(c.id, (x) => ({ ...x, entry: x.entry && { ...x.entry, drivers: x.entry.drivers.map((d) => (d.id === uid ? { ...d, paid: on } : d)) } }));
+    run(ownersApi.paid(c.entry!.id, uid, on));
+  };
+  const addDriver = async (c: MyCarEvent["cars"][number]) => {
+    const u = (name[c.id] ?? "").trim();
+    if (!u) return;
+    if (await run(myCarApi.addDriver(c.entry!.id, u))) {
+      setName((n) => ({ ...n, [c.id]: "" }));
+      reload();
+    }
+  };
+  const removeDriver = (c: MyCarEvent["cars"][number], uid: string) => {
+    patchCar(c.id, (x) => ({ ...x, entry: x.entry && { ...x.entry, drivers: x.entry.drivers.filter((d) => d.id !== uid) } }));
+    run(myCarApi.removeDriver(c.entry!.id, uid));
+  };
   return (
     <>
-      <input type="text" style={{ flex: 1, minWidth: 180 }} placeholder="Roblox username" aria-label="Co-driver username" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} />
-      <button className="btn pri" disabled={!name.trim()} onClick={go}>Add driver</button>
+      <Box title={v.race.name}>
+        <Bd>
+          <Link to="/my-car">My Car</Link>
+          <span className="mute"> &middot; {v.race.championship}{v.race.closes ? ` · registration ${v.race.open ? "closes" : "closed"} ${fmtWhen(v.race.closes)}` : ""}</span>
+          {(v.settings.partner || v.settings.instructions) && <div className="mute">{v.settings.partner && <>Insurance partner: {v.settings.partner}. </>}{v.settings.instructions}</div>}
+        </Bd>
+      </Box>
+      {v.cars.length === 0 && <Box title="Cars"><Bd><div className="note">None of the cars you own can enter this event. Tick the cars you own on <Link to="/my-car">My Car</Link>.</div></Bd></Box>}
+      {v.cars.map((c) => (
+        <Box key={c.id} title={`${c.car}${c.class ? ` · ${c.class}` : ""}`}>
+          <Bd bar>
+            <label className="plain"><input type="checkbox" checked={!!c.entry} disabled={locked || (!v.race.open && !c.entry)} onChange={(e) => enter(c, e.target.checked)} /> Entered in this event</label>
+            {c.entry && <label className="plain"><input type="checkbox" checked={c.entry.insured} disabled={locked} onChange={(e) => insure(c, e.target.checked)} /> Insure the car{c.price ? ` (${c.price})` : ""}</label>}
+          </Bd>
+          {c.entry && (
+            <>
+              <Bd flush>
+                <table className="t">
+                  <thead>
+                    <tr><th>Driver</th><th style={{ width: 120 }}>Paid you</th><th style={{ width: 90 }} /></tr>
+                  </thead>
+                  <tbody>
+                    {c.entry.drivers.length === 0 && <tr><td colSpan={3} className="mute">No drivers yet.</td></tr>}
+                    {c.entry.drivers.map((d) => (
+                      <tr key={d.id}>
+                        <td>{d.username}</td>
+                        <td><input type="checkbox" aria-label={`${d.username} paid`} checked={d.paid} onChange={(e) => paid(c, d.id, e.target.checked)} /></td>
+                        <td className="n"><button className="btn sm red" disabled={locked} onClick={() => removeDriver(c, d.id)}>Remove</button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </Bd>
+              <Bd bar>
+                <input type="text" style={{ width: 220 }} placeholder="Roblox username" aria-label={`Driver for ${c.car}`} value={name[c.id] ?? ""} onChange={(e) => setName((n) => ({ ...n, [c.id]: e.target.value }))} onKeyDown={(e) => e.key === "Enter" && addDriver(c)} />
+                <button className="btn pri" disabled={locked || !(name[c.id] ?? "").trim()} onClick={() => addDriver(c)}>Add driver</button>
+              </Bd>
+            </>
+          )}
+        </Box>
+      ))}
     </>
-  );
-}
-
-function EnterDialog({ name, cars, onEnter, onClose }: { name: string; cars: { id: string; car: string }[]; onEnter: (carId: string, insured: boolean) => void; onClose: () => void }) {
-  const [car, setCar] = useState(cars[0]?.id ?? "");
-  const [insured, setInsured] = useState(false);
-  return (
-    <Dialog title={`Enter a car: ${name}`} size="s" onClose={onClose} foot={<><button className="r-btn" onClick={onClose}>Cancel</button><button className="r-btn pri" disabled={!car} onClick={() => onEnter(car, insured)}>Enter</button></>}>
-      <div className="r-form-field">
-        <span className="r-label">Car</span>
-        <div className="r-select"><select aria-label="Car" value={car} onChange={(e) => setCar(e.target.value)}>{cars.map((c) => <option key={c.id} value={c.id}>{c.car}</option>)}</select></div>
-      </div>
-      <label className="r-check"><input type="checkbox" checked={insured} onChange={(e) => setInsured(e.target.checked)} /><span>Insure the car</span></label>
-    </Dialog>
   );
 }

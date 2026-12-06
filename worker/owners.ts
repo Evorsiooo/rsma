@@ -22,7 +22,6 @@ export interface OwnerCar {
   ownerId: string;
   ownerName: string;
   insured: boolean;
-  insurancePaid: boolean;
   /** What insuring the car costs, from the class table; empty when none is set. */
   price: string;
   drivers: { id: string; username: string; paid: boolean }[];
@@ -45,7 +44,7 @@ export async function classesOf(db: D1Database, raceId: string): Promise<ChampCl
 export async function ownerCarsOf(db: D1Database, raceId: string): Promise<OwnerCar[]> {
   const [classes, cars, drivers] = await Promise.all([
     classesOf(db, raceId),
-    db.prepare("SELECT c.id, c.car, c.owner_id AS ownerId, COALESCE(u.username, c.owner_id) AS ownerName, c.insured, c.insurance_paid AS insurancePaid FROM owner_cars c LEFT JOIN users u ON u.roblox_id = c.owner_id WHERE c.race_id = ? ORDER BY c.created_at").bind(raceId).all<{ id: string; car: string; ownerId: string; ownerName: string; insured: number; insurancePaid: number }>(),
+    db.prepare("SELECT c.id, c.car, c.owner_id AS ownerId, COALESCE(u.username, c.owner_id) AS ownerName, c.insured FROM owner_cars c LEFT JOIN users u ON u.roblox_id = c.owner_id WHERE c.race_id = ? ORDER BY c.created_at").bind(raceId).all<{ id: string; car: string; ownerId: string; ownerName: string; insured: number }>(),
     db.prepare("SELECT car_id AS carId, roblox_id AS id, username, paid FROM owner_car_drivers WHERE car_id IN (SELECT id FROM owner_cars WHERE race_id = ?) ORDER BY rowid").bind(raceId).all<{ carId: string; id: string; username: string; paid: number }>(),
   ]);
   return cars.results.map((c) => {
@@ -57,21 +56,17 @@ export async function ownerCarsOf(db: D1Database, raceId: string): Promise<Owner
       ownerId: c.ownerId,
       ownerName: c.ownerName,
       insured: !!c.insured,
-      insurancePaid: !!c.insurancePaid,
       price: cls?.cars.find((x) => x.name.toLowerCase() === c.car.toLowerCase())?.insurance ?? "",
       drivers: drivers.results.filter((d) => d.carId === c.id).map((d) => ({ id: d.id, username: d.username, paid: !!d.paid })),
     };
   });
 }
 
-/** The people who race an owner's car, as the timing page stages them: owner first, then the co-drivers. */
+/** The people who race an owner's car, as the timing page stages them: the drivers added for the event. The owner only appears if added as one. */
 export async function ownerDriversOf(db: D1Database, raceId: string): Promise<{ userId: string; name: string; car: string }[]> {
-  const [owners, co] = await Promise.all([
-    db.prepare("SELECT c.owner_id AS userId, COALESCE(u.username, c.owner_id) AS name, c.car FROM owner_cars c LEFT JOIN users u ON u.roblox_id = c.owner_id WHERE c.race_id = ? AND c.owner_id IN (SELECT roblox_id FROM users) ORDER BY c.created_at").bind(raceId).all<{ userId: string; name: string; car: string }>(),
-    db.prepare("SELECT d.roblox_id AS userId, d.username AS name, c.car FROM owner_car_drivers d JOIN owner_cars c ON c.id = d.car_id WHERE c.race_id = ? ORDER BY d.rowid").bind(raceId).all<{ userId: string; name: string; car: string }>(),
-  ]);
+  const rows = (await db.prepare("SELECT d.roblox_id AS userId, d.username AS name, c.car FROM owner_car_drivers d JOIN owner_cars c ON c.id = d.car_id WHERE c.race_id = ? ORDER BY d.rowid").bind(raceId).all<{ userId: string; name: string; car: string }>()).results;
   const seen = new Set<string>();
-  return [...owners.results, ...co.results].filter((d) => (seen.has(d.userId) ? false : (seen.add(d.userId), true)));
+  return rows.filter((d) => (seen.has(d.userId) ? false : (seen.add(d.userId), true)));
 }
 
 /** Numbers handed out for an event, by driver. */
@@ -160,11 +155,10 @@ async function ownCar(c: C, id: string): Promise<{ id: string; raceId: string; o
 owners.patch("/cars/:id", async (c) => {
   const car = await ownCar(c, c.req.param("id") ?? "");
   if (car instanceof Response) return car;
-  const b = (await c.req.json().catch(() => ({}))) as { insured?: unknown; insurancePaid?: unknown };
+  const b = (await c.req.json().catch(() => ({}))) as { insured?: unknown };
   const sets: string[] = [];
   const vals: unknown[] = [];
-  if (typeof b.insured === "boolean") { sets.push("insured = ?"); vals.push(b.insured ? 1 : 0); if (!b.insured) { sets.push("insurance_paid = 0"); } }
-  if (typeof b.insurancePaid === "boolean") { sets.push("insurance_paid = ?"); vals.push(b.insurancePaid ? 1 : 0); }
+  if (typeof b.insured === "boolean") { sets.push("insured = ?"); vals.push(b.insured ? 1 : 0); }
   if (!sets.length) return c.json({ error: "invalid" }, 400);
   await c.env.DB.prepare(`UPDATE owner_cars SET ${sets.join(", ")} WHERE id = ?`).bind(...vals, car.id).run();
   return c.json({ ok: true });
