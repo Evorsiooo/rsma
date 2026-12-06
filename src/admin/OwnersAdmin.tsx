@@ -53,7 +53,7 @@ export function OwnersSetup({ race }: { race: AdminRace }) {
           <span>Driver numbers (drivers copy their number into the chat, stewards type it in)</span>
         </label>
         <div className="r-row">
-          <button className="r-btn pri" style={{ width: 120 }} disabled={!changed} onClick={save}>Save</button>
+          <button className="r-btn pri" style={{ width: 180 }} disabled={!changed} onClick={save}>Save owner settings</button>
         </div>
       </div>
     </div>

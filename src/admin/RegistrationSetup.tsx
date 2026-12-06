@@ -309,7 +309,7 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
         {chosen.length === 0 && <span style={tdim}>Choose at least one session.</span>}
         {root && <button className="r-btn r-cell--red" style={{ width: 200 }} disabled={busy} onClick={() => setConfirm("off")}>Turn registration off</button>}
         {onCancel && <button className="r-btn" style={{ width: 120 }} onClick={onCancel}>Cancel</button>}
-        <button className="r-btn pri" style={{ width: 120 }} disabled={!valid || busy} onClick={() => save()}>Save</button>
+        <button className="r-btn pri" style={{ width: 160 }} disabled={!valid || busy} onClick={() => save()}>Save registration</button>
       </div>
       {confirm === "off" && (
         <Dialog title="Turn registration off" size="s" onClose={() => setConfirm(null)} foot={<><button className="r-btn" onClick={() => setConfirm(null)}>Cancel</button><button className="r-btn" disabled={busy} onClick={off}>Turn off</button></>}>
