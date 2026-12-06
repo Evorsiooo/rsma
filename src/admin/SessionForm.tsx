@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { AdminRace, SessionSummary, SessionType } from "../../shared/types";
-import { admin } from "../api";
+import { admin, registrationApi } from "../api";
 import { Dialog } from "../ui";
 import { fromLocalInput, say, toLocalInput } from "./common";
 
@@ -11,6 +11,17 @@ export function SessionForm({ race, session, onDone, onClose }: { race: AdminRac
   const [name, setName] = useState(session?.name ?? "");
   const [start, setStart] = useState(() => toLocalInput(session?.startsAt ?? Math.max(Date.now(), last?.endsAt ?? 0)));
   const [selfTimed, setSelfTimed] = useState(session?.selfTimed ?? false);
+  // Teams time themselves only where teams can take part: hidden once registration says no session of the event takes teams.
+  const [teamsAllowed, setTeamsAllowed] = useState<boolean | null>(null);
+  useEffect(() => {
+    registrationApi.event(race.id).then(
+      (e) => {
+        const all = Object.values(e.sessions).map((v) => v.view.settings).filter((s) => !!s);
+        setTeamsAllowed(all.length === 0 || all.some((s) => s!.teams !== false));
+      },
+      () => setTeamsAllowed(true),
+    );
+  }, [race.id]);
   const [end, setEnd] = useState(() => toLocalInput(session?.endsAt ?? Math.max(Date.now(), last?.endsAt ?? 0) + 3600_000));
   const [champ, setChamp] = useState(session?.championship ?? false);
   const [half, setHalf] = useState(session?.halfPoints ?? false);
@@ -26,8 +37,8 @@ export function SessionForm({ race, session, onDone, onClose }: { race: AdminRac
     if (!ok) return;
     const ch = { championship: type !== "practice" && champ, halfPoints: half, scoring, windowMs: scoring === "window" ? winMs : null };
     const r = session
-      ? await admin.patchSession(session.id, { name: name.trim() || session.name, type, startsAt, endsAt, selfTimed: type === "practice" && selfTimed, qualifyingSession: grid === "auto" ? null : grid, ...ch })
-      : await admin.createSession(race.id, { name: name.trim(), type, startsAt, endsAt, selfTimed: type === "practice" && selfTimed, ...ch });
+      ? await admin.patchSession(session.id, { name: name.trim() || session.name, type, startsAt, endsAt, selfTimed: type === "practice" && selfTimed && teamsAllowed !== false, qualifyingSession: grid === "auto" ? null : grid, ...ch })
+      : await admin.createSession(race.id, { name: name.trim(), type, startsAt, endsAt, selfTimed: type === "practice" && selfTimed && teamsAllowed !== false, ...ch });
     if (!r.ok) return say(r.error);
     onDone();
   };
@@ -53,7 +64,7 @@ export function SessionForm({ race, session, onDone, onClose }: { race: AdminRac
           </select>
         </div>
       </div>
-      {type === "practice" && (
+      {type === "practice" && teamsAllowed === true && (
         <label className="r-check">
           <input type="checkbox" checked={selfTimed} onChange={(e) => setSelfTimed(e.target.checked)} />
           <span>Self-timed by teams</span>

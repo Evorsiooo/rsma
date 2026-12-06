@@ -260,7 +260,7 @@ export function DriverPage() {
         <div className="r-banner">
           {(() => {
             const cd = sessionCountdown(info.session, clock);
-            return `${info.session.name}: ${cd.phase === "ended" ? "ended" : `${cd.label.toLowerCase()} ${cd.value}`}`;
+            return `${info.race.championship ? `${info.race.championship} · ` : ""}${info.session.name}: ${cd.phase === "ended" ? "ended" : `${cd.label.toLowerCase()} ${cd.value}`}`;
           })()}
         </div>
       )}

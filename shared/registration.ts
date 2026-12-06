@@ -19,6 +19,8 @@ export interface RegSettings {
   /** Driver slots held for each factory team. */
   factoryReserved: number;
   independents: boolean;
+  /** Teams can register drivers, staff and guests; off when the event is for independent drivers and car owners only. */
+  teams: boolean;
   /** Most driver spots all teams together can take; null for no cap. */
   teamCap: number | null;
   /** Most drivers each team fields in this session, chosen by the team; null for no limit. Not shared with the group. */
@@ -51,6 +53,10 @@ export interface RegSummary {
   root: string;
   /** This session does not take independent drivers, even though the group registration does. */
   teamsOnly: boolean;
+  /** Teams can register for this session or one linked to it. */
+  teams: boolean;
+  /** This session does not take teams, even though the group registration does. */
+  independentsOnly: boolean;
   /** Most drivers each team fields in this session; null for no limit. */
   teamLimit: number | null;
   /** Teams choose their drivers until this time; null with no limit. */
@@ -62,7 +68,12 @@ export interface RegGroupMember {
   id: string;
   name: string;
   teamsOnly: boolean;
+  teams: boolean;
+  independentsOnly: boolean;
 }
+
+/** Teams can register for this registration: any session of its group takes them. */
+export const groupTakesTeams = (group: RegGroupMember[]): boolean => group.length === 0 || group.some((m) => m.teams);
 
 export interface SpotCount {
   spots: number;
@@ -166,8 +177,9 @@ export interface RegistrationView {
  * is in which session. Teams are always eligible; a linked session that does not take
  * independents leaves independent drivers out. A session on its own keeps everyone staff entered by hand.
  */
-export function eligibleFor<T extends { kind: RegKind; teamId: string | null }>(regs: T[], s: Pick<RegSettings, "independents">, linked: boolean): T[] {
-  return linked && !s.independents ? regs.filter((r) => r.kind !== "driver" || r.teamId) : regs;
+export function eligibleFor<T extends { kind: RegKind; teamId: string | null }>(regs: T[], s: Pick<RegSettings, "independents" | "teams">, linked: boolean): T[] {
+  if (!linked) return regs;
+  return regs.filter((r) => r.kind !== "driver" || (r.teamId ? s.teams !== false : s.independents));
 }
 
 interface CutInput {

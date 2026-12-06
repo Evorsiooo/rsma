@@ -5,7 +5,7 @@ const SESSION_COLS = "id, race_id AS raceId, name, type, starts_at AS startsAt, 
 
 type SessionRow = Omit<SessionSummary, "selfTimed" | "staging" | "championship" | "halfPoints"> & { selfTimed: number; staging: number; championship: number; halfPoints: number };
 const toSession = (r: SessionRow): SessionSummary => ({ ...r, selfTimed: !!r.selfTimed, staging: !!r.staging, championship: !!r.championship, halfPoints: !!r.halfPoints });
-const RACE_COLS = "id, name, expires_at AS expiresAt, track_id AS trackId, championship_id AS championshipId, (status = 'archived' OR expires_at <= ?1) AS ended";
+const RACE_COLS = "id, name, expires_at AS expiresAt, track_id AS trackId, championship_id AS championshipId, (SELECT name FROM championships WHERE id = races.championship_id) AS championship, (EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = races.id) AND NOT EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = races.id AND r.teams = 1)) AS teamsOff, (status = 'archived' OR expires_at <= ?1) AS ended";
 
 export function parseCars(json: string): ChampClass["cars"] {
   try {
@@ -16,7 +16,7 @@ export function parseCars(json: string): ChampClass["cars"] {
   }
 }
 
-type RaceRow = Omit<RaceSummary, "ended" | "sessions"> & { ended: number };
+type RaceRow = Omit<RaceSummary, "ended" | "sessions" | "teamsOff"> & { ended: number; teamsOff: number };
 
 export async function sessionsOf(db: D1Database, raceIds: string[]): Promise<Map<string, SessionSummary[]>> {
   const map = new Map<string, SessionSummary[]>(raceIds.map((id) => [id, []]));
@@ -41,7 +41,7 @@ export async function loadRaces(db: D1Database, clause: string, ...extra: unknow
   for (const c of classes.results as { championshipId: string; id: string; name: string; cars: string }[]) byChamp.set(c.championshipId, [...(byChamp.get(c.championshipId) ?? []), { id: c.id, name: c.name, cars: parseCars(c.cars) }]);
   const by = new Map<string, SessionSummary[]>();
   for (const r of sessions.results as SessionRow[]) by.set(r.raceId, [...(by.get(r.raceId) ?? []), toSession(r)]);
-  return (races.results as RaceRow[]).map((r) => ({ ...r, ended: !!r.ended, sessions: by.get(r.id) ?? [], classes: byChamp.get(r.championshipId!) ?? [] }));
+  return (races.results as RaceRow[]).map((r) => ({ ...r, ended: !!r.ended, teamsOff: !!r.teamsOff, sessions: by.get(r.id) ?? [], classes: byChamp.get(r.championshipId!) ?? [] }));
 }
 
 export async function loadSession(db: D1Database, id: string): Promise<SessionInfo | null> {

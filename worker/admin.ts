@@ -184,7 +184,7 @@ admin.put("/users/:id/roles", guard("users"), async (c) => {
 
 async function loadRaces(env: AdminEnv): Promise<AdminRace[]> {
   const { results } = await env.DB.prepare(
-    "SELECT id, name, status, expires_at AS expiresAt, track_id AS trackId, championship_id AS championshipId FROM races ORDER BY status ASC, expires_at DESC",
+    "SELECT id, name, status, expires_at AS expiresAt, track_id AS trackId, championship_id AS championshipId, (SELECT name FROM championships WHERE id = races.championship_id) AS championship, (EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = races.id) AND NOT EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = races.id AND r.teams = 1)) AS teamsOff FROM races ORDER BY status ASC, expires_at DESC",
   ).all<Omit<AdminRace, "stewards" | "sessions">>();
   const sessions = await sessionsOf(env.DB, results.map((r) => r.id));
   const stew = (
@@ -192,7 +192,7 @@ async function loadRaces(env: AdminEnv): Promise<AdminRace[]> {
       "SELECT s.race_id AS raceId, u.roblox_id AS id, u.username FROM race_stewards s JOIN users u ON u.roblox_id = s.roblox_id ORDER BY lower(u.username)",
     ).all<{ raceId: string; id: string; username: string }>()
   ).results;
-  return results.map((r) => ({ ...r, sessions: sessions.get(r.id) ?? [], stewards: stew.filter((s) => s.raceId === r.id).map(({ id, username }) => ({ id, username })) }));
+  return results.map((r) => ({ ...r, teamsOff: !!r.teamsOff, sessions: sessions.get(r.id) ?? [], stewards: stew.filter((s) => s.raceId === r.id).map(({ id, username }) => ({ id, username })) }));
 }
 
 admin.get("/races", guard("races"), async (c) => c.json(await loadRaces(c.env)));
@@ -431,12 +431,18 @@ admin.put("/sessions/:id/registration", guard("races"), async (c) => {
   const attendCloses = attendOpens === null ? null : b.attendanceCloses === undefined ? ATTENDANCE_DEFAULT_CLOSES : cleanCloses(b.attendanceCloses, attendOpens);
   if (attendOpens === null || attendCloses === null) return c.json({ error: "invalid" }, 400);
   await c.env.DB.prepare(
-    `INSERT INTO session_registration (session_id, opens_at, deadline, drivers, employees, spectators, factory_reserved, independents, follows, team_cap, team_limit, pick_cutoff, endurance, cars_per_team, seats_per_car, attendance, attendance_opens, attendance_closes)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)
-     ON CONFLICT(session_id) DO UPDATE SET opens_at = ?2, deadline = ?3, drivers = ?4, employees = ?5, spectators = ?6, factory_reserved = ?7, independents = ?8, follows = ?9, team_cap = ?10, team_limit = ?11, pick_cutoff = ?12, endurance = ?13, cars_per_team = ?14, seats_per_car = ?15, attendance = ?16, attendance_opens = ?17, attendance_closes = ?18`,
+    `INSERT INTO session_registration (session_id, opens_at, deadline, drivers, employees, spectators, factory_reserved, independents, follows, team_cap, team_limit, pick_cutoff, endurance, cars_per_team, seats_per_car, attendance, attendance_opens, attendance_closes, teams)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
+     ON CONFLICT(session_id) DO UPDATE SET opens_at = ?2, deadline = ?3, drivers = ?4, employees = ?5, spectators = ?6, factory_reserved = ?7, independents = ?8, follows = ?9, team_cap = ?10, team_limit = ?11, pick_cutoff = ?12, endurance = ?13, cars_per_team = ?14, seats_per_car = ?15, attendance = ?16, attendance_opens = ?17, attendance_closes = ?18, teams = ?19`,
   )
-    .bind(id, opensAt, deadline, drivers, employees, spectators, reserved, b.independents === true ? 1 : 0, follows, teamCap, teamLimit, pickCutoff, endurance ? 1 : 0, carsPerTeam, seatsPerCar, b.attendance === true ? 1 : 0, attendOpens, attendCloses)
+    .bind(id, opensAt, deadline, drivers, employees, spectators, reserved, b.independents === true ? 1 : 0, follows, teamCap, teamLimit, pickCutoff, endurance ? 1 : 0, carsPerTeam, seatsPerCar, b.attendance === true ? 1 : 0, attendOpens, attendCloses, b.teams === false ? 0 : 1)
     .run();
+  // Teams time themselves only where teams take part: when no session of the event takes teams, self-timing is switched off.
+  await c.env.DB.prepare(
+    `UPDATE sessions SET self_timed = 0 WHERE self_timed = 1 AND race_id = (SELECT race_id FROM sessions WHERE id = ?1)
+     AND EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = sessions.race_id)
+     AND NOT EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = sessions.race_id AND r.teams = 1)`,
+  ).bind(id).run();
   await syncRegistered(c.env, id);
   return c.json({ ok: true });
 });

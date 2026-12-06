@@ -32,7 +32,7 @@ function EventRows({ races, label, primary, until }: { races: RaceSummary[]; lab
       <tbody>
         {races.map((r) => (
           <tr key={r.id}>
-            <td><b>{r.name}</b></td>
+            <td><b>{r.name}</b>{r.championship && <span className="mute"> &middot; {r.championship}</span>}</td>
             <td>
               {until && r.sessions.some((x) => x.startsAt <= now && now < x.endsAt) && <b>Live now &middot; </b>}
               {until ? "Until " : ""}{fmt.format(r.expiresAt)}
@@ -86,7 +86,7 @@ function LiveNow({ races }: { races: RaceSummary[] }) {
         <Bd key={session.id}>
           <div className="bar between">
             <span>
-              <b>{race.name} &middot; {session.name}</b>
+              <b>{race.name} &middot; {session.name}</b>{race.championship && <span className="mute"> &middot; {race.championship}</span>}
               <br />
               <span className="mute">Until {clock.format(session.endsAt)}</span>
             </span>
@@ -114,7 +114,7 @@ function NextEvent({ races, regs }: { races: RaceSummary[]; regs: RegSummary[] }
       <Bd>
         <div className="bar between">
           <span>
-            <b>{next.race.name} &middot; {next.session.name}</b>
+            <b>{next.race.name} &middot; {next.session.name}</b>{next.race.championship && <span className="mute"> &middot; {next.race.championship}</span>}
             <br />
             <span className="mute">{when.format(next.session.startsAt)}</span>
           </span>
@@ -164,7 +164,7 @@ function YourEntries({ races, regs }: { races: RaceSummary[]; regs: RegSummary[]
           <tbody>
             {rows.map(({ race, self, attend }) => (
               <tr key={`${race.id}:${self.userId}:${self.kind}`}>
-                <td><b>{race.name}</b></td>
+                <td><b>{race.name}</b>{race.championship && <span className="mute"> &middot; {race.championship}</span>}</td>
                 <td><Tone tone={statusTone(self.cut)}>{statusText(self)}</Tone></td>
                 <td className="n">
                   {attend && <Link className="btn sm pri" to={`/attend/${attend}`}>Confirm attendance</Link>} <Link className="btn sm" to={eventPath(race.id)}>Event page</Link>
@@ -199,7 +199,7 @@ function LatestResults({ race, session }: { race: RaceSummary; session: SessionS
     <Box title="Latest Results">
       {session && (
         <Bd>
-          <b>{race.name} &middot; {session.name}</b>
+          <b>{race.name} &middot; {session.name}</b>{race.championship && <span className="mute"> &middot; {race.championship}</span>}
           <br />
           <span className="mute">{dateOnly.format(session.startsAt)}</span>
         </Bd>

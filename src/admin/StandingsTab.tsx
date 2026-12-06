@@ -166,7 +166,7 @@ function PointsPanel({ data, onSaved }: { data: Data; onSaved: () => void }) {
           <span className="r-label">Window (s)</span>
           <input className="r-field" inputMode="decimal" aria-label="Window in seconds" value={windowS} onChange={(e) => setWindowS(e.target.value)} />
         </div>
-        <button className="r-btn pri" style={{ width: 120 }} disabled={!ok || !changed} onClick={save}>Save</button>
+        <button className="r-btn pri" style={{ width: 140 }} disabled={!ok || !changed} onClick={save}>Save points</button>
       </div>
     </div>
   );
@@ -385,7 +385,7 @@ function ClassesPanel({ champ, onSaved }: { champ: { id: string; classes: ChampC
       ))}
       <div className="r-row" style={{ padding: 4 }}>
         <button className="r-btn" style={{ width: 120 }} disabled={rows.length >= MAX_CLASSES} onClick={() => setRows((l) => [...l, { name: "", cars: "" }])}>Add class</button>
-        <button className="r-btn pri" style={{ width: 120 }} disabled={!!problem || !changed} onClick={save}>Save</button>
+        <button className="r-btn pri" style={{ width: 140 }} disabled={!!problem || !changed} onClick={save}>Save classes</button>
         {problem && <span className="r-form-field__error">{problem}</span>}
       </div>
     </div>

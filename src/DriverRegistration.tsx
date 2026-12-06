@@ -44,7 +44,7 @@ export function DriverRegistration() {
       </Box>
       <Box title="Race Without a Team">
         <Bd>
-          {teams.length > 0 && <b>Only for drivers without a team. </b>}You register yourself for each event and must be in the{" "}
+          You register yourself for each event, unless it is for teams only, and must be in the{" "}
           <a href={GROUP_URL} target="_blank" rel="noreferrer">RSMA Roblox group</a> (a join request counts) before registration closes. Staff use your Discord username to contact you.
         </Bd>
         <Bd top flush>

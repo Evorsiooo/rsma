@@ -1,3 +1,4 @@
+import type { SaveHook } from "./OwnersAdmin";
 import { useState } from "react";
 import { ATTENDANCE_DEFAULT_CLOSES, ATTENDANCE_DEFAULT_OPENS, ATTENDANCE_MAX_MINUTES } from "../../shared/attendance";
 import type { EventView, RegSettings } from "../../shared/registration";
@@ -9,6 +10,7 @@ import { fromLocalInput, inDays, say, toLocalInput } from "./common";
 interface MemberDraft {
   uses: boolean;
   independents: boolean;
+  teams: boolean;
   limit: string;
   until: string;
   attend: boolean;
@@ -45,6 +47,7 @@ function draftOf(race: AdminRace, ev: EventView | null, root: string | null): Dr
     m[s.id] = {
       uses,
       independents: root && uses ? !!st?.independents : true,
+      teams: root && uses ? st?.teams !== false : true,
       limit: root && st?.teamLimit != null ? String(st.teamLimit) : "",
       until: root && st?.pickCutoff != null && !rs?.endurance ? toLocalInput(st.pickCutoff) : "",
       attend: root ? !!st?.attendance && uses : false,
@@ -80,7 +83,7 @@ const Row = ({ label, children }: { label: string; children: React.ReactNode }) 
 );
 
 /** Registration setup of an event: one block per registration (usually one), or the start of a new one. */
-export function RegistrationSetup({ race, ev, reload }: { race: AdminRace; ev: EventView | null; reload: () => void }) {
+export function RegistrationSetup({ race, ev, reload, also }: { race: AdminRace; ev: EventView | null; reload: () => void; also?: SaveHook }) {
   const roots = ev ? [...new Set(race.sessions.map((s) => ev.sessions[s.id]?.root).filter((r): r is string => !!r))] : [];
   const used = new Set(race.sessions.filter((s) => ev?.sessions[s.id]).map((s) => s.id));
   const [adding, setAdding] = useState(false);
@@ -88,9 +91,9 @@ export function RegistrationSetup({ race, ev, reload }: { race: AdminRace; ev: E
   return (
     <>
       {roots.map((root) => (
-        <GroupEditor key={`${root}:${ev ? JSON.stringify(ev.sessions[root]?.view.settings) : ""}`} race={race} ev={ev} root={root} used={used} reload={reload} several={roots.length > 1} />
+        <GroupEditor key={`${root}:${ev ? JSON.stringify(ev.sessions[root]?.view.settings) : ""}`} race={race} ev={ev} root={root} used={used} reload={reload} several={roots.length > 1} also={also} />
       ))}
-      {roots.length === 0 && <GroupEditor race={race} ev={ev} root={null} used={used} reload={reload} several={false} />}
+      {roots.length === 0 && <GroupEditor race={race} ev={ev} root={null} used={used} reload={reload} several={false} also={also} />}
       {roots.length > 0 && used.size < race.sessions.length && !adding && (
         <div className="r-row" style={{ padding: "4px 0" }}>
           <button className="r-btn" style={{ width: 240 }} onClick={() => setAdding(true)}>Add a separate registration</button>
@@ -101,7 +104,7 @@ export function RegistrationSetup({ race, ev, reload }: { race: AdminRace; ev: E
   );
 }
 
-function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race: AdminRace; ev: EventView | null; root: string | null; used: Set<string>; reload: () => void; several: boolean; onCancel?: () => void }) {
+function GroupEditor({ race, ev, root, used, reload, several, onCancel, also }: { also?: SaveHook; race: AdminRace; ev: EventView | null; root: string | null; used: Set<string>; reload: () => void; several: boolean; onCancel?: () => void }) {
   const [d, setD] = useState(() => draftOf(race, ev, root));
   const [confirm, setConfirm] = useState<null | "off" | "replace">(null);
   const [busy, setBusy] = useState(false);
@@ -109,6 +112,8 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
   const taken = (sid: string) => used.has(sid) && !members.has(sid);
   const sessions = [...race.sessions].sort(byStart);
   const chosen = sessions.filter((s) => d.m[s.id]?.uses);
+  // Spots, staff and car formats are for teams: nothing to set when no chosen session takes teams.
+  const anyTeams = chosen.length === 0 || chosen.some((s) => d.m[s.id].teams);
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
   const setM = (sid: string, patch: Partial<MemberDraft>) => setD((x) => ({ ...x, m: { ...x.m, [sid]: { ...x.m[sid], ...patch } } }));
   const entries = root ? ev?.sessions[root]?.view.registrations.length ?? 0 : 0;
@@ -130,6 +135,7 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
     return {
       ...sh,
       independents: m.independents,
+      teams: m.teams,
       teamCap: d.endurance ? num(d.carsPerTeam) : d.teamCap.trim() === "" ? null : num(d.teamCap),
       teamLimit: d.endurance ? null : limit,
       pickCutoff: follows === null && d.endurance ? (d.lock === "" ? null : fromLocalInput(d.lock)) : !d.endurance && limit !== null && m.until !== "" ? fromLocalInput(m.until) : null,
@@ -190,6 +196,7 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
           if (!p.ok) return say(p.error);
         }
       }
+      if (also?.current && (await also.current()) === false) return;
       toast("Registration saved.", "green");
       reload();
     } finally {
@@ -232,10 +239,10 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
         <div className="r-header">Spots</div>
         <div style={{ padding: 8, display: "grid", gap: 6 }}>
           <Row label={d.endurance ? "Car spots (all teams together)" : "Driver spots"}><input className="r-field r-fill" inputMode="numeric" aria-label={d.endurance ? "Car spots" : "Driver spots"} value={d.drivers} onChange={(e) => set({ drivers: e.target.value })} /></Row>
-          <Row label="Reserved per factory team"><input className="r-field r-fill" inputMode="numeric" aria-label="Reserved per factory team" value={d.reserved} onChange={(e) => set({ reserved: e.target.value })} /></Row>
-          {!d.endurance && <Row label="Most drivers all teams together (blank: none)"><input className="r-field r-fill" inputMode="numeric" aria-label="Most drivers all teams together" value={d.teamCap} onChange={(e) => set({ teamCap: e.target.value })} /></Row>}
-          <Row label="Team staff spots"><input className="r-field r-fill" inputMode="numeric" aria-label="Team staff spots" value={d.employees} onChange={(e) => set({ employees: e.target.value })} /></Row>
-          <Row label="Guest spots"><input className="r-field r-fill" inputMode="numeric" aria-label="Guest spots" value={d.spectators} onChange={(e) => set({ spectators: e.target.value })} /></Row>
+          {anyTeams && <Row label="Reserved per factory team"><input className="r-field r-fill" inputMode="numeric" aria-label="Reserved per factory team" value={d.reserved} onChange={(e) => set({ reserved: e.target.value })} /></Row>}
+          {anyTeams && !d.endurance && <Row label="Most drivers all teams together (blank: none)"><input className="r-field r-fill" inputMode="numeric" aria-label="Most drivers all teams together" value={d.teamCap} onChange={(e) => set({ teamCap: e.target.value })} /></Row>}
+          {anyTeams && <Row label="Team staff spots"><input className="r-field r-fill" inputMode="numeric" aria-label="Team staff spots" value={d.employees} onChange={(e) => set({ employees: e.target.value })} /></Row>}
+          {anyTeams && <Row label="Guest spots"><input className="r-field r-fill" inputMode="numeric" aria-label="Guest spots" value={d.spectators} onChange={(e) => set({ spectators: e.target.value })} /></Row>}
         </div>
       </div>
       <div className="r-panel">
@@ -245,6 +252,7 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
             <tr>
               <th className="is-left">Session</th>
               <th style={{ width: 54 }}>Uses it</th>
+              <th style={{ width: 70 }}>Teams</th>
               <th style={{ width: 90 }}>Independents</th>
               <th style={{ width: 80 }}>Most per team</th>
               <th style={{ width: 196 }}>Teams choose until</th>
@@ -264,8 +272,9 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
                   <td><input type="checkbox" aria-label={`${s.name} uses this registration`} checked={m.uses} disabled={other} onChange={(e) => setM(s.id, { uses: e.target.checked })} /></td>
                   {m.uses && !other ? (
                     <>
+                      <td><input type="checkbox" aria-label={`${s.name} teams`} checked={m.teams} onChange={(e) => setM(s.id, { teams: e.target.checked })} /></td>
                       <td><input type="checkbox" aria-label={`${s.name} independents`} checked={m.independents} onChange={(e) => setM(s.id, { independents: e.target.checked })} /></td>
-                      <td>{d.endurance ? <span style={tdim}>-</span> : <input className="r-field" aria-label={`${s.name} most drivers per team`} placeholder="No limit" value={m.limit} onChange={(e) => setM(s.id, { limit: e.target.value })} />}</td>
+                      <td>{d.endurance ? <span style={tdim}>-</span> : <input className="r-field" disabled={!m.teams} aria-label={`${s.name} most drivers per team`} placeholder="No limit" value={m.limit} onChange={(e) => setM(s.id, { limit: e.target.value })} />}</td>
                       <td>{!d.endurance && m.limit.trim() !== "" ? <input className="r-field" type="datetime-local" aria-label={`${s.name} teams choose until`} value={m.until} onChange={(e) => setM(s.id, { until: e.target.value })} /> : <span style={tdim}>-</span>}</td>
                       <td><input type="checkbox" aria-label={`${s.name} attendance`} checked={m.attend} onChange={(e) => setM(s.id, { attend: e.target.checked })} /></td>
                       <td>{m.attend ? <input className="r-field" aria-label={`${s.name} attendance opens`} value={m.opens} onChange={(e) => setM(s.id, { opens: e.target.value })} /> : <span style={tdim}>-</span>}</td>
@@ -274,7 +283,7 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
                     </>
                   ) : (
                     <>
-                      <td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td>
+                      <td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td><td style={tdim}>-</td>
                     </>
                   )}
                 </tr>
@@ -283,7 +292,8 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
           </tbody>
         </table>
       </div>
-      <div className="r-panel">
+      {anyTeams && (
+        <div className="r-panel">
         <div className="r-header">Format</div>
         <div style={{ padding: 8, display: "grid", gap: 6 }}>
           <label className="r-check"><input type="checkbox" checked={d.endurance} onChange={(e) => set({ endurance: e.target.checked })} /><span>Endurance: teams enter cars with several drivers</span></label>
@@ -296,11 +306,12 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
           )}
         </div>
       </div>
+      )}
       <div className="r-row" style={{ justifyContent: "flex-end", alignItems: "center" }}>
         {chosen.length === 0 && <span style={tdim}>Choose at least one session.</span>}
         {root && <button className="r-btn r-cell--red" style={{ width: 200 }} disabled={busy} onClick={() => setConfirm("off")}>Turn registration off</button>}
         {onCancel && <button className="r-btn" style={{ width: 120 }} onClick={onCancel}>Cancel</button>}
-        <button className="r-btn pri" style={{ width: 120 }} disabled={!valid || busy} onClick={() => save()}>Save</button>
+        <button className="r-btn pri" style={{ width: 160 }} disabled={!valid || busy} onClick={() => save()}>Save registration</button>
       </div>
       {confirm === "off" && (
         <Dialog title="Turn registration off" size="s" onClose={() => setConfirm(null)} foot={<><button className="r-btn" onClick={() => setConfirm(null)}>Cancel</button><button className="r-btn" disabled={busy} onClick={off}>Turn off</button></>}>

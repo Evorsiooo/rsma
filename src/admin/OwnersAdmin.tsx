@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type MutableRefObject } from "react";
 import type { AdminRace } from "../../shared/types";
 import { admin, ownersApi, type OwnerCarView, type OwnersView } from "../api";
 import { toast } from "../ui";
@@ -16,18 +16,23 @@ function useOwners(raceId: string) {
 }
 
 /** Registration setup: the Owners' Cup of this event (owners enter a car from the classes of its championship) and driver numbers. */
-export function OwnersSetup({ race }: { race: AdminRace }) {
+export type SaveHook = MutableRefObject<(() => Promise<boolean>) | null>;
+
+export function OwnersSetup({ race, hook }: { race: AdminRace; hook: SaveHook }) {
   const { data, reload } = useOwners(race.id);
   const [s, setS] = useState<OwnersView["settings"] | null>(null);
   useEffect(() => { if (data) setS(data.settings); }, [data]);
-  if (!data || !s) return null;
-  const changed = JSON.stringify(s) !== JSON.stringify(data.settings);
-  const save = async () => {
+  const changed = !!data && !!s && JSON.stringify(s) !== JSON.stringify(data.settings);
+  // Saved together with the registration by its one Save button.
+  hook.current = async () => {
+    if (!s || !changed) return true;
     const r = await admin.setOwners(race.id, s);
-    if (!r.ok) return say(r.error);
-    toast("Saved.", "green");
+    if (!r.ok) { say(r.error); return false; }
     reload();
+    return true;
   };
+  useEffect(() => () => { hook.current = null; }, [hook]);
+  if (!data || !s) return null;
   return (
     <div className="r-panel">
       <div className="r-header">Owner entries and driver numbers</div>
@@ -52,9 +57,6 @@ export function OwnersSetup({ race }: { race: AdminRace }) {
           <input type="checkbox" checked={s.numbers} onChange={(e) => setS({ ...s, numbers: e.target.checked })} />
           <span>Driver numbers (drivers copy their number into the chat, stewards type it in)</span>
         </label>
-        <div className="r-row">
-          <button className="r-btn pri" style={{ width: 120 }} disabled={!changed} onClick={save}>Save</button>
-        </div>
       </div>
     </div>
   );

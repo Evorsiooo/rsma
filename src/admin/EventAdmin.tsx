@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { eventStatus } from "../../shared/event-status";
 import type { EventView } from "../../shared/registration";
@@ -11,7 +11,7 @@ import { Dialog, toast } from "../ui";
 import { say, TYPE_LABEL, zoneFmt } from "./common";
 import { EntriesTab } from "./RegistrationsTab";
 import { RegistrationSetup } from "./RegistrationSetup";
-import { OwnerEntries, OwnersSetup } from "./OwnersAdmin";
+import { OwnerEntries, OwnersSetup, type SaveHook } from "./OwnersAdmin";
 import { ResultsEditor } from "./ResultsEditor";
 import { SessionForm } from "./SessionForm";
 import { TrackSettings } from "./TrackSettings";
@@ -83,6 +83,7 @@ export function EventsTab() {
           <thead>
             <tr>
               <th className="is-left">Event</th>
+              <th className="is-left" style={{ width: 130 }}>Championship</th>
               <th className="is-left" style={{ width: 150 }}>Status</th>
               <th className="is-left" style={{ width: 280 }}>Registration</th>
               <th className="is-left" style={{ width: 190 }}>Next session</th>
@@ -99,6 +100,7 @@ export function EventsTab() {
               return (
                 <tr key={r.id}>
                   <td className="is-left" style={faded ? dim : undefined}>{faded ? r.name : <b>{r.name}</b>}</td>
+                  <td className="is-left" style={faded ? dim : undefined}>{r.championship}</td>
                   <td className="is-left"><StatusWord race={r} windows={windows} now={now} /></td>
                   <td className="is-left" style={faded ? dim : undefined}>{ended ? (ev ? registrationLine(ev, now).replace(/^Open|^Opens.*?·/, "Closed") : "") : registrationLine(ev, now)}</td>
                   <td className="is-left" style={faded ? dim : undefined}>{next ? `${next.name}, ${zoneFmt.format(next.startsAt)}` : r.sessions.length === 0 ? "No sessions" : "All sessions ended"}</td>
@@ -152,6 +154,7 @@ export function EventDetail({ raceId, tab }: { raceId: string; tab: string }) {
       <Title
         end={
           <>
+            <span className="mute">{race.championship} &middot; </span>
             <StatusWord race={race} windows={windows} now={now} title />
             <button className="btn sm" onClick={() => nav("/admin")}>All events</button>
           </>
@@ -180,8 +183,7 @@ export function EventDetail({ raceId, tab }: { raceId: string; tab: string }) {
       {active === "sessions" && <SessionsTab race={race} reload={reload} />}
       {active === "registration" && (
         <>
-          <RegistrationSetup race={race} ev={ev} reload={reload} />
-          <OwnersSetup race={race} />
+          <RegistrationTab race={race} ev={ev} reload={reload} />
         </>
       )}
       {active === "entries" && (
@@ -202,7 +204,7 @@ function sessionRegistration(ev: EventView | null, s: SessionSummary, race: Admi
   if (!v) return "None";
   const own = v.root === s.id ? "Event registration" : `Event registration`;
   const st = v.view.settings;
-  return [own, st?.teamLimit != null ? `${st.teamLimit} per team` : "", v.view.group.find((g) => g.id === s.id)?.teamsOnly ? "Teams only" : ""].filter(Boolean).join(" · ");
+  return [own, st?.teams !== false && st?.teamLimit != null ? `${st.teamLimit} per team` : "", v.view.group.find((g) => g.id === s.id)?.teamsOnly ? "Teams only" : "", st?.teams === false ? "No teams" : ""].filter(Boolean).join(" · ");
 }
 
 const pointsText = (s: SessionSummary) => (s.type === "practice" || !s.championship ? "No points" : `${s.scoring === "window" ? "Time windows" : "Finishing order"}${s.halfPoints ? ", half points" : ""}`);
@@ -506,3 +508,13 @@ function SettingsTab({ race, reload }: { race: AdminRace; reload: () => void }) 
 
 const toInput = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
+
+function RegistrationTab({ race, ev, reload }: { race: AdminRace; ev: EventView | null; reload: () => void }) {
+  const hook: SaveHook = useRef(null);
+  return (
+    <>
+      <RegistrationSetup race={race} ev={ev} reload={reload} also={hook} />
+      <OwnersSetup race={race} hook={hook} />
+    </>
+  );
+}
