@@ -12,8 +12,8 @@ import { EventDetail, EventsTab } from "./EventAdmin";
 import { dateFmt, say } from "./common";
 import { CodeDialog, useTokenMode } from "../access";
 
-type Tab = "events" | "standings" | "teams" | "users" | "system";
-const TAB_LABEL: Record<Tab, string> = { events: "Events", standings: "Championships", teams: "Teams", users: "Users", system: "System" };
+type Tab = "events" | "standings" | "teams" | "owners" | "users" | "system";
+const TAB_LABEL: Record<Tab, string> = { events: "Events", standings: "Championships", teams: "Teams", owners: "Car owners", users: "Users", system: "System" };
 
 const ROLE_LABEL: Record<Role, string> = { admin: "Admin", users: "Users", races: "Races", steward: "Steward" };
 
@@ -25,7 +25,7 @@ export function AdminPage() {
   const canUsers = !!me && (me.roles.includes("admin") || me.roles.includes("users"));
   const canRaces = !!me && (me.roles.includes("admin") || me.roles.includes("races"));
   const isAdmin = !!me?.roles.includes("admin");
-  const tabs = ([canRaces && "events", canRaces && "standings", canUsers && "teams", canUsers && "users", isAdmin && "system"].filter(Boolean) as Tab[]);
+  const tabs = ([canRaces && "events", canRaces && "standings", canUsers && "teams", canUsers && "owners", canUsers && "users", isAdmin && "system"].filter(Boolean) as Tab[]);
   const [tab, setTab] = useState<Tab | null>(null);
   const active = tab && tabs.includes(tab) ? tab : tabs[0];
 
@@ -55,6 +55,7 @@ export function AdminPage() {
       {active === "users" && <Users isAdmin={isAdmin} myId={me.id} />}
       {active === "standings" && <StandingsTab />}
       {active === "teams" && <Teams />}
+      {active === "owners" && <CarOwners />}
       {active === "system" && <System />}
     </>
   );
@@ -214,10 +215,16 @@ function Teams() {
   const [open, setOpen] = useState<string | null>(null);
   const [edit, setEdit] = useState<AdminTeam | null>(null);
   const [del, setDel] = useState<AdminTeam | null>(null);
+  const [champsOf, setChampsOf] = useState<AdminTeam | null>(null);
+  const [champs, setChamps] = useState<{ id: string; name: string }[]>([]);
+  const [newChamp, setNewChamp] = useState("");
+  useEffect(() => {
+    admin.championships().then((l) => { setChamps(l); setNewChamp((x) => x || l[0]?.id || ""); }, () => setChamps([]));
+  }, []);
   const factories = (data ?? []).filter((t) => t.kind === "factory");
   const create = async () => {
     if (!draftOk(draft)) return;
-    const r = await admin.createTeam(draftBody(draft));
+    const r = await admin.createTeam({ ...draftBody(draft), championshipIds: newChamp ? [newChamp] : undefined });
     if (!r.ok) return say(r.error);
     setDraft(emptyDraft);
     reload();
@@ -230,6 +237,11 @@ function Teams() {
         <div className="r-stack" style={{ padding: 4 }}>
           <input className="r-field" placeholder="Name" aria-label="Team name" maxLength={40} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
           <TeamKindFields draft={draft} setDraft={setDraft} factories={factories} />
+          <div className="r-select">
+            <select aria-label="Championship of the new team" value={newChamp} onChange={(e) => setNewChamp(e.target.value)}>
+              {champs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
           <button className="r-btn pri" disabled={!draftOk(draft)} onClick={create}>Create</button>
         </div>
       </div>
@@ -247,7 +259,8 @@ function Teams() {
                 <th className="is-left" style={{ width: 110 }}>Type</th>
                 <th className="is-left" style={{ width: 160 }}>Car or factory</th>
                 <th style={{ width: 80 }}>Members</th>
-                <th style={{ width: 300 }} />
+                <th className="is-left" style={{ width: 200 }}>Championships</th>
+                <th style={{ width: 400 }} />
               </tr>
             </thead>
             <tbody>
@@ -257,9 +270,11 @@ function Teams() {
                   <td className="is-left" style={{ color: "var(--r-text-dim)" }}>{t.kind === "factory" ? "Factory" : "Customer"}</td>
                   <td className="is-left">{t.kind === "factory" ? t.car ?? "" : t.factoryName ?? ""}</td>
                   <td>{t.members.length || ""}</td>
+                  <td className="is-left">{t.championships.map((x) => x.name).join(", ")}{t.requests.length > 0 && <b style={{ color: "#8a6d00" }}> {t.requests.length} request{t.requests.length === 1 ? "" : "s"}</b>}</td>
                   <td style={{ padding: 2 }}>
-                    <div className="r-grid" style={{ ["--cols" as string]: 3 }}>
+                    <div className="r-grid" style={{ ["--cols" as string]: 4 }}>
                       <button className="r-cell" onClick={() => setEdit(t)}>Edit</button>
+                      <button className="r-cell" onClick={() => setChampsOf(t)}>Championships</button>
                       <button className="r-cell" onClick={() => setOpen(t.id)}>Members</button>
                       <button className="r-cell r-cell--red" onClick={() => setDel(t)}>Delete</button>
                     </div>
@@ -281,6 +296,7 @@ function Teams() {
           onClose={() => setEdit(null)}
         />
       )}
+      {champsOf && <TeamChampionships team={data?.find((t) => t.id === champsOf.id) ?? champsOf} all={champs} onChange={reload} onClose={() => setChampsOf(null)} />}
       {team && <MembersDialog team={team} onChange={reload} onClose={() => setOpen(null)} />}
       {del && (
         <Dialog
@@ -307,6 +323,63 @@ function Teams() {
         </Dialog>
       )}
     </>
+  );
+}
+
+/** The championships a team takes part in, with the requests waiting for an answer. */
+function TeamChampionships({ team, all, onChange, onClose }: { team: AdminTeam; all: { id: string; name: string }[]; onChange: () => void; onClose: () => void }) {
+  const [on, setOn] = useState(() => new Set(team.championships.map((x) => x.id)));
+  const changed = on.size !== team.championships.length || team.championships.some((x) => !on.has(x.id));
+  const save = async () => {
+    const r = await admin.setTeamChampionships(team.id, [...on]);
+    if (!r.ok) return say(r.error === "has_entries" ? "The team has entries in a running event of that championship." : r.error);
+    onChange();
+    onClose();
+  };
+  const answer = async (cid: string, approve: boolean) => {
+    const r = await admin.answerRequest(team.id, cid, approve);
+    if (!r.ok) return say(r.error);
+    if (approve) setOn((x) => new Set([...x, cid]));
+    onChange();
+  };
+  return (
+    <Dialog
+      title={`Championships: ${team.name}`}
+      size="l"
+      onClose={onClose}
+      foot={
+        <>
+          <button className="r-btn" onClick={onClose}>Cancel</button>
+          <button className="r-btn pri" disabled={!changed || on.size === 0} onClick={save}>Save</button>
+        </>
+      }
+    >
+      {all.map((c) => (
+        <label key={c.id} className="r-check">
+          <input type="checkbox" checked={on.has(c.id)} onChange={(e) => setOn((x) => { const n = new Set(x); if (e.target.checked) n.add(c.id); else n.delete(c.id); return n; })} />
+          <span>{c.name}</span>
+        </label>
+      ))}
+      {team.requests.length > 0 && (
+        <table className="r-table">
+          <thead><tr><th className="is-left">Request to join</th><th className="is-left">From</th><th style={{ width: 180 }} /></tr></thead>
+          <tbody>
+            {team.requests.map((r) => (
+              <tr key={r.id}>
+                <td className="is-left">{r.name}</td>
+                <td className="is-left">{r.by}</td>
+                <td style={{ padding: 2 }}>
+                  <div className="r-grid" style={{ ["--cols" as string]: 2 }}>
+                    <button className="r-cell" onClick={() => answer(r.id, true)}>Approve</button>
+                    <button className="r-cell r-cell--red" onClick={() => answer(r.id, false)}>Deny</button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Dialog>
   );
 }
 
@@ -493,5 +566,110 @@ function System() {
         </>
       )}
     </div>
+  );
+}
+
+type CsvRow = { username: string; car?: string | null; error?: string; isNew?: boolean };
+
+/** People who own cars: they get a My Car tab. Added one by one or from a CSV file. */
+function CarOwners() {
+  const { data, failed, reload } = useLoad<{ id: string; username: string; cars: string[] }[]>(admin.carOwners);
+  const [name, setName] = useState("");
+  const [csv, setCsv] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ rows: CsvRow[]; errors: number } | null>(null);
+  const add = async () => {
+    if (!name.trim()) return;
+    const r = await admin.addCarOwner(name.trim());
+    if (!r.ok) return say(r.error);
+    setName("");
+    reload();
+  };
+  useEffect(() => {
+    if (csv === null) return setPreview(null);
+    admin.importCarOwners(csv, true).then((r) => r.ok && setPreview(r.data as { rows: CsvRow[]; errors: number }));
+  }, [csv]);
+  const good = preview ? preview.rows.length - preview.errors : 0;
+  return (
+    <>
+      <div className="r-panel">
+        <div className="r-header">Car owners</div>
+        <div className="r-row" style={{ padding: 4 }}>
+          <input className="r-field r-fill" placeholder="Roblox username" aria-label="Roblox username" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
+          <button className="r-btn pri" style={{ width: 120 }} disabled={!name.trim()} onClick={add}>Add owner</button>
+          <button className="r-btn" style={{ width: 120 }} onClick={() => setCsv(csv === null ? "" : null)}>Import CSV</button>
+        </div>
+        {failed ? (
+          <div className="r-empty">Could not load car owners.</div>
+        ) : !data ? null : data.length === 0 ? (
+          <div className="r-empty">No car owners.</div>
+        ) : (
+          <table className="r-table">
+            <thead>
+              <tr>
+                <th className="is-left">Owner</th>
+                <th className="is-left">Cars</th>
+                <th style={{ width: 90 }} />
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((o) => (
+                <tr key={o.id}>
+                  <td className="is-left">{o.username}</td>
+                  <td className="is-left">{o.cars.join(", ")}</td>
+                  <td style={{ padding: 2 }}>
+                    <div className="r-grid" style={{ ["--cols" as string]: 1 }}>
+                      <button className="r-cell r-cell--red" onClick={async () => { const r = await admin.removeCarOwner(o.id); if (!r.ok) say(r.error === "entered" ? "The owner has a car entered in an event." : r.error); reload(); }}>Remove</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+      {csv !== null && (
+        <div className="r-panel">
+          <div className="r-header">Import CSV</div>
+          <div style={{ padding: 8, display: "grid", gap: 6 }}>
+            <span style={{ color: "var(--r-text-dim)" }}>One owner per line: Roblox username, then optionally a car name from a championship's car list. An existing owner gets the car added.</span>
+            <input type="file" accept=".csv,text/csv,text/plain" aria-label="CSV file" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setCsv(await f.text()); }} />
+            <textarea className="r-field" rows={5} aria-label="CSV" value={csv} onChange={(e) => setCsv(e.target.value)} />
+            {preview && preview.rows.length > 0 && (
+              <table className="r-table">
+                <thead><tr><th className="is-left">Username</th><th className="is-left">Car</th><th className="is-left">Check</th></tr></thead>
+                <tbody>
+                  {preview.rows.map((r, i) => (
+                    <tr key={i}>
+                      <td className="is-left">{r.username}</td>
+                      <td className="is-left">{r.car ?? ""}</td>
+                      <td className="is-left" style={r.error ? { color: "#9e0b23" } : { color: "var(--r-text-dim)" }}>{r.error ?? "OK"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <div className="r-row" style={{ justifyContent: "flex-end", alignItems: "center" }}>
+              {preview && preview.errors > 0 && <span style={{ flex: 1, color: "#9e0b23" }}>{preview.errors} {preview.errors === 1 ? "line has" : "lines have"} a problem and will be skipped.</span>}
+              <button className="r-btn" style={{ width: 120 }} onClick={() => setCsv(null)}>Cancel</button>
+              <button
+                className="r-btn pri"
+                style={{ width: 180 }}
+                disabled={good === 0}
+                onClick={async () => {
+                  const r = await admin.importCarOwners(csv, false);
+                  if (!r.ok) return say(r.error);
+                  const d = r.data as { added: number; updated: number };
+                  toast(`${d.added} added, ${d.updated} updated.`, "green");
+                  setCsv(null);
+                  reload();
+                }}
+              >
+                Import {good} {good === 1 ? "owner" : "owners"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

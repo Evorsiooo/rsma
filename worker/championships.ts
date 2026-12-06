@@ -9,12 +9,12 @@ export const DEFAULT_CHAMPIONSHIP = "ch_main";
 /** Every championship with its classes. */
 export async function loadChampionships(db: D1Database): Promise<Championship[]> {
   const [champs, classes] = await db.batch([
-    db.prepare("SELECT id, name FROM championships ORDER BY created_at, lower(name)"),
+    db.prepare("SELECT id, name, one_car_per_class AS one FROM championships ORDER BY created_at, lower(name)"),
     db.prepare("SELECT championship_id AS championshipId, id, name, cars FROM classes ORDER BY position, lower(name)"),
   ]);
   const by = new Map<string, ChampClass[]>();
   for (const c of classes.results as { championshipId: string; id: string; name: string; cars: string }[]) by.set(c.championshipId, [...(by.get(c.championshipId) ?? []), { id: c.id, name: c.name, cars: parseCars(c.cars) }]);
-  return (champs.results as { id: string; name: string }[]).map((c) => ({ ...c, classes: by.get(c.id) ?? [] }));
+  return (champs.results as { id: string; name: string; one: number }[]).map((c) => ({ id: c.id, name: c.name, oneCarPerClass: !!c.one, classes: by.get(c.id) ?? [] }));
 }
 
 export { classOf };
@@ -61,7 +61,7 @@ export function mountChampionshipsAdmin(app: Hono<{ Bindings: AdminEnv; Variable
   /** Replaces all classes of a championship. */
   app.put("/championships/:id/classes", g, async (c) => {
     const id = c.req.param("id") ?? "";
-    const b = (await c.req.json().catch(() => ({}))) as { classes?: { id?: unknown; name?: unknown; cars?: unknown }[] };
+    const b = (await c.req.json().catch(() => ({}))) as { classes?: { id?: unknown; name?: unknown; cars?: unknown }[]; oneCarPerClass?: unknown };
     if (!(await c.env.DB.prepare("SELECT 1 FROM championships WHERE id = ?").bind(id).first())) return c.json({ error: "not_found" }, 404);
     if (!Array.isArray(b.classes) || b.classes.length > MAX_CLASSES) return c.json({ error: "invalid" }, 400);
     const seenNames = new Set<string>();
@@ -79,6 +79,7 @@ export function mountChampionshipsAdmin(app: Hono<{ Bindings: AdminEnv; Variable
       rows.push({ id: typeof raw.id === "string" && raw.id ? raw.id : newId("cl"), name, cars });
     }
     await c.env.DB.batch([
+      c.env.DB.prepare("UPDATE championships SET one_car_per_class = ? WHERE id = ?").bind(b.oneCarPerClass === true ? 1 : 0, id),
       c.env.DB.prepare("DELETE FROM classes WHERE championship_id = ?").bind(id),
       ...rows.map((r, i) => c.env.DB.prepare("INSERT INTO classes (id, championship_id, name, cars, position) VALUES (?, ?, ?, ?, ?)").bind(r.id, id, r.name, JSON.stringify(r.cars), i)),
     ]);

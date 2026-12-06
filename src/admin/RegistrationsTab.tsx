@@ -170,8 +170,8 @@ export function StaffSection({ view, sid, act }: { view: RegistrationView; sid: 
   const [attOn, setAttOn] = useState(false);
   const [sv, setSv] = useState<RegistrationView | null>(null);
   useEffect(() => {
-    api.teams().then(setTeams, () => {});
-  }, []);
+    api.teams(sid).then(setTeams, () => {});
+  }, [sid]);
   useEffect(() => {
     let live = true;
     const load = () => {
@@ -391,17 +391,17 @@ function CarsSection({ view, sid, act }: { view: RegistrationView; sid: string; 
       <div style={{ padding: 4 }}>
         <button className="r-btn" style={{ width: 160 }} onClick={() => setEdit("new")}>Add a car</button>
       </div>
-      {edit && <CarDialog view={view} car={edit === "new" ? null : edit} onClose={() => setEdit(null)} onSave={(b, teamId) => act(edit === "new" ? registrationApi.carAdd(sid, { ...b, teamId: teamId! }) : registrationApi.carEdit(sid, edit.id, b))} />}
+      {edit && <CarDialog sid={sid} view={view} car={edit === "new" ? null : edit} onClose={() => setEdit(null)} onSave={(b, teamId) => act(edit === "new" ? registrationApi.carAdd(sid, { ...b, teamId: teamId! }) : registrationApi.carEdit(sid, edit.id, b))} />}
     </div>
   );
 }
 
-function CarDialog({ view, car, onSave, onClose }: { view: RegistrationView; car: Car | null; onSave: (b: { label: string; number: string; plate: string; seats: number; drivers: string[] }, teamId: string | null) => Promise<boolean>; onClose: () => void }) {
+function CarDialog({ sid, view, car, onSave, onClose }: { sid: string; view: RegistrationView; car: Car | null; onSave: (b: { label: string; number: string; plate: string; seats: number; drivers: string[] }, teamId: string | null) => Promise<boolean>; onClose: () => void }) {
   const s = view.settings!;
   const [teams, setTeams] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {
-    api.teams().then(setTeams, () => {});
-  }, []);
+    api.teams(sid).then(setTeams, () => {});
+  }, [sid]);
   const [teamId, setTeamId] = useState<string>(car?.teamId ?? "");
   const [v, setV] = useState({ label: car?.label ?? "", number: car?.number ?? "", plate: car?.plate ?? "", seats: String(car?.seats ?? s.seatsPerCar) });
   const [drivers, setDrivers] = useState<string[]>(car?.drivers.map((d) => d.userId) ?? []);

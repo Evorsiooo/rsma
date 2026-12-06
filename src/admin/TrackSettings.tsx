@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import type { TrackListItem } from "../../shared/track";
-import type { AdminRace } from "../../shared/types";
 import { admin } from "../api";
 import { toast } from "../ui";
 import { TrackEditor } from "./TrackEditor";
 
-/** The Event settings panel that picks the track an event runs on, and opens the editor for new and saved tracks. */
-export function TrackSettings({ race, onChange }: { race: AdminRace; onChange: () => void }) {
+/** The Event settings panel that picks the track an event runs on (saved with the event's Save button), and opens the editor for new and saved tracks. */
+export function TrackSettings({ trackId, onPick, onChange }: { trackId: string | null; onPick: (id: string | null) => void; onChange: () => void }) {
   const [list, setList] = useState<TrackListItem[] | null>(null);
   const [editing, setEditing] = useState<{ id: string | null } | null>(null);
   const [sure, setSure] = useState(false);
@@ -15,13 +14,11 @@ export function TrackSettings({ race, onChange }: { race: AdminRace; onChange: (
     reload();
   }, []);
 
-  const pick = async (trackId: string | null) => {
+  const pick = (id: string | null) => {
     setSure(false);
-    const r = await admin.patchRace(race.id, { trackId });
-    if (!r.ok) return toast("Could not set the track.");
-    onChange();
+    onPick(id);
   };
-  const cur = list?.find((t) => t.id === race.trackId) ?? null;
+  const cur = list?.find((t) => t.id === trackId) ?? null;
   const del = async () => {
     if (!cur) return;
     if (!sure) return setSure(true);
@@ -39,7 +36,7 @@ export function TrackSettings({ race, onChange }: { race: AdminRace; onChange: (
         {!list ? null : (
           <div style={{ padding: 8, display: "grid", gap: 6 }}>
             <div className="r-select">
-              <select aria-label="Track" value={race.trackId ?? ""} onChange={(e) => pick(e.target.value || null)}>
+              <select aria-label="Track" value={trackId ?? ""} onChange={(e) => pick(e.target.value || null)}>
                 <option value="">No track</option>
                 {list.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -67,7 +64,7 @@ export function TrackSettings({ race, onChange }: { race: AdminRace; onChange: (
           onClose={() => setEditing(null)}
           onSaved={async (id) => {
             setEditing(null);
-            if (editing.id === null) await pick(id);
+            if (editing.id === null) pick(id);
             reload();
             onChange();
           }}

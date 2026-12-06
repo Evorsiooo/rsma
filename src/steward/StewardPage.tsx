@@ -184,8 +184,8 @@ function Panel({ raceId, info }: { raceId: string; info: SessionInfo }) {
     }
   }, [state, audio.audioOn, session.selfTimed, offset]);
   useEffect(() => {
-    api.teams().then(setTeams, () => {});
-  }, []);
+    api.teams(session.id).then(setTeams, () => {});
+  }, [session.id]);
   const closeDialog = () => setDialog(null);
   const track = useTrack(race.trackId);
   const now = useNow(offset, !!state && (state.runs.some((r) => r.status === "onstage") || !!state.lastReleaseAt));

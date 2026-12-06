@@ -252,8 +252,10 @@ async function teamGate(c: C): Promise<Gate> {
   const sid = c.req.param("sid") ?? "";
   const d = await loadEventData(c.env, c, { sessionId: sid });
   if (!d.me) return c.json({ error: "unauthorized" }, 401);
-  const team = managedTeams(d.me).find((t) => t.id === c.req.param("teamId"));
-  return team ? { d, team, sid } : c.json({ error: "forbidden" }, 403);
+  const mine = managedTeams(d.me).find((t) => t.id === c.req.param("teamId"));
+  if (!mine) return c.json({ error: "forbidden" }, 403);
+  if (!d.champTeams.has(mine.id)) return c.json({ error: "team_not_in_championship" }, 403);
+  return { d, team: mine, sid };
 }
 
 function openSettings(c: C, d: EventData, sid: string): RegSettings | Response {

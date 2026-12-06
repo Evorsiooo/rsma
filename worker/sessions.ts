@@ -5,7 +5,7 @@ const SESSION_COLS = "id, race_id AS raceId, name, type, starts_at AS startsAt, 
 
 type SessionRow = Omit<SessionSummary, "selfTimed" | "staging" | "championship" | "halfPoints"> & { selfTimed: number; staging: number; championship: number; halfPoints: number };
 const toSession = (r: SessionRow): SessionSummary => ({ ...r, selfTimed: !!r.selfTimed, staging: !!r.staging, championship: !!r.championship, halfPoints: !!r.halfPoints });
-const RACE_COLS = "id, name, expires_at AS expiresAt, track_id AS trackId, championship_id AS championshipId, (SELECT name FROM championships WHERE id = races.championship_id) AS championship, (EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = races.id) AND NOT EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = races.id AND r.teams = 1)) AS teamsOff, (status = 'archived' OR expires_at <= ?1) AS ended";
+const RACE_COLS = "id, name, expires_at AS expiresAt, track_id AS trackId, championship_id AS championshipId, entry_type AS entryType, (SELECT name FROM championships WHERE id = races.championship_id) AS championship, (EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = races.id) AND NOT EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = races.id AND r.teams = 1)) AS teamsOff, (status = 'archived' OR expires_at <= ?1) AS ended";
 
 export function parseCars(json: string): ChampClass["cars"] {
   try {

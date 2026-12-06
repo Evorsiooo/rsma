@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { eventStatus } from "../../shared/event-status";
 import type { EventView } from "../../shared/registration";
 import { currentSession } from "../../shared/sessions";
-import type { AdminRace, SessionSummary } from "../../shared/types";
+import type { AdminRace, EntryType, SessionSummary } from "../../shared/types";
 import { admin, registrationApi } from "../api";
 import { NotFound } from "../NotFound";
 import { Title, Tone } from "../site/parts";
@@ -11,8 +11,9 @@ import { Dialog, toast } from "../ui";
 import { say, TYPE_LABEL, zoneFmt } from "./common";
 import { EntriesTab } from "./RegistrationsTab";
 import { RegistrationSetup } from "./RegistrationSetup";
-import { OwnerEntries, OwnersSetup, type SaveHook } from "./OwnersAdmin";
+import { OwnerEntries } from "./OwnersAdmin";
 import { ResultsEditor } from "./ResultsEditor";
+import { setFormat } from "./regPatch";
 import { SessionForm } from "./SessionForm";
 import { TrackSettings } from "./TrackSettings";
 
@@ -52,6 +53,13 @@ export function EventsTab() {
   const [evs, setEvs] = useState<Record<string, EventView | null>>({});
   const [name, setName] = useState("");
   const reload = useCallback(() => admin.races().then(setRaces, () => setFailed(true)), []);
+  const [champs, setChamps] = useState<{ id: string; name: string }[]>([]);
+  const [champ, setChamp] = useState("");
+  const [newType, setNewType] = useState<EntryType>("teams");
+  useEffect(() => {
+    // Newest championship first: it is the one a new event usually belongs to.
+    admin.championships().then((l) => setChamps([...l].reverse()), () => setChamps([]));
+  }, []);
   useEffect(() => {
     reload();
   }, [reload]);
@@ -62,7 +70,7 @@ export function EventsTab() {
   const create = async () => {
     if (!name.trim()) return;
     // The event stays up for a few days after its last session; adding sessions extends this.
-    const r = await admin.createRace(name.trim(), Date.now() + 30 * 86400_000);
+    const r = await admin.createRace(name.trim(), Date.now() + 30 * 86400_000, champ || champs[0]?.id, newType);
     if (!r.ok) return say(r.error);
     nav(`/admin/event/${(r.data as { id: string }).id}/sessions`);
   };
@@ -70,9 +78,28 @@ export function EventsTab() {
   return (
     <div className="r-panel">
       <div className="r-header">Events</div>
-      <div className="r-row" style={{ padding: 4 }}>
-        <input className="r-field r-fill" placeholder="New event name" aria-label="New event name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} />
-        <button className="r-btn pri" style={{ width: 140 }} disabled={!name.trim()} onClick={create}>Create event</button>
+      <div style={{ padding: 8, display: "grid", gap: 6, borderBottom: "1px solid var(--r-line, #c3cbe0)" }}>
+        <label className="r-row" style={{ alignItems: "center" }}>
+          <span style={{ width: 240, flex: "none" }}>New event name</span>
+          <input className="r-field r-fill" aria-label="New event name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} />
+        </label>
+        <label className="r-row" style={{ alignItems: "center" }}>
+          <span style={{ width: 240, flex: "none" }}>Championship</span>
+          <div className="r-select r-fill">
+            <select aria-label="Championship for the new event" value={champ || champs[0]?.id || ""} onChange={(e) => setChamp(e.target.value)}>
+              {champs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
+        </label>
+        {WHO.map(([id, label, text]) => (
+          <label key={id} className="r-check" style={{ alignItems: "flex-start" }}>
+            <input type="radio" name="new-entry-type" checked={newType === id} onChange={() => setNewType(id)} />
+            <span><b>{label}</b> <span className="mute">{text}</span></span>
+          </label>
+        ))}
+        <div className="r-row" style={{ justifyContent: "flex-end" }}>
+          <button className="r-btn pri" style={{ width: 160 }} disabled={!name.trim()} onClick={create}>Create event</button>
+        </div>
       </div>
       {failed ? (
         <div className="r-empty">Could not load events.</div>
@@ -124,10 +151,10 @@ export function EventsTab() {
 const TABS = [
   ["overview", "Overview"],
   ["sessions", "Sessions"],
-  ["registration", "Registration setup"],
+  ["registration", "Registration"],
   ["entries", "Entries"],
   ["results", "Results"],
-  ["settings", "Event settings"],
+  ["settings", "Settings"],
 ] as const;
 type TabId = (typeof TABS)[number][0];
 
@@ -183,7 +210,7 @@ export function EventDetail({ raceId, tab }: { raceId: string; tab: string }) {
       {active === "sessions" && <SessionsTab race={race} reload={reload} />}
       {active === "registration" && (
         <>
-          <RegistrationTab race={race} ev={ev} reload={reload} />
+          <RegistrationSetup race={race} ev={ev} reload={reload} />
         </>
       )}
       {active === "entries" && (
@@ -193,7 +220,7 @@ export function EventDetail({ raceId, tab }: { raceId: string; tab: string }) {
         </>
       )}
       {active === "results" && <ResultsTab race={race} />}
-      {active === "settings" && <SettingsTab race={race} reload={reload} />}
+      {active === "settings" && <SettingsTab race={race} ev={ev} reload={reload} />}
     </>
   );
 }
@@ -392,16 +419,35 @@ function ResultsTab({ race }: { race: AdminRace }) {
   );
 }
 
-function SettingsTab({ race, reload }: { race: AdminRace; reload: () => void }) {
+const WHO: [EntryType, string, string][] = [
+  ["teams", "Teams and independent drivers", "Teams register their drivers; drivers without a team register themselves."],
+  ["independents", "Independent drivers only", "No teams. Everyone registers themselves."],
+  ["owners", "Owner cars", "No teams. An owner enters a car from the championship's classes and adds co-drivers."],
+];
+
+function SettingsTab({ race, ev, reload }: { race: AdminRace; ev: EventView | null; reload: () => void }) {
   const nav = useNavigate();
   const [name, setName] = useState(race.name);
   const [steward, setSteward] = useState("");
   const [expires, setExpires] = useState(() => toInput(race.expiresAt));
   const [del, setDel] = useState(false);
   const [champs, setChamps] = useState<{ id: string; name: string }[]>([]);
+  const [champId, setChampId] = useState(race.championshipId);
+  const [trackId, setTrackId] = useState<string | null>(race.trackId);
+  const [type, setType] = useState<EntryType>(race.entryType);
+  const [own, setOwn] = useState<{ partner: string; instructions: string; numbers: boolean } | null>(null);
+  const [ownSaved, setOwnSaved] = useState<{ partner: string; instructions: string; numbers: boolean } | null>(null);
+  const regs = ev ? Object.values(ev.sessions).map((v) => v.view.settings).filter((x): x is NonNullable<typeof x> => !!x) : [];
+  const fmtOf = regs.find((x) => x.follows === null) ?? regs[0];
+  const [endurance, setEndurance] = useState(!!fmtOf?.endurance);
+  const [cars, setCars] = useState(String(fmtOf?.endurance ? fmtOf.carsPerTeam : 2));
+  const [seats, setSeats] = useState(String(fmtOf?.endurance ? fmtOf.seatsPerCar : 3));
+  const [lock, setLock] = useState(fmtOf?.endurance && fmtOf.pickCutoff != null ? toInput(fmtOf.pickCutoff) : "");
+  const fmtSaved = { endurance: !!fmtOf?.endurance, cars: String(fmtOf?.endurance ? fmtOf.carsPerTeam : 2), seats: String(fmtOf?.endurance ? fmtOf.seatsPerCar : 3), lock: fmtOf?.endurance && fmtOf.pickCutoff != null ? toInput(fmtOf.pickCutoff) : "" };
   useEffect(() => {
     admin.championships().then(setChamps, () => setChamps([]));
-  }, []);
+    admin.owners(race.id).then((o) => { const v = { partner: o.settings.partner, instructions: o.settings.instructions, numbers: o.settings.numbers }; setOwn(v); setOwnSaved(v); }, () => {});
+  }, [race.id]);
   const patch = async (p: Parameters<typeof admin.patchRace>[1]) => {
     const r = await admin.patchRace(race.id, p);
     if (!r.ok) return say(r.error);
@@ -416,6 +462,34 @@ function SettingsTab({ race, reload }: { race: AdminRace; reload: () => void }) 
     reload();
   };
   const at = expires ? new Date(expires).getTime() : NaN;
+  const num = (v: string) => (/^\d{1,3}$/.test(v) ? Number(v) : NaN);
+  const lockAt = lock ? new Date(lock).getTime() : null;
+  const fmtDirty = endurance !== fmtSaved.endurance || (endurance && (cars !== fmtSaved.cars || seats !== fmtSaved.seats || lock !== fmtSaved.lock));
+  const ownDirty = !!own && !!ownSaved && JSON.stringify(own) !== JSON.stringify(ownSaved);
+  const dirty = name.trim() !== race.name || expires !== toInput(race.expiresAt) || champId !== race.championshipId || trackId !== race.trackId || type !== race.entryType || fmtDirty || ownDirty;
+  const valid = !!name.trim() && Number.isFinite(at) && (!endurance || (num(cars) >= 1 && num(seats) >= 1));
+  const saveEvent = async () => {
+    const p: Parameters<typeof admin.patchRace>[1] = {};
+    if (name.trim() !== race.name) p.name = name.trim();
+    if (expires !== toInput(race.expiresAt)) p.expiresAt = at;
+    if (champId !== race.championshipId) p.championshipId = champId;
+    if (trackId !== race.trackId) p.trackId = trackId;
+    if (type !== race.entryType) p.entryType = type;
+    if (Object.keys(p).length) {
+      const r = await admin.patchRace(race.id, p);
+      if (!r.ok) return say(r.error);
+    }
+    if (own && (ownDirty || type !== race.entryType)) {
+      const r = await admin.setOwners(race.id, { enabled: type === "owners", ...own });
+      if (!r.ok) return say(r.error);
+    }
+    if (ev && fmtDirty) {
+      const r = await setFormat(ev, { endurance, carsPerTeam: num(cars), seatsPerCar: num(seats), lock: lockAt });
+      if (!r.ok) return say(r.error);
+    }
+    toast("Saved.", "green");
+    reload();
+  };
   const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
     <label className="r-row" style={{ alignItems: "center" }}>
       <span style={{ width: 240, flex: "none" }}>{label}</span>
@@ -429,22 +503,65 @@ function SettingsTab({ race, reload }: { race: AdminRace; reload: () => void }) 
         <div style={{ padding: 8, display: "grid", gap: 6 }}>
           <Row label="Name">
             <input className="r-field r-fill" aria-label="Event name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
-            <button className="r-btn" style={{ width: 100 }} disabled={!name.trim() || name.trim() === race.name} onClick={() => patch({ name: name.trim() })}>Save</button>
           </Row>
           <Row label="Visible until">
             <input className="r-field r-fill" style={{ colorScheme: "dark" }} type="datetime-local" aria-label="Visible until" value={expires} onChange={(e) => setExpires(e.target.value)} />
-            <button className="r-btn" style={{ width: 100 }} disabled={!Number.isFinite(at) || at === race.expiresAt} onClick={() => patch({ expiresAt: at })}>Save</button>
           </Row>
           <Row label="Championship">
             <div className="r-select r-fill">
-              <select aria-label="Championship" value={race.championshipId} onChange={(e) => patch({ championshipId: e.target.value })}>
+              <select aria-label="Championship" value={champId} onChange={(e) => setChampId(e.target.value)}>
                 {champs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
           </Row>
         </div>
       </div>
-      <TrackSettings race={race} onChange={reload} />
+      <TrackSettings trackId={trackId} onPick={setTrackId} onChange={reload} />
+      <div className="r-panel">
+        <div className="r-header">Who enters</div>
+        <div style={{ padding: 8, display: "grid", gap: 6 }}>
+          {WHO.map(([id, label, text]) => (
+            <label key={id} className="r-check" style={{ alignItems: "flex-start" }}>
+              <input type="radio" name="entry-type" checked={type === id} onChange={() => setType(id)} />
+              <span><b>{label}</b> <span className="mute">{text}</span></span>
+            </label>
+          ))}
+          {type === "owners" && own && (
+            <>
+              <Row label="Insurance partner"><input className="r-field r-fill" aria-label="Insurance partner" maxLength={120} value={own.partner} onChange={(e) => setOwn({ ...own, partner: e.target.value })} /></Row>
+              <Row label="How to pay the insurer"><textarea className="r-field r-fill" rows={2} maxLength={1000} aria-label="Payment instructions" value={own.instructions} onChange={(e) => setOwn({ ...own, instructions: e.target.value })} /></Row>
+              <span className="mute">Cars, classes and insurance prices are set per championship, under Championships.</span>
+            </>
+          )}
+        </div>
+      </div>
+      <div className="r-panel">
+        <div className="r-header">Format</div>
+        <div style={{ padding: 8, display: "grid", gap: 6 }}>
+          {!ev || regs.length === 0 ? (
+            <span className="mute">Turn on registration to set the format.</span>
+          ) : (
+            <>
+              <label className="r-check"><input type="radio" name="format" checked={!endurance} onChange={() => setEndurance(false)} /><span><b>Standard</b> <span className="mute">One driver per entry.</span></span></label>
+              <label className="r-check"><input type="radio" name="format" checked={endurance} onChange={() => setEndurance(true)} /><span><b>Endurance</b> <span className="mute">A car has several drivers who share a stint rota.</span></span></label>
+              {endurance && (
+                <>
+                  <Row label="Most cars per team"><input className="r-field r-fill" inputMode="numeric" aria-label="Most cars per team" value={cars} onChange={(e) => setCars(e.target.value)} /></Row>
+                  <Row label="Most drivers per car"><input className="r-field r-fill" inputMode="numeric" aria-label="Most drivers per car" value={seats} onChange={(e) => setSeats(e.target.value)} /></Row>
+                  <Row label="Lineups lock (blank: first session start)"><input className="r-field r-fill" type="datetime-local" aria-label="Lineups lock" value={lock} onChange={(e) => setLock(e.target.value)} /></Row>
+                </>
+              )}
+            </>
+          )}
+          {own && (
+            <label className="r-check"><input type="checkbox" checked={own.numbers} onChange={(e) => setOwn({ ...own, numbers: e.target.checked })} /><span>Drivers use numbers (road-car events: drivers copy their number into the chat, stewards type it in)</span></label>
+          )}
+        </div>
+      </div>
+      <div className="r-row" style={{ justifyContent: "flex-end", alignItems: "center" }}>
+        {dirty && <span className="mute" style={{ flex: 1 }}>Unsaved changes</span>}
+        <button className="r-btn pri" style={{ width: 160 }} disabled={!dirty || !valid} onClick={saveEvent}>Save</button>
+      </div>
       <div className="r-panel">
         <div className="r-header">Stewards</div>
         {race.stewards.length === 0 ? (
@@ -507,14 +624,3 @@ function SettingsTab({ race, reload }: { race: AdminRace; reload: () => void }) 
 }
 
 const toInput = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-
-
-function RegistrationTab({ race, ev, reload }: { race: AdminRace; ev: EventView | null; reload: () => void }) {
-  const hook: SaveHook = useRef(null);
-  return (
-    <>
-      <RegistrationSetup race={race} ev={ev} reload={reload} also={hook} />
-      <OwnersSetup race={race} hook={hook} />
-    </>
-  );
-}

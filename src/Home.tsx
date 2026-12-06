@@ -100,29 +100,47 @@ function LiveNow({ races }: { races: RaceSummary[] }) {
   );
 }
 
-/** The next session that has not started, with a Register button while its registration is open. */
-function NextEvent({ races, regs }: { races: RaceSummary[]; regs: RegSummary[] }) {
-  const now = Date.now();
-  const next = races
-    .flatMap((race) => race.sessions.filter((s) => s.startsAt > now).map((session) => ({ race, session })))
-    .sort((a, b) => a.session.startsAt - b.session.startsAt)[0];
-  if (!next) return null;
-  const ofEvent = regs.filter((r) => next.race.sessions.some((s) => s.id === r.sessionId));
-  const open = ofEvent.some((r) => regPhase(r, now) === "open");
+const dayTime = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const dayOnly = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+
+/** Every event that is still on, soonest first: what runs next, whether registration is open, and the buttons for it. */
+function UpcomingEvents({ races, regs }: { races: RaceSummary[]; regs: RegSummary[] }) {
+  const now = useClock(0);
+  const rows = races.map((race) => {
+    const live = race.sessions.find((s) => s.startsAt <= now && now < s.endsAt);
+    const next = race.sessions.filter((s) => s.startsAt > now).sort((a, b) => a.startsAt - b.startsAt)[0];
+    const mine = regs.filter((r) => race.sessions.some((s) => s.id === r.sessionId));
+    const phases = mine.map((r) => ({ r, phase: regPhase(r, now) }));
+    const open = phases.find((x) => x.phase === "open");
+    const soon = phases.find((x) => x.phase === "upcoming");
+    const reg = open ? { text: `closes ${dayOnly.format(open.r.deadline)}`, tone: "green" as const, word: "Open" } : soon ? { text: `opens ${dayOnly.format(soon.r.opensAt)}`, tone: undefined, word: "Not open yet" } : mine.length > 0 ? { text: "", tone: undefined, word: "Closed" } : null;
+    return { race, live, next, reg, open: !!open, has: mine.length > 0, at: live ? 0 : next ? next.startsAt : Infinity };
+  }).sort((a, b) => a.at - b.at);
   return (
-    <Box title="Next Event">
-      <Bd>
-        <div className="bar between">
-          <span>
-            <b>{next.race.name} &middot; {next.session.name}</b>{next.race.championship && <span className="mute"> &middot; {next.race.championship}</span>}
-            <br />
-            <span className="mute">{when.format(next.session.startsAt)}</span>
-          </span>
-          <span className="bar">
-            {ofEvent.length > 0 && <Link className={`btn${open ? " pri" : ""}`} to={eventPath(next.race.id)}>{open ? "Register" : "Event page"}</Link>}
-            <Link className="btn" to={`/session/${next.session.id}`}>Timing</Link>
-          </span>
-        </div>
+    <Box title="Upcoming events">
+      <Bd flush>
+        {rows.length === 0 ? (
+          <div className="bd note">No active events.</div>
+        ) : (
+          <table className="t">
+            <thead>
+              <tr><th>Event</th><th>Next session</th><th>Registration</th><th /></tr>
+            </thead>
+            <tbody>
+              {rows.map(({ race, live, next, reg, open, has }) => (
+                <tr key={race.id}>
+                  <td><b>{race.name}</b>{race.championship && <span className="mute"> &middot; {race.championship}</span>}</td>
+                  <td>{live ? <><b>Live now</b> <span className="mute">&middot; {live.name}</span></> : next ? `${next.name}, ${dayTime.format(next.startsAt)}` : <span className="mute">No sessions yet</span>}</td>
+                  <td>{reg ? <><Tone tone={reg.tone}>{reg.word}</Tone>{reg.text && <span className="mute"> {reg.text}</span>}</> : <span className="mute">No registration</span>}</td>
+                  <td className="n">
+                    {has && <Link className={`btn sm${open ? " pri" : ""}`} to={eventPath(race.id)}>{open ? "Register" : "Event page"}</Link>}{" "}
+                    {(live ?? next ?? race.sessions[0]) && <Link className="btn sm" to={`/session/${(live ?? next ?? race.sessions[0]).id}`}>Timing</Link>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </Bd>
     </Box>
   );
@@ -250,10 +268,7 @@ export function Home() {
       <About />
       <LiveNow races={races} />
       <YourEntries races={races} regs={regs} />
-      <NextEvent races={races} regs={regs} />
-      <Box title="Events">
-        <Bd flush>{races.length === 0 ? <div className="bd note">No active events.</div> : <EventRows races={races} label="Timing" primary until />}</Bd>
-      </Box>
+      <UpcomingEvents races={races} regs={regs} />
       {(past.length > 0 || latest) && (
         <div className="g2">
           {past.length > 0 ? (
