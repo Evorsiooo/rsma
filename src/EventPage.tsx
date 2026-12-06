@@ -5,9 +5,8 @@ import { carName, groupTakesTeams, CUT_LABEL, driverUnit, fullNotice, GROUP_URL,
 import { PANEL_ROLES, hasAny } from "../shared/teams";
 import type { SessionSummary } from "../shared/types";
 import { startSignIn, useTokenMode } from "./access";
-import { api, registrationApi } from "./api";
+import { api, ownersApi, registrationApi, type OwnerEntry } from "./api";
 import { useMe } from "./me";
-import { OwnersBox } from "./OwnersBox";
 import { NotFound } from "./NotFound";
 import { Bd, Box, Title, Tone } from "./site/parts";
 import { Dialog, toast } from "./ui";
@@ -34,6 +33,7 @@ const ERRORS: Record<string, string> = {
   group_required: "Tick the box to confirm you are in the group or have sent a join request.",
   independents_closed: "Independent drivers cannot register for this event.",
   teams_closed: "Teams cannot register for this event.",
+  owners_only: "Owners enter cars from My Car for this event.",
   forbidden: "Not allowed.",
   unauthorized: "You are signed out. Sign in again.",
   network: "Could not reach the server. Check your connection.",
@@ -137,12 +137,13 @@ export function EventPage() {
   const byId = (sid: string) => race.sessions.find((s) => s.id === sid) as SessionSummary;
   const now = Date.now();
   const status = eventStatus(race, roots.map((r) => views[r].settings!), now);
+  const owners = race.entryType === "owners";
   return (
     <>
       <Title end={<>{race.championship && <span className="mute">{race.championship} &middot; </span>}<Tone tone={status.tone}>{status.text}</Tone></>}>{race.name}</Title>
       <KeyTimes race={race} roots={roots} mine={mine} views={views} />
-      <OwnersBox raceId={race.id} />
-      {roots.map((root) => {
+      {owners && <OwnerCars raceId={race.id} />}
+      {!owners && roots.map((root) => {
         // A session that is over is not registered for any more.
         const sessions = race.sessions.filter((s) => s.endsAt > now && mine.some((g) => g.sessionId === s.id && g.root === root)).sort((a, b) => a.startsAt - b.startsAt);
         if (sessions.length === 0) return null;
@@ -155,6 +156,7 @@ export function EventPage() {
 /** Registration windows, choice deadlines and the sessions with what each needs from the viewer, all in one table. */
 function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots: string[]; mine: { sessionId: string; root: string }[]; views: Record<string, RegistrationView> }) {
   const nameOf = (sid: string) => race.sessions.find((s) => s.id === sid)?.name ?? "";
+  const owners = race.entryType === "owners";
   const rows: { key: string; item: ReactNode; what: ReactNode; at: string }[] = [];
   for (const root of roots) {
     const rv = views[root];
@@ -163,7 +165,7 @@ function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots
     rows.push({
       key: `reg:${root}`,
       item: <b>Registration</b>,
-      what: roots.length > 1 ? names : !groupTeams(rv) ? "Independent drivers register themselves" : s.endurance ? "Teams enter cars, staff and guests" : "Teams register drivers, staff and guests",
+      what: owners ? "Owners enter cars from My Car" : roots.length > 1 ? names : !groupTeams(rv) ? "Independent drivers register themselves" : s.endurance ? "Teams enter cars, staff and guests" : "Teams register drivers, staff and guests",
       at: rv.phase === "upcoming" ? `Opens ${fmt.format(s.opensAt)}` : rv.phase === "open" ? `Closes ${fmt.format(s.deadline)}` : `Closed ${fmt.format(s.deadline)}`,
     });
     if (rv.lineupLock !== null) rows.push({ key: `lock:${root}`, item: <b>Lineups lock</b>, what: "Teams change car lineups until", at: fmt.format(rv.lineupLock) });
@@ -198,10 +200,10 @@ function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots
               const link = mine.find((g) => g.sessionId === x.id);
               const v = views[x.id];
               const bits = [
-                !link ? "No registration needed" : link.root !== x.id ? `Same entries as ${nameOf(link.root)}` : "Registration required",
-                link && v?.group.find((g) => g.id === x.id)?.teamsOnly ? "Teams only" : "",
-                link && (v?.group.find((g) => g.id === x.id)?.independentsOnly || (v?.group.length === 1 && v?.settings?.teams === false)) ? "No teams" : "",
-                v?.settings?.teams !== false && v?.settings?.teamLimit != null ? `${v.settings.teamLimit} drivers per team` : "",
+                !link ? "No registration needed" : owners ? "Entered cars only" : link.root !== x.id ? `Same entries as ${nameOf(link.root)}` : "Registration required",
+                !owners && link && v?.group.find((g) => g.id === x.id)?.teamsOnly ? "Teams only" : "",
+                !owners && link && (v?.group.find((g) => g.id === x.id)?.independentsOnly || (v?.group.length === 1 && v?.settings?.teams === false)) ? "No teams" : "",
+                !owners && v?.settings?.teams !== false && v?.settings?.teamLimit != null ? `${v.settings.teamLimit} drivers per team` : "",
                 v?.settings?.attendance ? `Confirm attendance from ${clockFmt.format(x.startsAt - v.settings.attendanceOpens * 60000)}` : "",
               ].filter(Boolean);
               return (
@@ -215,7 +217,7 @@ function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots
           </tbody>
         </table>
       </Bd>
-      {roots.map((root) => {
+      {!owners && roots.map((root) => {
         const rv = views[root];
         const s = rv.settings!;
         if (rv.phase === "upcoming") return null;
@@ -236,6 +238,39 @@ function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots
   );
 }
 
+/** An Owner cars event takes no direct registration: the cars owners have entered, with their drivers. */
+function OwnerCars({ raceId }: { raceId: string }) {
+  const [cars, setCars] = useState<OwnerEntry[] | null>(null);
+  useEffect(() => {
+    ownersApi.entries(raceId).then(setCars, () => setCars([]));
+  }, [raceId]);
+  return (
+    <Box title="Entered cars">
+      <Bd>Owners enter their cars and co-drivers from <Link to="/my-car">My Car</Link>.</Bd>
+      {cars && cars.length > 0 && (
+        <Bd flush top>
+          <table className="t">
+            <thead>
+              <tr><th>Car</th><th>Class</th><th>Owner</th><th>Co-drivers</th></tr>
+            </thead>
+            <tbody>
+              {cars.map((c) => (
+                <tr key={c.id}>
+                  <td>{c.car}</td>
+                  <td className="mute">{c.class ?? ""}</td>
+                  <td>{c.owner}</td>
+                  <td className="mute">{c.drivers.join(", ")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Bd>
+      )}
+      {cars && cars.length === 0 && <Bd top><span className="mute">No cars entered yet.</span></Bd>}
+    </Box>
+  );
+}
+
 function Group({ root, sessions, views, opt, ord, act, reload, many }: { root: string; sessions: SessionSummary[]; views: Record<string, RegistrationView>; opt: Record<string, boolean>; ord: Record<string, string[]>; act: Act; reload: () => Promise<unknown>; many: boolean }) {
   const rv = views[root];
   return (
@@ -249,7 +284,7 @@ function Group({ root, sessions, views, opt, ord, act, reload, many }: { root: s
 /** Teams can register for this group: for a single session its own setting, for linked sessions any of them. */
 const groupTeams = (rv: RegistrationView) => groupTakesTeams(rv.group);
 
-const groupCheckText = "I have joined the RSMA Roblox group or my request is pending";
+const groupCheckText = <>I have joined the <a href={GROUP_URL} target="_blank" rel="noreferrer">RSMA Roblox group</a> or my request is pending</>;
 
 /** The viewer's own registration for one registration group: independents register here, everyone else sees where they stand. */
 function MyRegistration({ root, sessions, views, act, reload, title }: { root: string; sessions: SessionSummary[]; views: Record<string, RegistrationView>; act: Act; reload: () => Promise<unknown>; title: string }) {

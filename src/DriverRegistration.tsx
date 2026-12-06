@@ -9,7 +9,7 @@ import { eventPath, ownedTeams, regStatus, registrationEvents, upcomingSessions 
 import { DISCORD_URL } from "./Shell";
 import { Bd, Box } from "./site/parts";
 
-/** Become a Driver: the two ways in, and the events that take registrations. Registering itself happens on the event's page. */
+/** Take part in an Event: the two ways in, and the events that take registrations. Registering itself happens on the event's page. */
 export function DriverRegistration() {
   const { me } = useMe();
   const [races, setRaces] = useState<RaceSummary[]>(useBootData()?.races ?? []);

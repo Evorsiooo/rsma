@@ -221,7 +221,9 @@ export interface OwnerCarView {
   price: string;
   drivers: { id: string; username: string; paid: boolean }[];
 }
+export interface OwnerEntry { id: string; car: string; class: string | null; owner: string; drivers: string[] }
 export const ownersApi = {
+  entries: (raceId: string) => get<OwnerEntry[]>(`/api/owner-entries/${raceId}`),
   get: (raceId: string) => get<OwnersView>(`/api/owners/${raceId}`),
   patch: (carId: string, p: { insured?: boolean; insurancePaid?: boolean }) => send("PATCH", `/api/owners/cars/${carId}`, p),
   withdraw: (carId: string) => send("DELETE", `/api/owners/cars/${carId}`),
