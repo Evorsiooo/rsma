@@ -556,13 +556,17 @@ type CsvRow = { username: string; car?: string | null; error?: string; isNew?: b
 function CarOwners() {
   const { data, failed, reload } = useLoad<{ id: string; username: string; cars: string[] }[]>(admin.carOwners);
   const [name, setName] = useState("");
+  const [car, setCar] = useState("");
+  const models = useLoad<{ name: string; class: string; championship: string }[]>(admin.carModels).data ?? [];
   const [csv, setCsv] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<{ rows: CsvRow[]; errors: number } | null>(null);
   const add = async () => {
     if (!name.trim()) return;
-    const r = await admin.addCarOwner(name.trim());
+    const r = await admin.addCarOwner(name.trim(), car || undefined);
     if (!r.ok) return say(r.error);
     setName("");
+    setCar("");
     reload();
   };
   useEffect(() => {
@@ -576,6 +580,10 @@ function CarOwners() {
         <div className="r-header">Car owners</div>
         <div className="r-row" style={{ padding: 4 }}>
           <input className="r-field" style={{ width: 280, flex: "none" }} placeholder="Roblox username" aria-label="Roblox username" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
+          <select className="r-field" style={{ width: 200, flex: "none" }} aria-label="Car" value={car} onChange={(e) => setCar(e.target.value)}>
+            <option value="">No car</option>
+            {models.map((m) => <option key={m.championship + m.class + m.name} value={m.name}>{m.name}</option>)}
+          </select>
           <button className="r-btn pri" style={{ width: 120 }} disabled={!name.trim()} onClick={add}>Add owner</button>
           <button className="r-btn" style={{ width: 120 }} onClick={() => setCsv(csv === null ? "" : null)}>Import CSV</button>
         </div>
@@ -634,16 +642,17 @@ function CarOwners() {
             )}
             <div className="r-row" style={{ justifyContent: "flex-end", alignItems: "center" }}>
               {preview && preview.errors > 0 && <span style={{ flex: 1, color: "#9e0b23" }}>{preview.errors} {preview.errors === 1 ? "line has" : "lines have"} a problem and will be skipped.</span>}
-              <button className="r-btn" style={{ width: 120 }} onClick={() => setCsv(null)}>Cancel</button>
+              <button className="r-btn" style={{ width: 120 }} disabled={busy} onClick={() => setCsv(null)}>Cancel</button>
               <button
                 className="r-btn pri"
                 style={{ width: 180 }}
-                disabled={good === 0}
+                disabled={good === 0 || busy}
                 onClick={async () => {
+                  if (busy) return;
+                  setBusy(true);
                   const r = await admin.importCarOwners(csv, false);
+                  setBusy(false);
                   if (!r.ok) return say(r.error);
-                  const d = r.data as { added: number; updated: number };
-                  toast(`${d.added} added, ${d.updated} updated.`, "green");
                   setCsv(null);
                   reload();
                 }}

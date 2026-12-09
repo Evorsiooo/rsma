@@ -21,7 +21,6 @@ function useOwners(raceId: string) {
 export function OwnerEntries({ race }: { race: AdminRace }) {
   const { data, reload } = useOwners(race.id);
   if (!data || (!data.settings.enabled && data.cars.length === 0 && Object.keys(data.numbers).length === 0)) return null;
-  const nums = Object.entries(data.numbers);
   return (
     <>
       {(data.settings.enabled || data.cars.length > 0) && (
@@ -59,27 +58,6 @@ export function OwnerEntries({ race }: { race: AdminRace }) {
               </tbody>
             </table>
           )}
-        </div>
-      )}
-      {nums.length > 0 && (
-        <div className="r-panel">
-          <div className="r-header">Driver numbers</div>
-          <table className="r-table">
-            <thead>
-              <tr>
-                <th className="is-left" style={{ width: 80 }}>Number</th>
-                <th className="is-left">Driver</th>
-              </tr>
-            </thead>
-            <tbody>
-              {nums.sort((a, b) => a[1] - b[1]).map(([id, n]) => (
-                <tr key={id}>
-                  <td className="is-left">{n}</td>
-                  <td className="is-left">{data.cars.flatMap((c) => [{ id: c.ownerId, username: c.ownerName }, ...c.drivers]).find((d) => d.id === id)?.username ?? id}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </div>
       )}
     </>
