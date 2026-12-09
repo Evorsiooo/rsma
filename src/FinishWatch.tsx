@@ -15,14 +15,14 @@ export function nearFinish(rows: Row[], now: number): { row: Row; left: number }
 }
 
 /** Top-row module: lists the cars about to finish so the timer can be stopped on time. */
-export function FinishWatch({ rows, now, mine }: { rows: Row[]; now: number; mine?: (r: Row) => boolean }) {
+export function FinishWatch({ rows, now, mine, extra }: { rows: Row[]; now: number; mine?: (r: Row) => boolean; extra?: React.ReactNode }) {
   const list = nearFinish(rows, now).filter((x) => !mine || mine(x.row));
-  const shown = list.slice(0, 2);
+  const shown = list.slice(0, 3);
   return (
-    <div className="r-module" style={{ width: 190 }}>
-      <div className="r-header">Finishing soon</div>
+    <div className="r-module r-strip__grow" style={{ maxWidth: 360 }}>
+      <div className="r-header">Finishes</div>
       <div className="r-module__well">
-        <div className="r-blank r-stack" style={{ padding: 2, gap: 2, overflow: "hidden" }} aria-live="polite">
+        <div className="r-blank r-stack" style={{ padding: 2, gap: 2, overflow: "auto" }} aria-live="polite">
           {shown.map(({ row, left }) => (
             <div className="r-row" style={{ alignItems: "center", gap: 4 }} key={row.id}>
               <span className={`r-lamp r-lamp--fixed r-lamp--${left > 0 ? "yellow" : "red"} is-blink`} style={{ width: 25 }}>{left > 0 ? "10s" : "NOW"}</span>
@@ -33,6 +33,7 @@ export function FinishWatch({ rows, now, mine }: { rows: Row[]; now: number; min
             </div>
           ))}
           {list.length > shown.length && <span className="r-text r-text--dim" style={{ paddingLeft: 4 }}>+{list.length - shown.length} more</span>}
+          {extra}
         </div>
       </div>
     </div>

@@ -124,7 +124,7 @@ function SessionClockLcd({ session, offset }: { session: SessionInfo["session"];
     <>
       <div className="r-header">{cd.header}</div>
       <div className="r-module__well">
-        <Lcd value={cd.lcd} h={36} label="Time to session end" />
+        <Lcd value={cd.lcd} h={cd.lcd.length > 5 ? 28 : 36} label="Time to session end" />
       </div>
     </>
   );
@@ -267,122 +267,44 @@ function Panel({ raceId, info }: { raceId: string; info: SessionInfo }) {
   return (
     <div className="page">
       <Topbar end={<SettingsButton onClick={() => audio.setSettingsOpen(true)} />}>
-        <span className="r-text r-text--dim">{race.name}{race.championship ? ` · ${race.championship}` : ""}</span>
+        <span className="r-text r-text--dim r-topbar__title">{race.name}{race.championship ? ` · ${race.championship}` : ""}</span>
         <SessionSelect sessions={race.sessions} current={session.id} suffix="/steward" width={180} />
-        <input
-          className="r-field"
-          style={{ width: 90 }}
-          inputMode="numeric"
-          aria-label="Driver number"
-          placeholder="Number"
-          value={num}
-          onChange={(e) => setNum(e.target.value.replace(/\D/g, "").slice(0, 4))}
-          onKeyDown={(e) => e.key === "Enter" && focusNumber()}
-        />
+        {live ? <div className="r-lamp r-lamp--fixed" title="Connected to the race">LIVE</div> : <div className="r-lamp r-lamp--fixed r-lamp--red is-blink" title="Not connected">OFF</div>}
       </Topbar>
-      <div className="r-shell">
-          <div className="r-shell__side">
-            {track && <StewardYellows track={track} state={state} now={now} disabled={race.ended} send={send} />}
-            <div className="r-section"><span>Flags</span></div>
-            <div className="r-grid" style={{ ["--cols" as string]: 3 }}>
-              {(["green", "yellow", "red"] as Flag[]).map((f) => (
-                <button key={f} className="r-btn" aria-pressed={state.flag === f} onClick={() => state.flag !== f && send({ type: "flag", flag: f })}>
-                  {f}
-                </button>
-              ))}
-            </div>
-            {!session.selfTimed && (
-              <>
-                <div className="r-section"><span>Release every</span></div>
-                <div className="r-row">
-                  <div className="r-stepper r-fill">
-                    <button className="r-cell" aria-label="Less" onClick={() => send({ type: "cadence", sec: Math.max(5, state.cadenceSec - 5) })}>-</button>
-                    <div className="r-readout r-fill">{state.cadenceSec}s</div>
-                    <button className="r-cell" aria-label="More" onClick={() => send({ type: "cadence", sec: Math.min(600, state.cadenceSec + 5) })}>+</button>
-                  </div>
-                </div>
-                <div className="r-grid" style={{ ["--cols" as string]: 4 }}>
-                  {PRESETS.map((p) => (
-                    <button key={p} className="r-btn" aria-pressed={state.cadenceSec === p} onClick={() => send({ type: "cadence", sec: p })}>
-                      {p}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-            {session.staging && (
-              <details className="r-fold" open>
-                <summary className="r-header">Staging</summary>
-                <div className="r-fold__body">
-                <input className="r-field" placeholder="Driver" aria-label="Driver name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && stage()} />
-                {!race.teamsOff && <div className="r-select">
-                  <select aria-label="Team" value={teamId} onChange={(e) => setTeamId(e.target.value)}>
-                    <option value="">Independent</option>
-                    {teams.map((t) => (
-                      <option key={t.id} value={t.id}>{t.name}</option>
-                    ))}
-                  </select>
-                </div>}
-                <div className="r-row">
-                  <input className="r-field r-fill" placeholder="Plate" aria-label="Plate" value={plate} onChange={(e) => setPlate(e.target.value)} onKeyDown={(e) => e.key === "Enter" && stage()} />
-                  <input className="r-field" style={{ width: 64 }} placeholder="No" aria-label="Driver number" maxLength={4} value={number} onChange={(e) => setNumber(e.target.value)} onKeyDown={(e) => e.key === "Enter" && stage()} />
-                  <button className="r-btn" style={{ width: 90 }} disabled={!name.trim() || (!plate.trim() && !number.trim())} onClick={stage}>Stage</button>
-                </div>
-                </div>
-              </details>
-            )}
-            <div className="r-section"><span>Sort</span></div>
-            <div className="r-grid" style={{ ["--cols" as string]: 2 }}>
-              <button className="r-btn" aria-pressed={sort === "fastest"} onClick={() => setSort("fastest")}>Fastest</button>
-              <button className="r-btn" aria-pressed={sort === "last"} onClick={() => setSort("last")}>Last run</button>
-            </div>
-            <div className="r-section"><span>Stage</span></div>
-            <button className="r-btn is-danger" onClick={() => setDialog({ kind: "reset" })}>Reset</button>
-          </div>
-        <div className="r-shell__main">
-        {race.ended && <div className="r-banner is-red" style={{ flex: "none" }}>Race ended. Commands are disabled.</div>}
-        {session.type === "race" && !race.ended && <div className="r-banner is-teal" style={{ flex: "none" }}>Race timing is not available. Races are run separately.</div>}
+      <div className={`r-shell${track ? " r-shell--map" : ""}`}>
+          {track && <div className="r-shell__corner"><StewardYellows part="map" track={track} state={state} now={now} disabled={race.ended} send={send} /></div>}
+          <div className="r-shell__strip">
         <div className="r-strip">
-          <div className="r-module" style={{ width: 84 }}>
-            <div className="r-header">Link</div>
-            <div className="r-module__well r-module__well--bare">
-              {live ? <div className="r-lamp r-lamp--fixed">LIVE</div> : <div className="r-lamp r-lamp--fixed r-lamp--red is-blink">OFF</div>}
-            </div>
-          </div>
-          <div className="r-module" style={{ width: 150 }}>
+          <div className="r-module" style={{ width: 190 }}>
             <SessionClockLcd session={session} offset={offset} />
           </div>
           {!session.selfTimed && (
-            <div className="r-module" style={{ width: 170 }}>
+            <div className="r-module" style={{ width: 160 }}>
               <div className="r-header">Next release</div>
               <div className="r-module__well">
                 <Lcd value={releaseLeft == null ? "--:--" : fmtMMSS(releaseLeft)} h={36} label="Time to next release" />
               </div>
             </div>
           )}
-          <div className="r-module" style={{ width: 76 }}>
+          <div className="r-module" style={{ width: 96 }}>
             <div className="r-header">On track</div>
             <div className="r-module__well"><Lcd value={String(onTrack.length)} h={32} ghost={1} label="Cars on track" /></div>
           </div>
-          <div className="r-module" style={{ width: 76 }}>
+          <div className="r-module" style={{ width: 96 }}>
             <div className="r-header">Queued</div>
             <div className="r-module__well"><Lcd value={String(queued.length)} h={32} ghost={1} label="Cars queued" /></div>
           </div>
-          <FinishWatch rows={rows} now={now} />
-          <div className="r-module r-strip__grow">
-            <div className="r-header">Pending finish</div>
-            <div className="r-module__well">
-              <div className="r-blank r-stack" style={{ padding: 2, gap: 2, overflow: "auto" }}>
-                {state.pending.map((ts) => (
-                  <div className="r-row" style={{ alignItems: "center", gap: 4 }} key={ts}>
-                    <span className="r-text r-fill" style={{ paddingLeft: 4 }}>{new Date(ts).toLocaleTimeString("en-GB")}</span>
-                    <button className="r-cell r-cell--wide" style={{ height: 19 }} onClick={() => setDialog({ kind: "assign", ts })}>Assign</button>
-                    <button className="r-cell r-cell--wide" style={{ height: 19 }} onClick={() => send({ type: "discard", ts })}>Discard</button>
-                  </div>
-                ))}
+          <FinishWatch
+            rows={rows}
+            now={now}
+            extra={state.pending.map((ts) => (
+              <div className="r-row" style={{ alignItems: "center", gap: 4 }} key={ts}>
+                <span className="r-text r-fill" style={{ paddingLeft: 4 }}>{new Date(ts).toLocaleTimeString("en-GB")}</span>
+                <button className="r-cell r-cell--wide" style={{ height: 19 }} onClick={() => setDialog({ kind: "assign", ts })}>Assign</button>
+                <button className="r-cell r-cell--wide" style={{ height: 19 }} onClick={() => send({ type: "discard", ts })}>Discard</button>
               </div>
-            </div>
-          </div>
+            ))}
+          />
         </div>
 
         <div className="r-row" style={{ height: 42, flex: "none" }}>
@@ -397,18 +319,24 @@ function Panel({ raceId, info }: { raceId: string; info: SessionInfo }) {
           </div>
           {!session.selfTimed && session.type !== "race" && (
             <button className="r-btn r-btn--advance" style={{ width: 170 }} onClick={() => send({ type: "finish" })}>
-              <span>Line crossed</span>
+              <span>Stop</span>
             </button>
           )}
         </div>
-
-        <div className="r-row" style={{ flex: "1 1 0", minHeight: 0 }}>
-          <div className="r-stack r-fill">
-            <div className="r-popanchor" style={{ flex: "none" }}>
+                      <div className="r-popanchor" style={{ flex: "none" }}>
               <div className="r-actionbar">
+                <input
+                  className="r-field"
+                  style={{ width: 130 }}
+                  inputMode="numeric"
+                  aria-label="Find car by driver number"
+                  placeholder="Find car no."
+                  value={num}
+                  onChange={(e) => setNum(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                  onKeyDown={(e) => e.key === "Enter" && focusNumber()}
+                />
                 {sel ? (
                   <>
-                    <div className="r-actionbar__who">{carTitle(sel)}</div>
                     {sel.status === "queued" && (
                       <>
                         <button className="r-cell" disabled={selIndex === 0} onClick={() => send({ type: "move", runId: sel.id, dir: -1 })}>Up</button>
@@ -454,12 +382,73 @@ function Panel({ raceId, info }: { raceId: string; info: SessionInfo }) {
                 )}
               </div>
             </div>
-
+          </div>
+          <div className="r-shell__side">
+            {track && <StewardYellows part="list" track={track} state={state} now={now} disabled={race.ended} send={send} />}
+            <div className="r-section"><span>Flags</span></div>
+            <div className="r-grid" style={{ ["--cols" as string]: 3 }}>
+              {(["green", "yellow", "red"] as Flag[]).map((f) => (
+                <button key={f} className="r-btn" aria-pressed={state.flag === f} onClick={() => state.flag !== f && send({ type: "flag", flag: f })}>
+                  {f}
+                </button>
+              ))}
+            </div>
+            {!session.selfTimed && (
+              <>
+                <div className="r-section"><span>Release every</span></div>
+                <div className="r-row">
+                  <div className="r-stepper r-fill">
+                    <button className="r-cell" aria-label="Less" onClick={() => send({ type: "cadence", sec: Math.max(5, state.cadenceSec - 5) })}>-</button>
+                    <div className="r-readout r-fill">{state.cadenceSec}s</div>
+                    <button className="r-cell" aria-label="More" onClick={() => send({ type: "cadence", sec: Math.min(600, state.cadenceSec + 5) })}>+</button>
+                  </div>
+                </div>
+                <div className="r-grid" style={{ ["--cols" as string]: 4 }}>
+                  {PRESETS.map((p) => (
+                    <button key={p} className="r-btn" aria-pressed={state.cadenceSec === p} onClick={() => send({ type: "cadence", sec: p })}>
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {session.staging && (
+              <>
+                <div className="r-section"><span>Staging</span></div>
+                <input className="r-field" placeholder="Driver" aria-label="Driver name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && stage()} />
+                {!race.teamsOff && <div className="r-select">
+                  <select aria-label="Team" value={teamId} onChange={(e) => setTeamId(e.target.value)}>
+                    <option value="">Independent</option>
+                    {teams.map((t) => (
+                      <option key={t.id} value={t.id}>{t.name}</option>
+                    ))}
+                  </select>
+                </div>}
+                <div className="r-row">
+                  <input className="r-field r-fill" placeholder="Plate" aria-label="Plate" value={plate} onChange={(e) => setPlate(e.target.value)} onKeyDown={(e) => e.key === "Enter" && stage()} />
+                  <input className="r-field" style={{ width: 64 }} placeholder="No" aria-label="Driver number" maxLength={4} value={number} onChange={(e) => setNumber(e.target.value)} onKeyDown={(e) => e.key === "Enter" && stage()} />
+                  <button className="r-btn" style={{ width: 90 }} disabled={!name.trim() || (!plate.trim() && !number.trim())} onClick={stage}>Stage</button>
+                </div>
+              </>
+            )}
+            <div className="r-section"><span>Sort</span></div>
+            <div className="r-grid" style={{ ["--cols" as string]: 2 }}>
+              <button className="r-btn" aria-pressed={sort === "fastest"} onClick={() => setSort("fastest")}>Fastest</button>
+              <button className="r-btn" aria-pressed={sort === "last"} onClick={() => setSort("last")}>Last run</button>
+            </div>
+            <div className="r-section"><span>Stage</span></div>
+            <div className="r-row"><button className="r-btn is-danger" style={{ width: 90 }} onClick={() => setDialog({ kind: "reset" })}>Reset</button></div>
+          </div>
+        <div className="r-shell__main">
+        {race.ended && <div className="r-banner is-red" style={{ flex: "none" }}>Race ended. Commands are disabled.</div>}
+        {session.type === "race" && !race.ended && <div className="r-banner is-teal" style={{ flex: "none" }}>Race timing is not available. Races are run separately.</div>}
+        <div className="r-row" style={{ flex: "1 1 0", minHeight: 0 }}>
+          <div className="r-stack r-fill">
             <div className="r-panel r-fill r-flexwrap">
               <TimingTable rows={rows} now={now} selId={selId} onSelect={setSelId} bestFinal={bestFinal} modeLabel={rows.some((r) => r.mode === "long") ? modeText : undefined} onRadio={state.onRadio} nextId={releasable(state.runs)?.id} classes={race.classes} noTeams={race.teamsOff} />
             </div>
 
-            <div className="r-row" style={{ height: "clamp(120px, 24vh, 270px)", flex: "none" }}>
+            <div className="r-row" style={{ height: "clamp(200px, 36vh, 300px)", flex: "none" }}>
               <div className="r-panel r-fill">
                 <div className="r-header">Race log</div>
                 <div className="r-log r-log--wrap" ref={logRef} style={{ flex: "1 1 0", minHeight: 0 }}>
@@ -483,14 +472,11 @@ function Panel({ raceId, info }: { raceId: string; info: SessionInfo }) {
                 </div>
               </div>
 
-              <div className="r-panel" style={{ width: 340 }}>
-                <div className="r-header">Selected car</div>
-                <div className="r-log r-log--title">{sel ? carTitle(sel) : ""}</div>
+              {sel && (sel.entry || sel.laps?.length || selNotes.length) ? (
+              <div className="r-panel" style={{ width: 300 }}>
+                <div className="r-header">Car details</div>
                 <div className="r-log" style={{ flex: "1 1 0", minHeight: 0 }}>
-                  {sel && <CarDrivers runs={state.runs} sel={sel} />}
-                  {sel?.penalties.map((p, i) => (
-                    <div className="r-log__line is-red" key={i}>{fmtPenalty(p.ms)} {p.name}</div>
-                  ))}
+                  <CarDrivers runs={state.runs} sel={sel} />
                   {sel?.laps?.map((l, i) => (
                     <div className={`r-log__line${l === Math.min(...sel.laps!) ? " is-magenta" : ""}`} key={`l${i}`}>Lap {i + 1} {fmtTime(l)}</div>
                   ))}
@@ -499,6 +485,7 @@ function Panel({ raceId, info }: { raceId: string; info: SessionInfo }) {
                   ))}
                 </div>
               </div>
+              ) : null}
             </div>
           </div>
         </div>

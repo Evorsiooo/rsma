@@ -48,7 +48,6 @@ New class names only; no existing rule is changed. Flagman only (the RSMA site m
 | `r-flexwrap` | Wraps a table; cells with `data-prio="3"` hide first (under 880px), `2` (under 680px), `1` (under 520px) | |
 | `r-actionbar` | Verbs of the selected row, docked under the table. `r-actionbar__who`, `__end` (danger verbs), `__empty` | fixed height, nothing jumps |
 | `r-pop` | Non-modal `r-dialog` tied to a place, inside `r-popanchor`; `Pop` component closes on Escape or outside press | |
-| `r-fold` | `<details class="r-fold"><summary class="r-header">`; shows + / - | |
 | `is-danger`, `is-armed` | Red label on any `r-btn` / `r-cell`; armed = first press of a guarded control (`GuardButton`) | |
 | `r-btn--touch`, `r-cell--touch` | 48px high for phones | |
 | `r-cell[aria-pressed]` | Selected look for `r-cell`, same as `is-on` (Flagman only) | one selected mechanism: `aria-pressed` |

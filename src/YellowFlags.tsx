@@ -18,14 +18,14 @@ interface Common {
 }
 
 /** Steward panel: the map and one list of team reports and confirmed yellows. Drag with the left button to confirm segments, with the right button to clear them. */
-export function StewardYellows({ track, state, now, disabled, send }: Common & { disabled: boolean; send: (c: import("../shared/commands").Command) => Promise<boolean> }) {
+export function StewardYellows({ track, state, now, disabled, send, part }: Common & { part?: "map" | "list"; disabled: boolean; send: (c: import("../shared/commands").Command) => Promise<boolean> }) {
   const segs = useMemo(() => segmentsOf(track.geometry), [track]);
   const name = (id: string) => segs.find((s) => s.id === id)?.name ?? id;
   const yellow = state.zones.map((z) => z.seg);
   const pending = [...new Set(state.zoneReports.map((r) => r.seg))];
   return (
     <>
-      <div className="r-section"><span>Track map</span></div>
+      {part !== "list" && (
       <div className="r-blank" style={{ padding: 4 }}>
         <TrackMap
           geometry={track.geometry}
@@ -44,6 +44,8 @@ export function StewardYellows({ track, state, now, disabled, send }: Common & {
           }}
         />
       </div>
+      )}
+      {part !== "map" && <>
       <div className="r-section"><span>Yellow segments</span></div>
       <div className="r-stack" style={{ gap: 4 }}>
         {state.zoneReports.map((r) => (
@@ -63,19 +65,20 @@ export function StewardYellows({ track, state, now, disabled, send }: Common & {
         ))}
         <button className="r-btn" disabled={disabled || state.zones.length === 0} onClick={() => send({ type: "zoneClearAll" })}>Clear all yellows</button>
       </div>
+      </>}
     </>
   );
 }
 
 /** Team panel: the map shows confirmed yellows and the team's own reports. Dragging with the left button reports segments; with the right button it withdraws the team's reports and reports confirmed yellows as clear. */
-export function TeamYellows({ track, state, team, disabled, report, withdraw }: Omit<Common, "now"> & { team: string; car?: string; disabled: boolean; report: (seg: string, clear?: boolean) => void; withdraw: (id: string) => void }) {
+export function TeamYellows({ track, state, team, disabled, report, withdraw, part }: Omit<Common, "now"> & { part?: "map" | "list"; team: string; car?: string; disabled: boolean; report: (seg: string, clear?: boolean) => void; withdraw: (id: string) => void }) {
   const segs = useMemo(() => segmentsOf(track.geometry), [track]);
   const name = (id: string) => segs.find((s) => s.id === id)?.name ?? id;
   const mine = state.zoneReports.filter((r) => r.team === team);
   const yellow = state.zones.map((z) => z.seg);
   return (
     <>
-      <div className="r-section"><span>Track map</span></div>
+      {part !== "list" && (
       <div className="r-blank" style={{ padding: 4 }}>
         <TrackMap
           geometry={track.geometry}
@@ -95,7 +98,8 @@ export function TeamYellows({ track, state, team, disabled, report, withdraw }: 
           }}
         />
       </div>
-      {mine.map((r) => (
+      )}
+      {part !== "map" && mine.map((r) => (
         <div className="r-row" style={{ alignItems: "center", gap: 4 }} key={r.id}>
           <span className="r-text r-fill" style={{ color: "var(--r-teal)" }}>You reported {name(r.seg)}{r.kind === "clear" ? " clear" : ""}{r.car ? ` ${r.car}` : ""}</span>
           <button className="r-cell r-cell--wide" style={{ height: 19 }} disabled={disabled} onClick={() => withdraw(r.id)}>Withdraw</button>

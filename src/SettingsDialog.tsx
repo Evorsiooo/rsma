@@ -11,7 +11,8 @@ export function SettingsButton({ onClick }: { onClick: () => void }) {
   return (
     <button className="r-btn r-btn--icon" aria-label="Settings" title="Settings" style={{ width: 30, padding: 0 }} onClick={onClick}>
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor" style={{ display: "block", margin: "auto" }}>
-        <path d="M6 0h4v2h2v1h1v2h2v4h-2v1h-1v2h-2v1h-2v2H6v-2H4v-1H3v-2H1V5h2V4h1V2h2zM8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" fillRule="evenodd" />
+        <circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeDasharray="1.7 1.7" />
+        <path d="M8 3.2a4.8 4.8 0 1 0 0 9.6a4.8 4.8 0 1 0 0-9.6zM8 6a2 2 0 1 1 0 4a2 2 0 1 1 0-4z" fillRule="evenodd" />
       </svg>
     </button>
   );

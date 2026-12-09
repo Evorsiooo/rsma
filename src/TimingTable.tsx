@@ -107,7 +107,7 @@ export function TimingTable({ rows: all, now, selId, onSelect, bestFinal, mine, 
                     </span>
                   )}
                 </td>
-                <td className="is-left" style={{ color: "var(--r-red)" }} data-prio="2">{r.plate}</td>
+                <td className="is-left" data-prio="2">{r.plate}</td>
               </>
             ) : (
               <>
@@ -123,7 +123,7 @@ export function TimingTable({ rows: all, now, selId, onSelect, bestFinal, mine, 
                     </span>
                   )}
                 </td>
-                <td className="is-left" style={{ color: "var(--r-red)" }} data-prio="2">{r.plate}</td>
+                <td className="is-left" data-prio="2">{r.plate}</td>
                 {!noTeams && <td className="is-left" style={{ overflow: "hidden", textOverflow: "ellipsis" }} data-prio="2">{r.teamName ?? ""}</td>}
                 <td className="is-left" style={{ overflow: "hidden", textOverflow: "ellipsis" }} data-prio="3">{r.car ?? ""}</td>
                 {classes?.length ? <td className="is-left" style={{ color: "var(--r-text-dim)" }} data-prio="3">{classOf(classes, r.car) ?? ""}</td> : null}

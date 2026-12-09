@@ -59,7 +59,7 @@ function SessionClockLcd({ session, offset }: { session: SessionInfo["session"];
     <>
       <div className="r-header">{cd.header}</div>
       <div className="r-module__well">
-        <Lcd value={cd.lcd} h={36} label="Time to session end" />
+        <Lcd value={cd.lcd} h={cd.lcd.length > 5 ? 28 : 36} label="Time to session end" />
       </div>
     </>
   );
@@ -294,13 +294,113 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
     <div className="page">
       <Topbar end={<SettingsButton onClick={() => audio.setSettingsOpen(true)} />}>
         <span className="r-text">{team.name}</span>
-        <span className="r-text r-text--dim">{race.name}{race.championship ? ` · ${race.championship}` : ""}</span>
+        <span className="r-text r-text--dim r-topbar__title">{race.name}{race.championship ? ` · ${race.championship}` : ""}</span>
         <SessionSelect sessions={race.sessions} current={session.id} suffix={`/team/${team.id}`} width={180} />
+        {live ? <div className="r-lamp r-lamp--fixed" title="Connected to the race">LIVE</div> : <div className="r-lamp r-lamp--fixed r-lamp--red is-blink" title="Not connected">OFF</div>}
       </Topbar>
-      <div className="r-shell">
+      <div className={`r-shell${track ? " r-shell--map" : ""}`}>
+          {track && <div className="r-shell__corner">
+              <TeamYellows part="map"
+                track={track}
+                state={state}
+                team={team.id}
+                disabled={race.ended}
+                report={async (seg, clear) => {
+                  const err = await reportYellow(sessionId, team.id, seg, sel ? (sel.number ? `#${sel.number}` : sel.name) : undefined, clear);
+                  if (err) toast(ERRORS[err] ?? "Report not sent.");
+                }}
+                withdraw={async (rid) => {
+                  const err = await withdrawYellow(sessionId, team.id, rid);
+                  if (err) toast(ERRORS[err] ?? "Report not withdrawn.");
+                }}
+              />
+          </div>}
+          <div className="r-shell__strip">
+        <div className="r-strip">
+          <div className="r-module" style={{ width: 190 }}>
+            <SessionClockLcd session={session} offset={offset} />
+          </div>
+          <div className="r-module" style={{ width: 160 }}>
+            <div className="r-header">Next release</div>
+            <div className="r-module__well">
+              <Lcd value={releaseAt == null ? "--:--" : mmss(Math.max(0, releaseAt - now))} h={36} label="Time to team's next release" />
+            </div>
+          </div>
+          <div className="r-module" style={{ width: 96 }}>
+            <div className="r-header">On track</div>
+            <div className="r-module__well"><Lcd value={String(mineOnTrack)} h={32} ghost={1} label="Team cars on track" /></div>
+          </div>
+          <div className="r-module" style={{ width: 96 }}>
+            <div className="r-header">Queued</div>
+            <div className="r-module__well"><Lcd value={String(mineQueued)} h={32} ghost={1} label="Team cars queued" /></div>
+          </div>
+          <FinishWatch rows={rows} now={now} mine={(r) => r.team === team.id} />
+        </div>
+
+        <div className="r-row" style={{ height: 42, flex: "none" }}>
+          {session.selfTimed && (
+            <button className="r-btn r-btn--advance" style={{ width: 112 }} disabled={!nextCar || race.ended || now < session.startsAt || now >= session.endsAt} onClick={() => timing("go")}>
+              <span>Go</span>
+            </button>
+          )}
+          <div className={`r-plate is-${state.flag}`} style={{ width: 120 }}>{FLAG_WORD[state.flag]}</div>
+          <div className="r-plate r-fill">
+            {counting.length > 0 ? Math.ceil((counting[0].startedAt! - now) / 1000) : session.selfTimed && nextCar ? [nextCar.name, nextCar.number ? `#${nextCar.number}` : "", nextCar.plate].filter(Boolean).join("  ") : ""}
+          </div>
+          {session.selfTimed && (
+            <button className="r-btn r-btn--advance" style={{ width: 150 }} disabled={race.ended || now < session.startsAt} onClick={() => timing("finish")}>
+              <span>Stop</span>
+            </button>
+          )}
+        </div>
+                      <div className="r-popanchor" style={{ flex: "none" }}>
+              <div className="r-actionbar">
+                {sel && sel.team === team.id && !race.ended ? (
+                  <>
+                    {sel.entry && session.selfTimed && (
+                      <button className="r-cell" disabled={!carOnTrack || carQueue.length === 0} onClick={() => driverCmd("swap", carQueue[0].id)}>Swap driver</button>
+                    )}
+                    {session.selfTimed && sel.status === "queued" && (
+                      <>
+                        <button className="r-cell" disabled={selOwnIdx === 0} onClick={() => moveCar(sel.id, -1)}>Up</button>
+                        <button className="r-cell" disabled={selOwnIdx === ownQueue.length - 1} onClick={() => moveCar(sel.id, 1)}>Down</button>
+                      </>
+                    )}
+                    {session.selfTimed && sel.status === "onstage" && (
+                      <>
+                        {sel.mode === "long" && <button className="r-cell" disabled={sel.startedAt! > now} onClick={() => timing("finish", sel.id)}>Finish</button>}
+                        <button className="r-cell" disabled={sel.startedAt! > now} onClick={() => setDialog({ kind: "attribute", runId: sel.id })}>Attribute time</button>
+                        {sel.mode === "long" && <button className="r-cell" disabled={sel.startedAt! > now} onClick={() => send({ type: "lap", runId: sel.id })}>Lap</button>}
+                      </>
+                    )}
+                    {session.selfTimed && sel.status === "dnf" && sel.startedAt != null && <button className="r-cell" onClick={() => send({ type: "undnf", runId: sel.id })}>Undo DNF</button>}
+                    {session.selfTimed && sel.status === "finished" && sel.startedAt != null && <button className="r-cell" onClick={() => send({ type: "unattribute", runId: sel.id })}>Remove time</button>}
+                    {session.selfTimed && (sel.status === "finished" || sel.status === "dnf") && (
+                      <button className="r-cell" disabled={hasActiveRun} onClick={() => send({ type: "queueAgain", runId: sel.id })}>Queue again</button>
+                    )}
+                    {session.selfTimed && (sel.status === "queued" || sel.status === "onstage") && (
+                      <button className="r-cell" aria-pressed={sel.mode === "long"} disabled={!!sel.laps?.length && sel.mode === "long"} onClick={() => send({ type: "setMode", runId: sel.id, mode: sel.mode === "long" ? "quali" : "long" })}>
+                        {sel.mode === "long" ? "Long run" : "Quali"}
+                      </button>
+                    )}
+                    {session.selfTimed && !sel.entry && <button className="r-cell" onClick={() => setDialog({ kind: "editInfo", runId: sel.id })}>Edit info</button>}
+                    {session.selfTimed && <button className="r-cell" onClick={() => setDialog({ kind: "setTime", runId: sel.id })}>Set time</button>}
+                    <button className="r-cell" onClick={() => setDialog({ kind: "notes", runId: sel.id })}>{selNotes.length ? `Notes (${selNotes.length})` : "Notes"}</button>
+                    <div className="r-actionbar__end">
+                      {session.selfTimed && sel.status === "onstage" && (
+                        <GuardButton className="r-cell is-danger" confirmLabel="Confirm DNF" onConfirm={() => send({ type: "dnf", runId: sel.id })}>DNF</GuardButton>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <span className="r-actionbar__empty">Select one of your cars</span>
+                )}
+              </div>
+            </div>
+          </div>
           <div className="r-shell__side">
             {track && (
-              <TeamYellows
+              <TeamYellows part="list"
                 track={track}
                 state={state}
                 team={team.id}
@@ -345,6 +445,8 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
                 </div>
               </div>
             )}
+            {(plan.length > 0 || windows.length > 0) && (
+              <>
             <div className={`r-timeline${endurance ? " r-timeline--drivers" : ""}`} aria-label="Pit windows">
               {plan.map((p, i) => (
                 <div className={`r-timeline__driver is-${tone(p.driver)}`} key={p.id} style={{ ["--from" as string]: pct(p.fromMs), ["--len" as string]: pct((plan[i + 1]?.fromMs ?? lengthMs) - p.fromMs) }}>
@@ -363,6 +465,8 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
                 </span>
               ))}
             </div>
+              </>
+            )}
             {endurance && (
               <div className="r-grid" style={{ ["--cols" as string]: 2 }}>
                 <button className="r-btn" aria-pressed={lane === "pit"} onClick={() => setLane("pit")}>Pit window</button>
@@ -441,97 +545,8 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
         <div className="r-shell__main">
         {race.ended && <div className="r-banner is-red" style={{ flex: "none" }}>Race ended.</div>}
         {session.type === "race" && !race.ended && <div className="r-banner is-teal" style={{ flex: "none" }}>Race timing is not available. Races are run separately.</div>}
-        <div className="r-strip">
-          <div className="r-module" style={{ width: 84 }}>
-            <div className="r-header">Link</div>
-            <div className="r-module__well r-module__well--bare">
-              {live ? <div className="r-lamp r-lamp--fixed">LIVE</div> : <div className="r-lamp r-lamp--fixed r-lamp--red is-blink">OFF</div>}
-            </div>
-          </div>
-          <div className="r-module" style={{ width: 150 }}>
-            <SessionClockLcd session={session} offset={offset} />
-          </div>
-          <div className="r-module" style={{ width: 170 }}>
-            <div className="r-header">Next release</div>
-            <div className="r-module__well">
-              <Lcd value={releaseAt == null ? "--:--" : mmss(Math.max(0, releaseAt - now))} h={36} label="Time to team's next release" />
-            </div>
-          </div>
-          <div className="r-module" style={{ width: 76 }}>
-            <div className="r-header">On track</div>
-            <div className="r-module__well"><Lcd value={String(mineOnTrack)} h={32} ghost={1} label="Team cars on track" /></div>
-          </div>
-          <div className="r-module" style={{ width: 76 }}>
-            <div className="r-header">Queued</div>
-            <div className="r-module__well"><Lcd value={String(mineQueued)} h={32} ghost={1} label="Team cars queued" /></div>
-          </div>
-          <FinishWatch rows={rows} now={now} mine={(r) => r.team === team.id} />
-        </div>
-
-        <div className="r-row" style={{ height: 42, flex: "none" }}>
-          {session.selfTimed && (
-            <button className="r-btn r-btn--advance" style={{ width: 112 }} disabled={!nextCar || race.ended || now < session.startsAt || now >= session.endsAt} onClick={() => timing("go")}>
-              <span>Go</span>
-            </button>
-          )}
-          <div className={`r-plate is-${state.flag}`} style={{ width: 120 }}>{FLAG_WORD[state.flag]}</div>
-          <div className="r-plate r-fill">
-            {counting.length > 0 ? Math.ceil((counting[0].startedAt! - now) / 1000) : session.selfTimed && nextCar ? [nextCar.name, nextCar.number ? `#${nextCar.number}` : "", nextCar.plate].filter(Boolean).join("  ") : ""}
-          </div>
-          {session.selfTimed && (
-            <button className="r-btn r-btn--advance" style={{ width: 150 }} disabled={race.ended || now < session.startsAt} onClick={() => timing("finish")}>
-              <span>Line crossed</span>
-            </button>
-          )}
-        </div>
-
         <div className="r-row" style={{ flex: "1 1 0", minHeight: 0 }}>
           <div className="r-stack r-fill">
-            <div className="r-popanchor" style={{ flex: "none" }}>
-              <div className="r-actionbar">
-                {sel && sel.team === team.id && !race.ended ? (
-                  <>
-                    <div className="r-actionbar__who">{carTitle(sel)}</div>
-                    {sel.entry && session.selfTimed && (
-                      <button className="r-cell" disabled={!carOnTrack || carQueue.length === 0} onClick={() => driverCmd("swap", carQueue[0].id)}>Swap driver</button>
-                    )}
-                    {session.selfTimed && sel.status === "queued" && (
-                      <>
-                        <button className="r-cell" disabled={selOwnIdx === 0} onClick={() => moveCar(sel.id, -1)}>Up</button>
-                        <button className="r-cell" disabled={selOwnIdx === ownQueue.length - 1} onClick={() => moveCar(sel.id, 1)}>Down</button>
-                      </>
-                    )}
-                    {session.selfTimed && sel.status === "onstage" && (
-                      <>
-                        {sel.mode === "long" && <button className="r-cell" disabled={sel.startedAt! > now} onClick={() => timing("finish", sel.id)}>Finish</button>}
-                        <button className="r-cell" disabled={sel.startedAt! > now} onClick={() => setDialog({ kind: "attribute", runId: sel.id })}>Attribute time</button>
-                        {sel.mode === "long" && <button className="r-cell" disabled={sel.startedAt! > now} onClick={() => send({ type: "lap", runId: sel.id })}>Lap</button>}
-                      </>
-                    )}
-                    {session.selfTimed && sel.status === "dnf" && sel.startedAt != null && <button className="r-cell" onClick={() => send({ type: "undnf", runId: sel.id })}>Undo DNF</button>}
-                    {session.selfTimed && sel.status === "finished" && sel.startedAt != null && <button className="r-cell" onClick={() => send({ type: "unattribute", runId: sel.id })}>Remove time</button>}
-                    {session.selfTimed && (sel.status === "finished" || sel.status === "dnf") && (
-                      <button className="r-cell" disabled={hasActiveRun} onClick={() => send({ type: "queueAgain", runId: sel.id })}>Queue again</button>
-                    )}
-                    {session.selfTimed && (sel.status === "queued" || sel.status === "onstage") && (
-                      <button className="r-cell" aria-pressed={sel.mode === "long"} disabled={!!sel.laps?.length && sel.mode === "long"} onClick={() => send({ type: "setMode", runId: sel.id, mode: sel.mode === "long" ? "quali" : "long" })}>
-                        {sel.mode === "long" ? "Long run" : "Quali"}
-                      </button>
-                    )}
-                    {session.selfTimed && !sel.entry && <button className="r-cell" onClick={() => setDialog({ kind: "editInfo", runId: sel.id })}>Edit info</button>}
-                    {session.selfTimed && <button className="r-cell" onClick={() => setDialog({ kind: "setTime", runId: sel.id })}>Set time</button>}
-                    <button className="r-cell" onClick={() => setDialog({ kind: "notes", runId: sel.id })}>{selNotes.length ? `Notes (${selNotes.length})` : "Notes"}</button>
-                    <div className="r-actionbar__end">
-                      {session.selfTimed && sel.status === "onstage" && (
-                        <GuardButton className="r-cell is-danger" confirmLabel="Confirm DNF" onConfirm={() => send({ type: "dnf", runId: sel.id })}>DNF</GuardButton>
-                      )}
-                    </div>
-                  </>
-                ) : (
-                  <span className="r-actionbar__empty">Select one of your cars</span>
-                )}
-              </div>
-            </div>
             <div className="r-panel r-fill r-flexwrap">
               <TimingTable
                 rows={rows}
@@ -547,7 +562,7 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
               />
             </div>
 
-            <div className="r-row" style={{ height: endurance ? "clamp(190px, 30vh, 340px)" : "clamp(120px, 24vh, 270px)", flex: "none" }}>
+            <div className="r-row" style={{ height: endurance ? "clamp(190px, 30vh, 340px)" : "clamp(200px, 36vh, 300px)", flex: "none" }}>
               <div className="r-panel r-fill">
                 <div className="r-header">Race log</div>
                 <div className="r-log r-log--wrap" ref={logRef} style={{ flex: "1 1 0", minHeight: 0 }}>
@@ -558,21 +573,18 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
                 <div className="r-grid" style={{ ["--cols" as string]: 4 }}>
                   <button className={`r-cell${!toStewards ? " is-on" : ""}`} aria-pressed={!toStewards} onClick={() => setToStewards(false)}>Team</button>
                   <button className={`r-cell${toStewards ? " is-on" : ""}`} aria-pressed={toStewards} onClick={() => setToStewards(true)}>Stewards</button>
-                  <button className="r-cell" disabled={race.ended || drivers.length === 0} onClick={() => setAsking(true)}>Ask driver</button>
+                  <button className="r-cell" disabled={race.ended || drivers.length === 0} onClick={() => setAsking(true)}>Driver</button>
                   <button className="r-cell" disabled={!text.trim() || race.ended} onClick={transmit}>Transmit</button>
                 </div>
               </div>
 
-              <div className="r-panel" style={{ width: 340 }}>
-                <div className="r-header">Selected car</div>
-                <div className="r-log r-log--title">{sel ? carTitle(sel) : ""}</div>
+              {sel && (sel.entry || sel.laps?.length || selNotes.length) ? (
+              <div className="r-panel" style={{ width: 300 }}>
+                <div className="r-header">Car details</div>
                 <div className="r-log" style={{ flex: "1 1 0", minHeight: 0 }}>
                   {sel && <CarDrivers runs={state.runs} sel={sel} />}
                   {sel?.laps?.map((l, i) => (
                     <div className={`r-log__line${l === Math.min(...sel.laps!) ? " is-magenta" : ""}`} key={`l${i}`}>Lap {i + 1} {fmtTime(l)}</div>
-                  ))}
-                  {sel?.penalties.map((p, i) => (
-                    <div className="r-log__line is-red" key={i}>{fmtPenalty(p.ms)} {p.name}</div>
                   ))}
                   {selNotes.map((n) => (
                     <div className="r-log__line is-dim" key={n.id}>{n.text}</div>
@@ -590,6 +602,7 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
                   </>
                 )}
               </div>
+              ) : null}
             </div>
           </div>
         </div>
@@ -641,7 +654,7 @@ function AskDialog({ sessionId, teamId, drivers, onClose }: { sessionId: string;
   };
   return (
     <Dialog
-      title="Ask driver"
+      title="Driver"
       size="l"
       onClose={onClose}
       foot={

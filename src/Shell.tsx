@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { startSignIn } from "./access";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { api } from "./api";
 import { useMe } from "./me";
 
@@ -10,18 +10,14 @@ export const DISCORD_URL = "https://discord.gg/29TEDUnRR7";
 /** Top bar: brand link, optional left items, then the signed-in user or the sign-in button. */
 export function Topbar({ children, end }: { children?: ReactNode; end?: ReactNode }) {
   const { me, setMe } = useMe();
-  const nav = useNavigate();
   return (
     <div className="r-topbar">
-      <Link to="/" className="r-text" style={{ textDecoration: "none" }}>
-        FLAGMAN
+      <span className="r-text">FLAGMAN</span>
+      <Link to="/" className="r-text r-text--dim" style={{ textDecoration: "underline" }}>
+        RSMA site
       </Link>
       {children}
       <div className="r-topbar__end">
-        {end}
-        <button className="r-btn" onClick={() => nav("/")}>
-          Back to RSMA Website
-        </button>
         {me ? (
           <>
             <span className="r-user">
@@ -43,6 +39,7 @@ export function Topbar({ children, end }: { children?: ReactNode; end?: ReactNod
             Sign in
           </button>
         )}
+        {end}
       </div>
     </div>
   );
