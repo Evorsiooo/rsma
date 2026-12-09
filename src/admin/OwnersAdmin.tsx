@@ -38,20 +38,20 @@ export function OwnerEntries({ race }: { race: AdminRace }) {
   };
   const view: OwnersView = { settings: data.settings, classes, mine: [], number: null, last: null };
   return (
-    <div className="r-panel">
-      <div className="r-header">Car entries</div>
+    <div className="s-panel">
+      <div className="s-header">Car entries</div>
       {data.settings.enabled && (
-        <div className="r-row" style={{ padding: 4, alignItems: "center" }}>
-          <input className="r-field r-fill" placeholder="Roblox username" aria-label="Add an entry for" value={name} onChange={(e) => setName(e.target.value)} />
-          <div className="r-select" style={{ width: 260 }}><CarSelect v={view} car={car} other={other} onChange={(c, o) => { setCar(c); setOther(o); }} /></div>
-          {other && <input className="r-field" style={{ width: 160 }} aria-label="Car name" maxLength={40} placeholder="Car name" value={otherName} onChange={(e) => setOtherName(e.target.value)} />}
-          <button className="r-btn pri" style={{ width: 140 }} disabled={!name.trim() || (other ? !otherName.trim() : !car)} onClick={add}>Add entry</button>
+        <div className="s-row" style={{ padding: 4, alignItems: "center" }}>
+          <input className="s-field s-fill" placeholder="Roblox username" aria-label="Add an entry for" value={name} onChange={(e) => setName(e.target.value)} />
+          <div className="s-select" style={{ width: 260 }}><CarSelect v={view} car={car} other={other} onChange={(c, o) => { setCar(c); setOther(o); }} /></div>
+          {other && <input className="s-field" style={{ width: 160 }} aria-label="Car name" maxLength={40} placeholder="Car name" value={otherName} onChange={(e) => setOtherName(e.target.value)} />}
+          <button className="s-btn pri" style={{ width: 140 }} disabled={!name.trim() || (other ? !otherName.trim() : !car)} onClick={add}>Add entry</button>
         </div>
       )}
       {data.cars.length === 0 ? (
-        <div className="r-empty">No cars entered.</div>
+        <div className="s-empty">No cars entered.</div>
       ) : (
-        <table className="r-table">
+        <table className="s-table">
           <thead>
             <tr>
               <th className="is-left">Entered by</th>
@@ -71,8 +71,8 @@ export function OwnerEntries({ race }: { race: AdminRace }) {
                 <td className="is-left">{c.insured ? (c.price ? dollars(c.price) : "Yes") : "No"}</td>
                 <td className="is-left">{[...(c.drives ? [c.ownerName] : []), ...c.drivers.map((d) => d.username)].join(", ")}</td>
                 <td style={{ padding: 2 }}>
-                  <div className="r-grid" style={{ ["--cols" as string]: 1 }}>
-                    <button className="r-cell r-cell--red" onClick={async () => { const r = await ownersApi.withdraw(c.id); if (!r.ok) say(r.error); reload(); }}>Remove</button>
+                  <div className="s-grid" style={{ ["--cols" as string]: 1 }}>
+                    <button className="s-cell s-cell--red" onClick={async () => { const r = await ownersApi.withdraw(c.id); if (!r.ok) say(r.error); reload(); }}>Remove</button>
                   </div>
                 </td>
               </tr>

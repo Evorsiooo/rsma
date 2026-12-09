@@ -128,15 +128,15 @@ export function ResultsEditor({ session, onClose }: { session: SessionSummary; o
   void shown;
 
   return (
-    <div className="r-panel">
-      <div className="r-header">{`Results: ${session.name}`}</div>
-      <div className="r-stack" style={{ padding: 8 }}>
+    <div className="s-panel">
+      <div className="s-header">{`Results: ${session.name}`}</div>
+      <div className="s-stack" style={{ padding: 8 }}>
         <div className="note">
           {session.championship
             ? `Points: ${session.scoring === "window" ? "by time window" : "by finishing order"}${session.halfPoints ? ", half points" : ""}.${endurance ? " A car's points are split equally between its drivers." : ""}`
             : "This session does not count for the championship, so no points are awarded. Turn it on in the session settings."}
         </div>
-        <table className="r-table">
+        <table className="s-table">
           <thead>
             <tr>
               <th style={{ width: 44 }}>{showRank ? "Pos" : "Place"}</th>
@@ -158,12 +158,12 @@ export function ResultsEditor({ session, onClose }: { session: SessionSummary; o
                     {showRank ? (
                       i >= 0 ? i + 1 : ""
                     ) : (
-                      <input className="r-field" style={{ width: 40, textAlign: "center" }} inputMode="numeric" aria-label={`Place of ${r.drivers[0] || "driver"}`} placeholder={i >= 0 ? String(i + 1) : ""} value={r.pos} onChange={(e) => set(r.id, { pos: e.target.value.replace(/\D/g, "") })} />
+                      <input className="s-field" style={{ width: 40, textAlign: "center" }} inputMode="numeric" aria-label={`Place of ${r.drivers[0] || "driver"}`} placeholder={i >= 0 ? String(i + 1) : ""} value={r.pos} onChange={(e) => set(r.id, { pos: e.target.value.replace(/\D/g, "") })} />
                     )}
                   </td>
                   {endurance && (
                     <td className="is-left">
-                      <div className="r-select">
+                      <div className="s-select">
                         <select aria-label="Car" value={r.car} onChange={(e) => pickCar(r.id, e.target.value)}>
                           <option value="">No car</option>
                           {r.car && !cars.some((c) => carName(c) === r.car) && <option value={r.car}>{r.car}</option>}
@@ -173,15 +173,15 @@ export function ResultsEditor({ session, onClose }: { session: SessionSummary; o
                     </td>
                   )}
                   <td className="is-left">
-                    <div className="r-row" style={{ flexWrap: "wrap", gap: 2 }}>
+                    <div className="s-row" style={{ flexWrap: "wrap", gap: 2 }}>
                       {r.drivers.map((d, k) => (
-                        <input key={k} className="r-field" style={field("130px")} aria-label={`Driver ${k + 1}${endurance ? ` of ${r.car || "car"}` : ""}`} placeholder="Roblox username" maxLength={20} value={d} onChange={(e) => set(r.id, { drivers: r.drivers.map((x, j) => (j === k ? e.target.value : x)) })} onPaste={(e) => k === 0 && !endurance && paste(r.id, e.clipboardData.getData("text")) && e.preventDefault()} />
+                        <input key={k} className="s-field" style={field("130px")} aria-label={`Driver ${k + 1}${endurance ? ` of ${r.car || "car"}` : ""}`} placeholder="Roblox username" maxLength={20} value={d} onChange={(e) => set(r.id, { drivers: r.drivers.map((x, j) => (j === k ? e.target.value : x)) })} onPaste={(e) => k === 0 && !endurance && paste(r.id, e.clipboardData.getData("text")) && e.preventDefault()} />
                       ))}
-                      {endurance && <button className="r-cell" onClick={() => set(r.id, { drivers: [...r.drivers, ""] })}>Add driver</button>}
+                      {endurance && <button className="s-cell" onClick={() => set(r.id, { drivers: [...r.drivers, ""] })}>Add driver</button>}
                     </div>
                   </td>
                   {teamsOn && <td className="is-left">
-                    <div className="r-select">
+                    <div className="s-select">
                       <select aria-label={`Team of ${r.drivers[0] || "driver"}`} value={r.team} onChange={(e) => set(r.id, { team: e.target.value })}>
                         <option value="">No team</option>
                         {r.team && !teams.includes(r.team) && <option value={r.team}>{r.team}</option>}
@@ -189,11 +189,11 @@ export function ResultsEditor({ session, onClose }: { session: SessionSummary; o
                       </select>
                     </div>
                   </td>}
-                  <td><input className="r-field" aria-label={`Time of ${r.drivers[0] || "driver"}`} placeholder="1:23.456" value={r.time} onChange={(e) => set(r.id, { time: e.target.value })} /></td>
-                  {ordered.some((x) => timeMs(x) != null) && <td style={{ color: "var(--r-text-dim)" }}>{t != null && i > 0 && Number.isFinite(best) ? `+${fmtSpan(t - best)}` : ""}</td>}
+                  <td><input className="s-field" aria-label={`Time of ${r.drivers[0] || "driver"}`} placeholder="1:23.456" value={r.time} onChange={(e) => set(r.id, { time: e.target.value })} /></td>
+                  {ordered.some((x) => timeMs(x) != null) && <td style={{ color: "var(--sk-text-dim)" }}>{t != null && i > 0 && Number.isFinite(best) ? `+${fmtSpan(t - best)}` : ""}</td>}
                   <td style={{ padding: 2 }}>
-                    <div className="r-grid" style={{ ["--cols" as string]: 1 }}>
-                      <button className="r-cell r-cell--red" aria-label={`Remove ${r.drivers[0] || "row"}`} onClick={() => setRows((l) => l && l.filter((x) => x.id !== r.id))}>Remove</button>
+                    <div className="s-grid" style={{ ["--cols" as string]: 1 }}>
+                      <button className="s-cell s-cell--red" aria-label={`Remove ${r.drivers[0] || "row"}`} onClick={() => setRows((l) => l && l.filter((x) => x.id !== r.id))}>Remove</button>
                     </div>
                   </td>
                 </tr>
@@ -208,14 +208,14 @@ export function ResultsEditor({ session, onClose }: { session: SessionSummary; o
               ? "Type the place of each car. A car's drivers are listed in the order they drove. Race time is optional."
               : "Type the finishing place of each driver. Rows are sorted by place. Race time is optional; gaps are worked out when every driver has one."}
         </div>
-        <div className="r-row">
-          <button className="r-btn" style={{ width: 140 }} onClick={() => setRows((l) => l && [...l, blank()])}>{endurance ? "Add car" : "Add driver"}</button>
-          {problem && filled.length > 0 && <span className="r-form-field__error">{problem}</span>}
+        <div className="s-row">
+          <button className="s-btn" style={{ width: 140 }} onClick={() => setRows((l) => l && [...l, blank()])}>{endurance ? "Add car" : "Add driver"}</button>
+          {problem && filled.length > 0 && <span className="s-form-field__error">{problem}</span>}
         </div>
       </div>
-      <div className="r-row" style={{ justifyContent: "flex-end", padding: 4 }}>
-        {had && <button className="r-btn" style={{ width: 140 }} onClick={clear}>Remove results</button>}
-        <button className="r-btn pri" style={{ width: 160 }} disabled={!!problem} onClick={save}>Save results</button>
+      <div className="s-row" style={{ justifyContent: "flex-end", padding: 4 }}>
+        {had && <button className="s-btn" style={{ width: 140 }} onClick={clear}>Remove results</button>}
+        <button className="s-btn pri" style={{ width: 160 }} disabled={!!problem} onClick={save}>Save results</button>
       </div>
     </div>
   );

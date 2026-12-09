@@ -7,12 +7,12 @@ export function NotFound() {
   const { pathname } = useLocation();
   if (!/^\/session\/[^/]+\/(driver|steward|team\/)/.test(pathname)) return <SiteNotFound />;
   return (
-    <div className="r-screen">
-      <div className="r-plate r-plate--xl" style={{ width: 240 }}>
+    <div className="s-screen">
+      <div className="s-plate s-plate--xl" style={{ width: 240 }}>
         404
       </div>
-      <div className="r-text">Page not found</div>
-      <button className="r-btn" style={{ width: 140 }} onClick={() => nav("/")}>
+      <div className="s-text">Page not found</div>
+      <button className="s-btn" style={{ width: 140 }} onClick={() => nav("/")}>
         Home
       </button>
     </div>

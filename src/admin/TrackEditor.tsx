@@ -453,9 +453,9 @@ export function TrackEditor({ trackId, onClose, onSaved }: { trackId: string | n
     return polyD(slice(lap, q.from + e, q.from + span - e));
   };
 
-  const row = (...c: React.ReactNode[]) => <div className="r-grid" style={{ ["--cols" as string]: c.length }}>{c}</div>;
+  const row = (...c: React.ReactNode[]) => <div className="s-grid" style={{ ["--cols" as string]: c.length }}>{c}</div>;
   const btn = (label: string, on: () => void, o: { pressed?: boolean; disabled?: boolean; red?: boolean } = {}) => (
-    <button key={label} className={o.pressed ? (o.red ? "r-btn red" : "r-btn pri") : "r-btn"} disabled={o.disabled} onClick={on}>
+    <button key={label} className={o.pressed ? (o.red ? "s-btn red" : "s-btn pri") : "s-btn"} disabled={o.disabled} onClick={on}>
       {label}
     </button>
   );
@@ -469,15 +469,15 @@ export function TrackEditor({ trackId, onClose, onSaved }: { trackId: string | n
       onClose={tryClose}
       foot={
         <>
-          <span className="r-text" style={{ marginRight: "auto", alignSelf: "center" }}>{status}</span>
-          <button className="r-btn" onClick={tryClose}>{discard ? "Discard changes" : "Cancel"}</button>
-          <button className="r-btn pri" disabled={busy || !loaded} onClick={save}>Save track</button>
+          <span className="s-text" style={{ marginRight: "auto", alignSelf: "center" }}>{status}</span>
+          <button className="s-btn" onClick={tryClose}>{discard ? "Discard changes" : "Cancel"}</button>
+          <button className="s-btn pri" disabled={busy || !loaded} onClick={save}>Save track</button>
         </>
       }
     >
       <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
         <div style={{ width: CANVAS_W, flex: "none", display: "flex", flexDirection: "column", gap: 4 }}>
-          <div className="r-grid" style={{ ["--cols" as string]: 5 }}>
+          <div className="s-grid" style={{ ["--cols" as string]: 5 }}>
             {btn("Zoom in", () => zoomCentre(0.7))}
             {btn("Zoom out", () => zoomCentre(1.4))}
             {btn("Fit", () => fit(g))}
@@ -596,11 +596,11 @@ export function TrackEditor({ trackId, onClose, onSaved }: { trackId: string | n
           </svg>
         </div>
 
-        <div className="r-stack" style={{ gap: 4, flex: 1, minWidth: 0 }}>
-          <input className="r-field" placeholder="Track name" aria-label="Track name" maxLength={60} value={name} onChange={(e) => { setName(e.target.value); setDirty(true); }} />
-          <div className="r-header">Step</div>
+        <div className="s-stack" style={{ gap: 4, flex: 1, minWidth: 0 }}>
+          <input className="s-field" placeholder="Track name" aria-label="Track name" maxLength={60} value={name} onChange={(e) => { setName(e.target.value); setDirty(true); }} />
+          <div className="s-header">Step</div>
           {STEPS.map((s, i) => btn(`${i + 1} ${s}`, () => { setStep(i as Step); setSel(null); setTool("add"); setHot(null); }, { pressed: step === i, disabled: i > 1 && g.line.length < 3 && !closed }))}
-          <div className="r-header">{STEPS[step]}</div>
+          <div className="s-header">{STEPS[step]}</div>
           {step === 0 && (
             <>
               <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { importImage(e.target.files?.[0]); e.target.value = ""; }} />
@@ -641,11 +641,11 @@ export function TrackEditor({ trackId, onClose, onSaved }: { trackId: string | n
           {step === 6 && (
             <>
               {addDelete("Add point of interest", "Delete point of interest")}
-              <input className="r-field" aria-label="Label" placeholder={sel?.kind === "poi" ? "Label" : "Select a point to name it"} maxLength={16} disabled={sel?.kind !== "poi"} value={sel?.kind === "poi" ? g.pois?.[sel.i]?.label ?? "" : ""} onChange={(e) => sel?.kind === "poi" && (setDirty(true), setG({ ...g, pois: (g.pois ?? []).map((q, i) => (i === sel.i ? { ...q, label: e.target.value.toUpperCase() } : q)) }))} />
+              <input className="s-field" aria-label="Label" placeholder={sel?.kind === "poi" ? "Label" : "Select a point to name it"} maxLength={16} disabled={sel?.kind !== "poi"} value={sel?.kind === "poi" ? g.pois?.[sel.i]?.label ?? "" : ""} onChange={(e) => sel?.kind === "poi" && (setDirty(true), setG({ ...g, pois: (g.pois ?? []).map((q, i) => (i === sel.i ? { ...q, label: e.target.value.toUpperCase() } : q)) }))} />
               {btn("Clear points of interest", () => commit({ ...g, pois: [] }), { disabled: !g.pois?.length })}
             </>
           )}
-          {needsLine && <div className="r-text">Close the loop in Trace first.</div>}
+          {needsLine && <div className="s-text">Close the loop in Trace first.</div>}
         </div>
       </div>
     </Dialog>

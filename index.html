@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Flagman</title>
     <link rel="icon" id="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preload" href="/fonts/archivo-italic-800-125.ttf" as="font" type="font/ttf" crossorigin />
     <script>
       // The start-up requests leave now, while the app's code is still downloading; src/api.ts picks the answers up.
       (function () {
@@ -24,6 +23,22 @@
     </script>
   </head>
   <body>
+    <script>
+      // Website or Flagman look, from the address, before anything is drawn (see src/side.ts).
+      (function () {
+        if (!/^\/session\/[^/]+\/(driver|steward|team\/[^/]+)\/?$/.test(location.pathname)) {
+          document.documentElement.classList.add("is-site");
+          document.body.classList.add("is-site");
+          document.title = "RSMA";
+          var i = document.getElementById("icon");
+          i.type = "image/png";
+          i.href = "/rsma-icon.png";
+          var f = document.createElement("link");
+          f.rel = "preload"; f.as = "font"; f.type = "font/ttf"; f.crossOrigin = ""; f.href = "/fonts/archivo-italic-800-125.ttf";
+          document.head.appendChild(f);
+        }
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

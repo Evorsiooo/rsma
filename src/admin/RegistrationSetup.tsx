@@ -76,7 +76,7 @@ function draftOf(race: AdminRace, ev: EventView | null, root: string | null): Dr
 const num = (v: string) => (/^\d{1,3}$/.test(v) ? Number(v) : NaN);
 
 const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <label className="r-row" style={{ alignItems: "center" }}>
+  <label className="s-row" style={{ alignItems: "center" }}>
     <span style={{ width: 260, flex: "none" }}>{label}</span>
     {children}
   </label>
@@ -87,7 +87,7 @@ export function RegistrationSetup({ race, ev, reload }: { race: AdminRace; ev: E
   const roots = ev ? [...new Set(race.sessions.map((s) => ev.sessions[s.id]?.root).filter((r): r is string => !!r))] : [];
   const used = new Set(race.sessions.filter((s) => ev?.sessions[s.id]).map((s) => s.id));
   const [adding, setAdding] = useState(false);
-  if (race.sessions.length === 0) return <div className="r-panel"><div className="r-header">Registration</div><div className="r-empty">Add a session first.</div></div>;
+  if (race.sessions.length === 0) return <div className="s-panel"><div className="s-header">Registration</div><div className="s-empty">Add a session first.</div></div>;
   return (
     <>
       {roots.map((root) => (
@@ -95,8 +95,8 @@ export function RegistrationSetup({ race, ev, reload }: { race: AdminRace; ev: E
       ))}
       {roots.length === 0 && <GroupEditor race={race} ev={ev} root={null} used={used} reload={reload} several={false} />}
       {roots.length > 0 && used.size < race.sessions.length && !adding && (
-        <div className="r-row" style={{ padding: "4px 0" }}>
-          <button className="r-btn" style={{ width: 240 }} onClick={() => setAdding(true)}>Add a separate registration</button>
+        <div className="s-row" style={{ padding: "4px 0" }}>
+          <button className="s-btn" style={{ width: 240 }} onClick={() => setAdding(true)}>Add a separate registration</button>
         </div>
       )}
       {adding && <GroupEditor race={race} ev={ev} root={null} used={used} reload={() => { setAdding(false); reload(); }} several onCancel={() => setAdding(false)} />}
@@ -220,36 +220,36 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
     }
   };
   const title = (t: string) => (several && root ? `${t} · ${[...members].map((id) => race.sessions.find((s) => s.id === id)?.name).join(", ")}` : t);
-  const tdim = { color: "var(--r-text-dim)" } as const;
+  const tdim = { color: "var(--sk-text-dim)" } as const;
 
   return (
     <>
       {!root && ev && ev.sessions && Object.keys(ev.sessions).length === 0 && several === false && (
-        <div className="r-panel">
-          <div className="r-header">Registration</div>
-          <div className="r-empty">Registration is off for this event. Choose the sessions it covers below and save to turn it on.</div>
+        <div className="s-panel">
+          <div className="s-header">Registration</div>
+          <div className="s-empty">Registration is off for this event. Choose the sessions it covers below and save to turn it on.</div>
         </div>
       )}
-      <div className="r-panel">
-        <div className="r-header">{title("Window")}</div>
+      <div className="s-panel">
+        <div className="s-header">{title("Window")}</div>
         <div style={{ padding: 8, display: "grid", gap: 6 }}>
-          <Row label="Registration opens"><input className="r-field r-fill" type="datetime-local" aria-label="Registration opens" value={d.opens} onChange={(e) => set({ opens: e.target.value })} /></Row>
-          <Row label="Registration closes"><input className="r-field r-fill" type="datetime-local" aria-label="Registration closes" value={d.deadline} onChange={(e) => set({ deadline: e.target.value })} /></Row>
+          <Row label="Registration opens"><input className="s-field s-fill" type="datetime-local" aria-label="Registration opens" value={d.opens} onChange={(e) => set({ opens: e.target.value })} /></Row>
+          <Row label="Registration closes"><input className="s-field s-fill" type="datetime-local" aria-label="Registration closes" value={d.deadline} onChange={(e) => set({ deadline: e.target.value })} /></Row>
         </div>
       </div>
-      <div className="r-panel">
-        <div className="r-header">Spots</div>
+      <div className="s-panel">
+        <div className="s-header">Spots</div>
         <div style={{ padding: 8, display: "grid", gap: 6 }}>
-          <Row label={d.endurance ? "Car spots (all teams together)" : "Driver spots"}><input className="r-field r-fill" inputMode="numeric" aria-label={d.endurance ? "Car spots" : "Driver spots"} value={d.drivers} onChange={(e) => set({ drivers: e.target.value })} /></Row>
-          {anyTeams && <Row label="Reserved per factory team"><input className="r-field r-fill" inputMode="numeric" aria-label="Reserved per factory team" value={d.reserved} onChange={(e) => set({ reserved: e.target.value })} /></Row>}
-          {anyTeams && !d.endurance && <Row label="Most drivers all teams together (blank: none)"><input className="r-field r-fill" inputMode="numeric" aria-label="Most drivers all teams together" value={d.teamCap} onChange={(e) => set({ teamCap: e.target.value })} /></Row>}
-          {anyTeams && <Row label="Team staff spots"><input className="r-field r-fill" inputMode="numeric" aria-label="Team staff spots" value={d.employees} onChange={(e) => set({ employees: e.target.value })} /></Row>}
-          {anyTeams && <Row label="Guest spots"><input className="r-field r-fill" inputMode="numeric" aria-label="Guest spots" value={d.spectators} onChange={(e) => set({ spectators: e.target.value })} /></Row>}
+          <Row label={d.endurance ? "Car spots (all teams together)" : "Driver spots"}><input className="s-field s-fill" inputMode="numeric" aria-label={d.endurance ? "Car spots" : "Driver spots"} value={d.drivers} onChange={(e) => set({ drivers: e.target.value })} /></Row>
+          {anyTeams && <Row label="Reserved per factory team"><input className="s-field s-fill" inputMode="numeric" aria-label="Reserved per factory team" value={d.reserved} onChange={(e) => set({ reserved: e.target.value })} /></Row>}
+          {anyTeams && !d.endurance && <Row label="Most drivers all teams together (blank: none)"><input className="s-field s-fill" inputMode="numeric" aria-label="Most drivers all teams together" value={d.teamCap} onChange={(e) => set({ teamCap: e.target.value })} /></Row>}
+          {anyTeams && <Row label="Team staff spots"><input className="s-field s-fill" inputMode="numeric" aria-label="Team staff spots" value={d.employees} onChange={(e) => set({ employees: e.target.value })} /></Row>}
+          {anyTeams && <Row label="Guest spots"><input className="s-field s-fill" inputMode="numeric" aria-label="Guest spots" value={d.spectators} onChange={(e) => set({ spectators: e.target.value })} /></Row>}
         </div>
       </div>
-      <div className="r-panel">
-        <div className="r-header">Sessions</div>
-        <table className="r-table">
+      <div className="s-panel">
+        <div className="s-header">Sessions</div>
+        <table className="s-table">
           <thead>
             <tr>
               <th className="is-left">Session</th>
@@ -274,7 +274,7 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
                   {custom && (
                     <td>
                       {m.uses && !other ? (
-                        <div className="r-select"><select aria-label={`${s.name} who enters`} value={m.teams ? (m.independents ? "both" : "teams") : "independents"} onChange={(e) => setM(s.id, { teams: e.target.value !== "independents", independents: e.target.value !== "teams" })}>
+                        <div className="s-select"><select aria-label={`${s.name} who enters`} value={m.teams ? (m.independents ? "both" : "teams") : "independents"} onChange={(e) => setM(s.id, { teams: e.target.value !== "independents", independents: e.target.value !== "teams" })}>
                           <option value="both">Teams and independent drivers</option>
                           <option value="teams">Teams only</option>
                           <option value="independents">Independent drivers only</option>
@@ -284,11 +284,11 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
                   )}
                   {m.uses && !other ? (
                     <>
-                      {anyTeams && <td>{d.endurance ? <span style={tdim}>-</span> : <input className="r-field" disabled={!m.teams} aria-label={`${s.name} most drivers per team`} placeholder="No limit" value={m.limit} onChange={(e) => setM(s.id, { limit: e.target.value })} />}</td>}
-                      {anyTeams && <td>{!d.endurance && m.limit.trim() !== "" ? <input className="r-field" type="datetime-local" aria-label={`${s.name} teams choose until`} value={m.until} onChange={(e) => setM(s.id, { until: e.target.value })} /> : <span style={tdim}>-</span>}</td>}
+                      {anyTeams && <td>{d.endurance ? <span style={tdim}>-</span> : <input className="s-field" disabled={!m.teams} aria-label={`${s.name} most drivers per team`} placeholder="No limit" value={m.limit} onChange={(e) => setM(s.id, { limit: e.target.value })} />}</td>}
+                      {anyTeams && <td>{!d.endurance && m.limit.trim() !== "" ? <input className="s-field" type="datetime-local" aria-label={`${s.name} teams choose until`} value={m.until} onChange={(e) => setM(s.id, { until: e.target.value })} /> : <span style={tdim}>-</span>}</td>}
                       <td><input type="checkbox" aria-label={`${s.name} attendance`} checked={m.attend} onChange={(e) => setM(s.id, { attend: e.target.checked })} /></td>
-                      <td>{m.attend ? <input className="r-field" aria-label={`${s.name} attendance opens`} value={m.opens} onChange={(e) => setM(s.id, { opens: e.target.value })} /> : <span style={tdim}>-</span>}</td>
-                      <td>{m.attend ? <input className="r-field" aria-label={`${s.name} attendance closes`} value={m.closes} onChange={(e) => setM(s.id, { closes: e.target.value })} /> : <span style={tdim}>-</span>}</td>
+                      <td>{m.attend ? <input className="s-field" aria-label={`${s.name} attendance opens`} value={m.opens} onChange={(e) => setM(s.id, { opens: e.target.value })} /> : <span style={tdim}>-</span>}</td>
+                      <td>{m.attend ? <input className="s-field" aria-label={`${s.name} attendance closes`} value={m.closes} onChange={(e) => setM(s.id, { closes: e.target.value })} /> : <span style={tdim}>-</span>}</td>
                       <td><input type="checkbox" aria-label={`${s.name} stage unregistered`} checked={m.staging} onChange={(e) => setM(s.id, { staging: e.target.checked })} /></td>
                     </>
                   ) : (
@@ -302,19 +302,19 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
           </tbody>
         </table>
       </div>
-      <div className="r-row" style={{ justifyContent: "flex-end", alignItems: "center" }}>
+      <div className="s-row" style={{ justifyContent: "flex-end", alignItems: "center" }}>
         {chosen.length === 0 ? <span style={tdim}>Choose at least one session.</span> : dirty ? <span style={tdim}>Unsaved changes</span> : null}
-        {root && <button className="r-btn r-cell--red" style={{ width: 200 }} disabled={busy} onClick={() => setConfirm("off")}>Turn registration off</button>}
-        {onCancel && <button className="r-btn" style={{ width: 120 }} onClick={onCancel}>Cancel</button>}
-        <button className="r-btn pri" style={{ width: 160 }} disabled={!valid || busy || (!!root && !dirty)} onClick={() => save()}>Save</button>
+        {root && <button className="s-btn s-cell--red" style={{ width: 200 }} disabled={busy} onClick={() => setConfirm("off")}>Turn registration off</button>}
+        {onCancel && <button className="s-btn" style={{ width: 120 }} onClick={onCancel}>Cancel</button>}
+        <button className="s-btn pri" style={{ width: 160 }} disabled={!valid || busy || (!!root && !dirty)} onClick={() => save()}>Save</button>
       </div>
       {confirm === "off" && (
-        <Dialog title="Turn registration off" size="s" onClose={() => setConfirm(null)} foot={<><button className="r-btn" onClick={() => setConfirm(null)}>Cancel</button><button className="r-btn" disabled={busy} onClick={off}>Turn off</button></>}>
+        <Dialog title="Turn registration off" size="s" onClose={() => setConfirm(null)} foot={<><button className="s-btn" onClick={() => setConfirm(null)}>Cancel</button><button className="s-btn" disabled={busy} onClick={off}>Turn off</button></>}>
           <div>{entries === 0 ? "Nobody is registered." : `${entries} ${entries === 1 ? "entry is" : "entries are"} deleted with it.`} This cannot be undone.</div>
         </Dialog>
       )}
       {confirm === "replace" && (
-        <Dialog title="Change the sessions" size="s" onClose={() => setConfirm(null)} foot={<><button className="r-btn" onClick={() => setConfirm(null)}>Cancel</button><button className="r-btn" disabled={busy} onClick={() => save(true)}>Delete entries and save</button></>}>
+        <Dialog title="Change the sessions" size="s" onClose={() => setConfirm(null)} foot={<><button className="s-btn" onClick={() => setConfirm(null)}>Cancel</button><button className="s-btn" disabled={busy} onClick={() => save(true)}>Delete entries and save</button></>}>
           <div>{entries} {entries === 1 ? "entry is" : "entries are"} deleted: none of the sessions that held them uses this registration any more. This cannot be undone.</div>
         </Dialog>
       )}

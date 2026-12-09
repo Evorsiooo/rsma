@@ -120,7 +120,7 @@ export function MyTeamPage() {
                   <tr key={session.id}>
                     <td>{race.name} · {session.name}{race.championship && <span className="mute"> &middot; {race.championship}</span>}</td>
                     <td>{fmtWhen(session.startsAt)}</td>
-                    <td className="n"><Link className="btn sm" to={`/session/${session.id}/team/${team.id}`}>Team panel</Link></td>
+                    <td className="n"><a className="btn sm" href={`/session/${session.id}/team/${team.id}`}>Team panel</a></td>
                   </tr>
                 ))}
               </tbody>
@@ -188,9 +188,9 @@ export function MyTeamPage() {
           onClose={() => setLeaving(false)}
           foot={
             <>
-              <button className="r-btn" onClick={() => setLeaving(false)}>Cancel</button>
+              <button className="s-btn" onClick={() => setLeaving(false)}>Cancel</button>
               <button
-                className="r-btn"
+                className="s-btn"
                 onClick={async () => {
                   const r = await myTeam.leave(team.id);
                   if (!r.ok) return say(r.error);

@@ -104,7 +104,7 @@ export function RacePage() {
             {cd && !race?.ended && <b>{cd.phase === "ended" ? "Session ended" : `${cd.label} ${cd.value}`}</b>}
           </span>
           <span className="bar">
-            {steward && <Link className="btn" to={`/session/${id}/steward`}>Stewards</Link>}
+            {steward && <a className="btn" href={`/session/${id}/steward`}>Stewards</a>}
             {!race?.ended && (
               <button
                 className="btn"

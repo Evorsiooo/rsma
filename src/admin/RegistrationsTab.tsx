@@ -22,7 +22,7 @@ const ERRORS: Record<string, string> = {
 const clip = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
 const say = (e: string) => toast(ERRORS[e] ?? "Request failed.");
 
-const dim = { color: "var(--r-text-dim)" } as const;
+const dim = { color: "var(--sk-text-dim)" } as const;
 
 type Res = { ok: true } | { ok: false; error: string };
 
@@ -48,20 +48,20 @@ export function EntriesTab({ race }: { race: AdminRace }) {
     return r.ok;
   };
   if (!roots) return null;
-  if (options.length === 0) return <div className="r-panel"><div className="r-header">Entries</div><div className="r-empty">Registration is off. Set it up in Registration setup.</div></div>;
+  if (options.length === 0) return <div className="s-panel"><div className="s-header">Entries</div><div className="s-empty">Registration is off. Set it up in Registration setup.</div></div>;
   return (
     <>
       {options.length > 1 && (
-        <div className="r-select">
+        <div className="s-select">
           <select aria-label="Registration" value={current} onChange={(e) => setSid(e.target.value)}>
             {options.map((o) => <option key={o.id} value={o.id}>Registration of {view?.group.length && o.id === current ? view.group.map((g) => g.name).join(", ") : o.label}</option>)}
           </select>
         </div>
       )}
       {view && (
-        <div className="r-panel">
-          <div className="r-header">Counts</div>
-          <table className="r-table">
+        <div className="s-panel">
+          <div className="s-header">Counts</div>
+          <table className="s-table">
             <tbody>
               {REG_KINDS.filter((k) => k === "driver" || groupTakesTeams(view.group)).map((k) => (
                 <tr key={k}>
@@ -107,19 +107,19 @@ function AttendancePanel({ group, root }: { group: RegistrationView["group"]; ro
   };
   if (!any) return null;
   return (
-    <div className="r-panel">
-      <div className="r-header">Attendance</div>
+    <div className="s-panel">
+      <div className="s-header">Attendance</div>
       {group.length > 1 && (
-        <div className="r-select" style={{ margin: 4 }}>
+        <div className="s-select" style={{ margin: 4 }}>
           <select aria-label="Attendance session" value={sid} onChange={(e) => setSid(e.target.value)}>
             {group.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
         </div>
       )}
-      {v && !v.enabled && <div className="r-empty">This session does not take attendance.</div>}
-      {v?.enabled && v.rows.length === 0 && <div className="r-empty">No driver is accepted for this session.</div>}
+      {v && !v.enabled && <div className="s-empty">This session does not take attendance.</div>}
+      {v?.enabled && v.rows.length === 0 && <div className="s-empty">No driver is accepted for this session.</div>}
       {v?.enabled && v.rows.length > 0 && (
-        <table className="r-table">
+        <table className="s-table">
           <thead>
             <tr>
               <th className="is-left">Driver</th>
@@ -134,13 +134,13 @@ function AttendancePanel({ group, root }: { group: RegistrationView["group"]; ro
               <tr key={r.userId}>
                 <td className="is-left" style={clip}>{r.username}</td>
                 <td className="is-left" style={clip}>{r.teamName ?? "Independent"}</td>
-                <td style={{ color: r.status === "present" ? "var(--r-green)" : r.status === "absent" ? "var(--r-red)" : undefined }}>{ATTENDANCE_LABEL[r.status ?? "none"]}</td>
+                <td style={{ color: r.status === "present" ? "var(--sk-green)" : r.status === "absent" ? "var(--sk-red)" : undefined }}>{ATTENDANCE_LABEL[r.status ?? "none"]}</td>
                 <td className="is-left" style={{ ...dim, ...clip }}>{r.by ?? ""}</td>
                 <td style={{ padding: 2 }}>
-                  <div className="r-grid" style={{ ["--cols" as string]: 3 }}>
-                    <button className="r-cell" disabled={r.status === "present"} onClick={() => set(r.userId, "present")}>Present</button>
-                    <button className="r-cell" disabled={r.status === "absent"} onClick={() => set(r.userId, "absent")}>Absent</button>
-                    <button className="r-cell" disabled={r.status === null} onClick={() => set(r.userId, null)}>Clear</button>
+                  <div className="s-grid" style={{ ["--cols" as string]: 3 }}>
+                    <button className="s-cell" disabled={r.status === "present"} onClick={() => set(r.userId, "present")}>Present</button>
+                    <button className="s-cell" disabled={r.status === "absent"} onClick={() => set(r.userId, "absent")}>Absent</button>
+                    <button className="s-cell" disabled={r.status === null} onClick={() => set(r.userId, null)}>Clear</button>
                   </div>
                 </td>
               </tr>
@@ -203,11 +203,11 @@ export function StaffSection({ view, sid, act }: { view: RegistrationView; sid: 
       (!needle || r.username.toLowerCase().includes(needle) || (r.teamName ?? "").toLowerCase().includes(needle)),
   );
   const sessionName = view.group.find((m) => m.id === sess)?.name ?? "";
-  const tone = (c: Registration["cut"]) => (c === "in" || c === "out" ? "var(--r-green)" : c === "waitlist" ? "var(--r-yellow)" : "var(--r-red)");
+  const tone = (c: Registration["cut"]) => (c === "in" || c === "out" ? "var(--sk-green)" : c === "waitlist" ? "var(--sk-yellow)" : "var(--sk-red)");
   return (
     <>
-      <div className="r-row" style={{ padding: "4px 0" }}>
-        <div className="r-select">
+      <div className="s-row" style={{ padding: "4px 0" }}>
+        <div className="s-select">
           <select aria-label="Show" value={show} onChange={(e) => setShow(e.target.value as EntryFilter)}>
             <option value="all">All entries</option>
             <option value="waiting">Waiting list</option>
@@ -216,21 +216,21 @@ export function StaffSection({ view, sid, act }: { view: RegistrationView; sid: 
           </select>
         </div>
         {view.group.length > 1 && (
-          <div className="r-select">
+          <div className="s-select">
             <select aria-label="Session shown in Attendance and Racing" value={sess} onChange={(e) => setPick(e.target.value)}>
               {view.group.map((m) => <option key={m.id} value={m.id}>Session: {m.name}</option>)}
             </select>
           </div>
         )}
-        <input className="r-field r-fill" placeholder={teamsOn ? "Search name or team" : "Search name"} aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className="r-btn" style={{ width: 160 }} onClick={() => setAdding(true)}>Register someone</button>
+        <input className="s-field s-fill" placeholder={teamsOn ? "Search name or team" : "Search name"} aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className="s-btn" style={{ width: 160 }} onClick={() => setAdding(true)}>Register someone</button>
       </div>
-      <div className="r-panel">
-        <div className="r-header">Entries</div>
+      <div className="s-panel">
+        <div className="s-header">Entries</div>
         {rows.length === 0 ? (
-          <div className="r-empty">{all.length === 0 ? "Nobody is registered." : "No entry matches."}</div>
+          <div className="s-empty">{all.length === 0 ? "Nobody is registered." : "No entry matches."}</div>
         ) : (
-          <table className="r-table">
+          <table className="s-table">
             <thead>
               <tr>
                 <th className="is-left">Name</th>
@@ -256,14 +256,14 @@ export function StaffSection({ view, sid, act }: { view: RegistrationView; sid: 
                     {endurance && <td className="is-left" style={{ ...dim, ...clip }}>{carOf(r)}</td>}
                     <td>{r.kind === "driver" ? (inGroup(r.group) ? "In group" : "Not in group") : ""}</td>
                     <td style={{ color: tone(r.cut), fontWeight: "bold" }}>{statusText(r)}{r.low && r.cut === "waitlist" && <span style={{ ...dim, fontWeight: "normal" }}> · other car, class cars first</span>}</td>
-                    {attOn && <td style={{ color: a === "present" ? "var(--r-green)" : a === "absent" ? "var(--r-red)" : undefined }}>{r.kind === "driver" && r.cut === "in" ? ATTENDANCE_LABEL[a ?? "none"] : ""}</td>}
+                    {attOn && <td style={{ color: a === "present" ? "var(--sk-green)" : a === "absent" ? "var(--sk-red)" : undefined }}>{r.kind === "driver" && r.cut === "in" ? ATTENDANCE_LABEL[a ?? "none"] : ""}</td>}
                     {!endurance && <td>{r.kind === "driver" && !r.staffRow ? sessionStatusText(rs) : ""}</td>}
                     <td style={{ padding: 2 }}>
-                      <div className="r-grid" style={{ ["--cols" as string]: tokens ? 4 : 3 }}>
-                        <button className="r-cell" disabled={r.staffRow} onClick={() => act(registrationApi.staffEdit(sid, r.userId, { denied: !r.denied }))}>{r.denied ? "Restore" : "Deny"}</button>
-                        <button className="r-cell" disabled={r.staffRow} onClick={() => setEdit(r)}>Edit</button>
-                        {tokens && <button className="r-cell" disabled={!!r.teamId} onClick={() => setCodeFor(r)}>Code</button>}
-                        <button className="r-cell r-cell--red" onClick={() => act(registrationApi.staffRemove(sid, r.userId, r.staffRow ? "employee" : undefined))}>Remove</button>
+                      <div className="s-grid" style={{ ["--cols" as string]: tokens ? 4 : 3 }}>
+                        <button className="s-cell" disabled={r.staffRow} onClick={() => act(registrationApi.staffEdit(sid, r.userId, { denied: !r.denied }))}>{r.denied ? "Restore" : "Deny"}</button>
+                        <button className="s-cell" disabled={r.staffRow} onClick={() => setEdit(r)}>Edit</button>
+                        {tokens && <button className="s-cell" disabled={!!r.teamId} onClick={() => setCodeFor(r)}>Code</button>}
+                        <button className="s-cell s-cell--red" onClick={() => act(registrationApi.staffRemove(sid, r.userId, r.staffRow ? "employee" : undefined))}>Remove</button>
                       </div>
                     </td>
                   </tr>
@@ -307,28 +307,28 @@ function PersonDialog({ title, teamsOn, teams, initial, onSave, onClose }: { tit
       onClose={onClose}
       foot={
         <>
-          <button className="r-btn" onClick={onClose}>Cancel</button>
-          <button className="r-btn" disabled={!ok} onClick={async () => { if (await onSave({ ...v, username: v.username?.trim() })) onClose(); }}>Save</button>
+          <button className="s-btn" onClick={onClose}>Cancel</button>
+          <button className="s-btn" disabled={!ok} onClick={async () => { if (await onSave({ ...v, username: v.username?.trim() })) onClose(); }}>Save</button>
         </>
       }
     >
-      {!initial && <input className="r-field" placeholder="Roblox username" aria-label="Roblox username" value={v.username} onChange={(e) => setV({ ...v, username: e.target.value })} />}
-      <div className="r-select">
+      {!initial && <input className="s-field" placeholder="Roblox username" aria-label="Roblox username" value={v.username} onChange={(e) => setV({ ...v, username: e.target.value })} />}
+      <div className="s-select">
         <select aria-label="Type" value={v.kind} onChange={(e) => setV({ ...v, kind: e.target.value as RegKind })}>
           {REG_KINDS.filter((k) => teamsOn || k === "driver").map((k) => <option key={k} value={k}>{REG_KIND_LABEL[k]}</option>)}
         </select>
       </div>
-      {teamsOn && <div className="r-select">
+      {teamsOn && <div className="s-select">
         <select aria-label="Team" value={v.teamId ?? ""} onChange={(e) => setV({ ...v, teamId: e.target.value || null })}>
           <option value="">Independent</option>
           {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
       </div>}
-      <label className="r-check">
+      <label className="s-check">
         <input type="checkbox" checked={inGroup(v.group)} onChange={(e) => setV({ ...v, group: e.target.checked ? "pending" : "unverified" })} />
         <span>Joined the RSMA Roblox group or request pending</span>
       </label>
-      <input className="r-field" placeholder="Discord username" aria-label="Discord username" value={v.discord} onChange={(e) => setV({ ...v, discord: e.target.value })} />
+      <input className="s-field" placeholder="Discord username" aria-label="Discord username" value={v.discord} onChange={(e) => setV({ ...v, discord: e.target.value })} />
     </Dialog>
   );
 }
@@ -342,12 +342,12 @@ function CarsSection({ view, sid, act }: { view: RegistrationView; sid: string; 
   const indep = view.registrations.filter((r) => r.kind === "driver" && !r.teamId).sort((a, b) => a.at - b.at);
   const rows = [...view.cars].sort((a, b) => a.teamName.localeCompare(b.teamName) || a.at - b.at);
   return (
-    <div className="r-panel">
-      <div className="r-header">Cars</div>
+    <div className="s-panel">
+      <div className="s-header">Cars</div>
       {rows.length + indep.length === 0 ? (
-        <div className="r-empty">No car entered yet. Up to {s.carsPerTeam} per team, {s.seatsPerCar} drivers racing in each.</div>
+        <div className="s-empty">No car entered yet. Up to {s.carsPerTeam} per team, {s.seatsPerCar} drivers racing in each.</div>
       ) : (
-        <table className="r-table">
+        <table className="s-table">
           <thead>
             <tr>
               <th className="is-left" style={{ width: 140 }}>Team</th>
@@ -365,9 +365,9 @@ function CarsSection({ view, sid, act }: { view: RegistrationView; sid: string; 
                 <td className="is-left" style={clip}>{c.drivers.length ? `${c.drivers.map((d) => (d.race ? d.username : `${d.username} (reserve)`)).join(", ")}` : <span style={dim}>No drivers</span>}</td>
                 <td>{c.drivers.length === 0 ? CUT_LABEL.waitlist : c.cut === "waitlist" && c.waitPos ? `Waiting #${c.waitPos}` : c.cut === "in" ? "Accepted" : "Waiting"}</td>
                 <td style={{ padding: 2 }}>
-                  <div className="r-grid" style={{ ["--cols" as string]: 2 }}>
-                    <button className="r-cell" onClick={() => setEdit(c)}>Edit</button>
-                    <button className="r-cell r-cell--red" onClick={() => act(registrationApi.carRemove(sid, c.id))}>Remove</button>
+                  <div className="s-grid" style={{ ["--cols" as string]: 2 }}>
+                    <button className="s-cell" onClick={() => setEdit(c)}>Edit</button>
+                    <button className="s-cell s-cell--red" onClick={() => act(registrationApi.carRemove(sid, c.id))}>Remove</button>
                   </div>
                 </td>
               </tr>
@@ -379,8 +379,8 @@ function CarsSection({ view, sid, act }: { view: RegistrationView; sid: string; 
                 <td className="is-left" style={clip}>{r.username}</td>
                 <td>{statusText(r)}</td>
                 <td style={{ padding: 2 }}>
-                  <div className="r-grid" style={{ ["--cols" as string]: 1 }}>
-                    <button className="r-cell r-cell--red" onClick={() => act(registrationApi.staffRemove(sid, r.userId))}>Remove</button>
+                  <div className="s-grid" style={{ ["--cols" as string]: 1 }}>
+                    <button className="s-cell s-cell--red" onClick={() => act(registrationApi.staffRemove(sid, r.userId))}>Remove</button>
                   </div>
                 </td>
               </tr>
@@ -389,7 +389,7 @@ function CarsSection({ view, sid, act }: { view: RegistrationView; sid: string; 
         </table>
       )}
       <div style={{ padding: 4 }}>
-        <button className="r-btn" style={{ width: 160 }} onClick={() => setEdit("new")}>Add a car</button>
+        <button className="s-btn" style={{ width: 160 }} onClick={() => setEdit("new")}>Add a car</button>
       </div>
       {edit && <CarDialog sid={sid} view={view} car={edit === "new" ? null : edit} onClose={() => setEdit(null)} onSave={(b, teamId) => act(edit === "new" ? registrationApi.carAdd(sid, { ...b, teamId: teamId! }) : registrationApi.carEdit(sid, edit.id, b))} />}
     </div>
@@ -424,43 +424,43 @@ function CarDialog({ sid, view, car, onSave, onClose }: { sid: string; view: Reg
       onClose={onClose}
       foot={
         <>
-          <button className="r-btn" onClick={onClose}>Cancel</button>
-          <button className="r-btn pri" disabled={!ok} onClick={async () => { if (await onSave({ label: v.label, number: v.number, plate: v.plate, seats, drivers }, car ? null : teamId)) onClose(); }}>Save</button>
+          <button className="s-btn" onClick={onClose}>Cancel</button>
+          <button className="s-btn pri" disabled={!ok} onClick={async () => { if (await onSave({ label: v.label, number: v.number, plate: v.plate, seats, drivers }, car ? null : teamId)) onClose(); }}>Save</button>
         </>
       }
     >
       {!car && (
-        <div className="r-select">
+        <div className="s-select">
           <select aria-label="Team" value={teamId} onChange={(e) => { setTeamId(e.target.value); setDrivers([]); setAdd(""); }}>
             <option value="">Choose a team</option>
             {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </div>
       )}
-      <input className="r-field" placeholder="Car name" aria-label="Car name" value={v.label} onChange={(e) => setV({ ...v, label: e.target.value })} />
-      <div className="r-row">
-        <input className="r-field r-fill" placeholder="Number" aria-label="Car number" value={v.number} onChange={(e) => setV({ ...v, number: e.target.value })} />
-        <input className="r-field r-fill" placeholder="Plate" aria-label="Plate" value={v.plate} onChange={(e) => setV({ ...v, plate: e.target.value })} />
+      <input className="s-field" placeholder="Car name" aria-label="Car name" value={v.label} onChange={(e) => setV({ ...v, label: e.target.value })} />
+      <div className="s-row">
+        <input className="s-field s-fill" placeholder="Number" aria-label="Car number" value={v.number} onChange={(e) => setV({ ...v, number: e.target.value })} />
+        <input className="s-field s-fill" placeholder="Plate" aria-label="Plate" value={v.plate} onChange={(e) => setV({ ...v, plate: e.target.value })} />
       </div>
-      <label className="r-row" style={{ alignItems: "center" }}>
+      <label className="s-row" style={{ alignItems: "center" }}>
         <span style={{ width: 240, flex: "none" }}>Drivers racing (at most {s.seatsPerCar})</span>
-        <input className="r-field r-fill" inputMode="numeric" aria-label="Drivers racing" value={v.seats} onChange={(e) => setV({ ...v, seats: e.target.value })} />
+        <input className="s-field s-fill" inputMode="numeric" aria-label="Drivers racing" value={v.seats} onChange={(e) => setV({ ...v, seats: e.target.value })} />
       </label>
       <div style={dim}>Drivers, in rank order</div>
       {drivers.length === 0 ? (
-        <div className="r-empty">No drivers yet.</div>
+        <div className="s-empty">No drivers yet.</div>
       ) : (
-        <table className="r-table">
+        <table className="s-table">
           <tbody>
             {drivers.map((u, i) => (
               <tr key={u}>
                 <td style={{ width: 90 }} className="is-left">{i < (seats || 0) ? "Driver" : "Reserve"}</td>
                 <td className="is-left" style={clip}>{name.get(u) ?? u}</td>
                 <td style={{ width: 210, padding: 2 }}>
-                  <div className="r-grid" style={{ ["--cols" as string]: 3 }}>
-                    <button className="r-cell" disabled={i === 0} onClick={() => move(i, -1)}>Up</button>
-                    <button className="r-cell" disabled={i === drivers.length - 1} onClick={() => move(i, 1)}>Down</button>
-                    <button className="r-cell r-cell--red" onClick={() => setDrivers((l) => l.filter((x) => x !== u))}>Remove</button>
+                  <div className="s-grid" style={{ ["--cols" as string]: 3 }}>
+                    <button className="s-cell" disabled={i === 0} onClick={() => move(i, -1)}>Up</button>
+                    <button className="s-cell" disabled={i === drivers.length - 1} onClick={() => move(i, 1)}>Down</button>
+                    <button className="s-cell s-cell--red" onClick={() => setDrivers((l) => l.filter((x) => x !== u))}>Remove</button>
                   </div>
                 </td>
               </tr>
@@ -468,15 +468,15 @@ function CarDialog({ sid, view, car, onSave, onClose }: { sid: string; view: Reg
           </tbody>
         </table>
       )}
-      <div style={{ color: "var(--r-text-dim)" }}>{lineupLine(drivers.length, seats || 0)}</div>
-      <div className="r-row">
-        <div className="r-select r-fill">
+      <div style={{ color: "var(--sk-text-dim)" }}>{lineupLine(drivers.length, seats || 0)}</div>
+      <div className="s-row">
+        <div className="s-select s-fill">
           <select aria-label="Add a driver" value={add} onChange={(e) => setAdd(e.target.value)} disabled={!team}>
             <option value="">{team ? (free.length ? "Choose a driver" : "No driver left to add") : "Choose a team first"}</option>
             {free.map((r) => <option key={r.userId} value={r.userId}>{r.username}</option>)}
           </select>
         </div>
-        <button className="r-btn" style={{ width: 160 }} disabled={!add} onClick={() => { setDrivers((l) => [...l, add]); setAdd(""); }}>Add driver</button>
+        <button className="s-btn" style={{ width: 160 }} disabled={!add} onClick={() => { setDrivers((l) => [...l, add]); setAdd(""); }}>Add driver</button>
       </div>
     </Dialog>
   );

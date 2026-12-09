@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { accessApi } from "./api";
 import { Dialog, toast } from "./ui";
+import { PFX, VARP } from "./side";
 
 /** Whether the site signs people in with access codes. */
 export const tokenMode = () => accessApi.config().then((c) => c.tokenMode, () => false);
@@ -48,16 +49,16 @@ export function SignInHost() {
       onClose={() => setNext(null)}
       foot={
         <>
-          <button className="r-btn" onClick={() => robloxLogin(next)}>Staff: Roblox</button>
-          <button className="r-btn pri" disabled={code.replace(/[^a-zA-Z0-9]/g, "").length !== 9} onClick={submit}>Sign in</button>
+          <button className={`${PFX}-btn`} onClick={() => robloxLogin(next)}>Staff: Roblox</button>
+          <button className={`${PFX}-btn pri`} disabled={code.replace(/[^a-zA-Z0-9]/g, "").length !== 9} onClick={submit}>Sign in</button>
         </>
       }
     >
-      <div className="r-form-field">
-        <span className="r-label">Access code</span>
-        <input className="r-field" aria-label="Access code" placeholder="xxx-xxx-xxx" maxLength={11} autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === "Enter" && code && submit()} />
+      <div className={`${PFX}-form-field`}>
+        <span className={`${PFX}-label`}>Access code</span>
+        <input className={`${PFX}-field`} aria-label="Access code" placeholder="xxx-xxx-xxx" maxLength={11} autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === "Enter" && code && submit()} />
       </div>
-      <div style={{ color: "var(--r-text-dim)" }}>Your team or the stewards give you this code.</div>
+      <div style={{ color: `var(--${VARP}-text-dim)` }}>Your team or the stewards give you this code.</div>
     </Dialog>
   );
 }
@@ -83,15 +84,15 @@ export function CodeDialog({ name, issue, revoke, onClose }: { name: string; iss
       onClose={onClose}
       foot={
         <>
-          {revoke && <button className="r-btn r-cell--red" onClick={async () => { await revoke(); onClose(); }}>Revoke</button>}
-          <button className="r-btn" onClick={code ? onClose : make}>{code ? "Done" : "Generate"}</button>
+          {revoke && <button className={`${PFX}-btn ${PFX}-cell--red`} onClick={async () => { await revoke(); onClose(); }}>Revoke</button>}
+          <button className={`${PFX}-btn`} onClick={code ? onClose : make}>{code ? "Done" : "Generate"}</button>
         </>
       }
     >
       {code ? (
         <>
-          <input className="r-field" readOnly aria-label="Access code" style={{ fontSize: 22, textAlign: "center" }} value={code} onFocus={(e) => e.target.select()} />
-          <div style={{ color: "var(--r-text-dim)" }}>Give this to {name} privately. It is only shown now.</div>
+          <input className={`${PFX}-field`} readOnly aria-label="Access code" style={{ fontSize: 22, textAlign: "center" }} value={code} onFocus={(e) => e.target.select()} />
+          <div style={{ color: `var(--${VARP}-text-dim)` }}>Give this to {name} privately. It is only shown now.</div>
         </>
       ) : (
         <div>A new code replaces the old one, which stops working, and signs {name} out where they are signed in.</div>
