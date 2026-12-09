@@ -193,12 +193,21 @@ export function mountCarOwnersAdmin(app: Hono<E>, g: import("hono").MiddlewareHa
   };
   app.get("/car-owners", g, async (c) => c.json(await list(c.env.DB)));
 
+  /** Car names an owner can be given: the models of every championship. */
+  app.get("/car-owners/models", g, async (c) => c.json((await allModels(c.env.DB)).map((m) => ({ name: m.name, class: m.class, championship: m.championship }))));
+
   app.post("/car-owners", g, async (c) => {
-    const username = cleanUsername(((await c.req.json().catch(() => ({}))) as { username?: unknown }).username);
+    const b = (await c.req.json().catch(() => ({}))) as { username?: unknown; car?: unknown };
+    const username = cleanUsername(b.username);
     if (!username) return c.json({ error: "invalid_username" }, 400);
+    const car = typeof b.car === "string" ? b.car.trim() : "";
+    const model = car ? (await allModels(c.env.DB)).find((m) => m.name.toLowerCase() === car.toLowerCase()) : null;
+    if (car && !model) return c.json({ error: "unknown_car" }, 400);
     const user = await resolveUser(c as never, username);
     if (user instanceof Response) return user;
-    await c.env.DB.prepare("INSERT OR IGNORE INTO car_owners (roblox_id, added_at) VALUES (?, ?)").bind(user.id, Date.now()).run();
+    const stmts = [c.env.DB.prepare("INSERT OR IGNORE INTO car_owners (roblox_id, added_at) VALUES (?, ?)").bind(user.id, Date.now())];
+    if (model && !(await c.env.DB.prepare("SELECT 1 FROM cars WHERE owner_id = ? AND lower(car) = lower(?)").bind(user.id, model.name).first())) stmts.push(c.env.DB.prepare("INSERT INTO cars (id, owner_id, car, created_at) VALUES (?, ?, ?, ?)").bind(newId("car"), user.id, model.name, Date.now()));
+    await c.env.DB.batch(stmts);
     return c.json({ ok: true });
   });
 
