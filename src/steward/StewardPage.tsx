@@ -384,20 +384,20 @@ function Panel({ raceId, info }: { raceId: string; info: SessionInfo }) {
             </div>
           </div>
           <div className="r-shell__side">
-            {track && <StewardYellows part="list" track={track} state={state} now={now} disabled={race.ended} send={send} />}
             <div className="r-section"><span>Flags</span></div>
             <div className="r-grid" style={{ ["--cols" as string]: 3 }}>
               {(["green", "yellow", "red"] as Flag[]).map((f) => (
-                <button key={f} className="r-btn" aria-pressed={state.flag === f} onClick={() => state.flag !== f && send({ type: "flag", flag: f })}>
+                <button key={f} className="r-btn r-btn--sm" aria-pressed={state.flag === f} onClick={() => state.flag !== f && send({ type: "flag", flag: f })}>
                   {f}
                 </button>
               ))}
             </div>
+            {track && <StewardYellows part="list" track={track} state={state} now={now} disabled={race.ended} send={send} />}
             {!session.selfTimed && (
               <>
                 <div className="r-section"><span>Release every</span></div>
                 <div className="r-row">
-                  <div className="r-stepper r-fill">
+                  <div className="r-stepper r-stepper--sm r-fill">
                     <button className="r-cell" aria-label="Less" onClick={() => send({ type: "cadence", sec: Math.max(5, state.cadenceSec - 5) })}>-</button>
                     <div className="r-readout r-fill">{state.cadenceSec}s</div>
                     <button className="r-cell" aria-label="More" onClick={() => send({ type: "cadence", sec: Math.min(600, state.cadenceSec + 5) })}>+</button>
@@ -405,7 +405,7 @@ function Panel({ raceId, info }: { raceId: string; info: SessionInfo }) {
                 </div>
                 <div className="r-grid" style={{ ["--cols" as string]: 4 }}>
                   {PRESETS.map((p) => (
-                    <button key={p} className="r-btn" aria-pressed={state.cadenceSec === p} onClick={() => send({ type: "cadence", sec: p })}>
+                    <button key={p} className="r-btn r-btn--sm" aria-pressed={state.cadenceSec === p} onClick={() => send({ type: "cadence", sec: p })}>
                       {p}
                     </button>
                   ))}
@@ -427,17 +427,16 @@ function Panel({ raceId, info }: { raceId: string; info: SessionInfo }) {
                 <div className="r-row">
                   <input className="r-field r-fill" placeholder="Plate" aria-label="Plate" value={plate} onChange={(e) => setPlate(e.target.value)} onKeyDown={(e) => e.key === "Enter" && stage()} />
                   <input className="r-field" style={{ width: 64 }} placeholder="No" aria-label="Driver number" maxLength={4} value={number} onChange={(e) => setNumber(e.target.value)} onKeyDown={(e) => e.key === "Enter" && stage()} />
-                  <button className="r-btn" style={{ width: 90 }} disabled={!name.trim() || (!plate.trim() && !number.trim())} onClick={stage}>Stage</button>
+                  <button className="r-btn r-btn--sm" style={{ width: 90 }} disabled={!name.trim() || (!plate.trim() && !number.trim())} onClick={stage}>Stage</button>
                 </div>
               </>
             )}
             <div className="r-section"><span>Sort</span></div>
             <div className="r-grid" style={{ ["--cols" as string]: 2 }}>
-              <button className="r-btn" aria-pressed={sort === "fastest"} onClick={() => setSort("fastest")}>Fastest</button>
-              <button className="r-btn" aria-pressed={sort === "last"} onClick={() => setSort("last")}>Last run</button>
+              <button className="r-btn r-btn--sm" aria-pressed={sort === "fastest"} onClick={() => setSort("fastest")}>Fastest</button>
+              <button className="r-btn r-btn--sm" aria-pressed={sort === "last"} onClick={() => setSort("last")}>Last run</button>
             </div>
-            <div className="r-section"><span>Stage</span></div>
-            <div className="r-row"><button className="r-btn is-danger" style={{ width: 90 }} onClick={() => setDialog({ kind: "reset" })}>Reset</button></div>
+            <div className="r-row" style={{ marginTop: 6 }}><button className="r-btn r-btn--sm is-danger" style={{ width: 90 }} onClick={() => setDialog({ kind: "reset" })}>Reset</button></div>
           </div>
         <div className="r-shell__main">
         {race.ended && <div className="r-banner is-red" style={{ flex: "none" }}>Race ended. Commands are disabled.</div>}

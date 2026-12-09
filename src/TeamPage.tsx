@@ -220,7 +220,8 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
   const carOnTrack = sel?.entry ? state.runs.find((r) => r.entry === sel.entry && r.status === "onstage" && r.startedAt != null && r.startedAt <= now) : undefined;
   const elapsed = now - session.startsAt;
   // Graduation under the timeline: about five labelled marks, on round minutes.
-  const tickStep = [5, 10, 15, 30, 60, 120, 180, 360].find((m) => lengthMs / (m * 60_000) <= 5) ?? 720;
+  const tickStep = [5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080, 43200, 525600].find((m) => lengthMs / (m * 60_000) <= 5) ?? 525600;
+  const tickLabel = (ms: number) => (tickStep >= 1440 ? `${ms / 86_400_000}d` : tickStep >= 360 ? `${ms / 3_600_000}h` : `${ms / 60_000}`);
   const ticks = Array.from({ length: Math.floor(lengthMs / (tickStep * 60_000)) + 1 }, (_, k) => k * tickStep * 60_000);
   const pct = (ms: number) => `${(Math.min(Math.max(ms, 0), lengthMs) / lengthMs) * 100}%`;
 
@@ -418,14 +419,14 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
             {session.selfTimed && (
               <>
                 <div className="r-section"><span>Release every</span></div>
-                <div className="r-stepper">
+                <div className="r-stepper r-stepper--sm">
                   <button className="r-cell" aria-label="Less" disabled={race.ended} onClick={() => send({ type: "cadence", sec: Math.max(5, state.cadenceSec - 5) })}>-</button>
                   <div className="r-readout r-fill">{state.cadenceSec}s</div>
                   <button className="r-cell" aria-label="More" disabled={race.ended} onClick={() => send({ type: "cadence", sec: Math.min(600, state.cadenceSec + 5) })}>+</button>
                 </div>
                 <div className="r-grid" style={{ ["--cols" as string]: 4 }}>
                   {[15, 30, 45, 60].map((p) => (
-                    <button key={p} className="r-btn" aria-pressed={state.cadenceSec === p} disabled={race.ended} onClick={() => send({ type: "cadence", sec: p })}>
+                    <button key={p} className="r-btn r-btn--sm" aria-pressed={state.cadenceSec === p} disabled={race.ended} onClick={() => send({ type: "cadence", sec: p })}>
                       {p}
                     </button>
                   ))}
@@ -445,8 +446,6 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
                 </div>
               </div>
             )}
-            {(plan.length > 0 || windows.length > 0) && (
-              <>
             <div className={`r-timeline${endurance ? " r-timeline--drivers" : ""}`} aria-label="Pit windows">
               {plan.map((p, i) => (
                 <div className={`r-timeline__driver is-${tone(p.driver)}`} key={p.id} style={{ ["--from" as string]: pct(p.fromMs), ["--len" as string]: pct((plan[i + 1]?.fromMs ?? lengthMs) - p.fromMs) }}>
@@ -461,16 +460,14 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
             <div className="r-scale" aria-hidden="true">
               {ticks.map((t) => (
                 <span key={t} className="r-scale__tick" style={{ left: pct(t) }}>
-                  {t / 60_000}
+                  {tickLabel(t)}
                 </span>
               ))}
             </div>
-              </>
-            )}
             {endurance && (
               <div className="r-grid" style={{ ["--cols" as string]: 2 }}>
-                <button className="r-btn" aria-pressed={lane === "pit"} onClick={() => setLane("pit")}>Pit window</button>
-                <button className="r-btn" aria-pressed={lane === "drivers"} onClick={() => setLane("drivers")}>Who drives</button>
+                <button className="r-btn r-btn--sm" aria-pressed={lane === "pit"} onClick={() => setLane("pit")}>Pit window</button>
+                <button className="r-btn r-btn--sm" aria-pressed={lane === "drivers"} onClick={() => setLane("drivers")}>Who drives</button>
               </div>
             )}
             {endurance && lane === "drivers" ? (
@@ -487,13 +484,13 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
                 </div>
                 <div className="r-row" style={{ alignItems: "center" }}>
                   <span className="r-text" style={{ width: 90 }}>From</span>
-                  <div className="r-stepper r-fill">
+                  <div className="r-stepper r-stepper--sm r-fill">
                     <button className="r-cell" aria-label="Starts earlier" disabled={planAt <= 0} onClick={() => setPlanFrom(Math.max(0, planAt - stepMs))}>-</button>
                     <div className="r-readout r-fill">{fmtClock(planAt)}</div>
                     <button className="r-cell" aria-label="Starts later" disabled={planAt + stepMs >= lengthMs} onClick={() => setPlanFrom(planAt + stepMs)}>+</button>
                   </div>
                 </div>
-                <button className="r-btn" disabled={race.ended || !planWho} onClick={addDriver}>Add driver</button>
+                <button className="r-btn r-btn--sm" disabled={race.ended || !planWho} onClick={addDriver}>Add driver</button>
                 {plan.length > 0 && (
                   <div className="r-stack" style={{ gap: 2 }}>
                     {plan.map((p) => (
@@ -509,7 +506,7 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
               <>
             <div className="r-row" style={{ alignItems: "center" }}>
               <span className="r-text" style={{ width: 90 }}>Opens at</span>
-              <div className="r-stepper r-fill">
+              <div className="r-stepper r-stepper--sm r-fill">
                 <button className="r-cell" aria-label="Opens earlier" disabled={fromMs <= 0} onClick={() => setFrom(Math.max(0, fromMs - stepMs))}>-</button>
                 <div className="r-readout r-fill">{fmtClock(fromMs)}</div>
                 <button className="r-cell" aria-label="Opens later" disabled={fromMs + stepMs >= lengthMs} onClick={() => { setFrom(fromMs + stepMs); if (toMs <= fromMs + stepMs) setTo(fromMs + 2 * stepMs); }}>+</button>
@@ -517,13 +514,13 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
             </div>
             <div className="r-row" style={{ alignItems: "center" }}>
               <span className="r-text" style={{ width: 90 }}>Closes at</span>
-              <div className="r-stepper r-fill">
+              <div className="r-stepper r-stepper--sm r-fill">
                 <button className="r-cell" aria-label="Closes earlier" disabled={toMs - stepMs <= fromMs} onClick={() => setTo(toMs - stepMs)}>-</button>
                 <div className="r-readout r-fill">{fmtClock(toMs)}</div>
                 <button className="r-cell" aria-label="Closes later" disabled={toMs + stepMs > lengthMs} onClick={() => setTo(toMs + stepMs)}>+</button>
               </div>
             </div>
-            <button className="r-btn" disabled={race.ended || toMs <= fromMs} onClick={addWindow}>Add window</button>
+            <button className="r-btn r-btn--sm" disabled={race.ended || toMs <= fromMs} onClick={addWindow}>Add window</button>
             {windows.length > 0 && (
               <div className="r-stack" style={{ gap: 2 }}>
                 {windows.map((w) => (
@@ -538,8 +535,8 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
             )}
             <div className="r-section"><span>Sort</span></div>
             <div className="r-grid" style={{ ["--cols" as string]: 2 }}>
-              <button className="r-btn" aria-pressed={sort === "fastest"} onClick={() => setSort("fastest")}>Fastest</button>
-              <button className="r-btn" aria-pressed={sort === "last"} onClick={() => setSort("last")}>Last run</button>
+              <button className="r-btn r-btn--sm" aria-pressed={sort === "fastest"} onClick={() => setSort("fastest")}>Fastest</button>
+              <button className="r-btn r-btn--sm" aria-pressed={sort === "last"} onClick={() => setSort("last")}>Last run</button>
             </div>
           </div>
         <div className="r-shell__main">

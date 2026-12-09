@@ -150,7 +150,10 @@ export function DriverPage() {
   if (info === null) return <NotFound />;
   const hasRun = !!state?.runs.some((r) => r.name.toLowerCase() === name.toLowerCase());
   const hasTeam = !!state?.runs.some((r) => r.team && r.name.toLowerCase() === name.toLowerCase());
-    const questions = messages.filter((m) => m.ask && !m.ask.answered);
+    // The same question asked twice shows once; answering it answers every copy.
+    const open = messages.filter((m) => m.ask && !m.ask.answered);
+    const sameAs = (a: (typeof open)[number], b: (typeof open)[number]) => a.teamName === b.teamName && a.text === b.text && a.ask!.options.join("|") === b.ask!.options.join("|");
+    const questions = open.filter((m, i) => !open.slice(i + 1).some((n) => sameAs(m, n)));
   const sendChat = async () => {
     const t = chat.trim();
     if (!t) return;
@@ -319,7 +322,8 @@ export function DriverPage() {
                   key={i}
                   className={`r-btn r-btn--answer${m.ask!.yesNo ? (i === 0 ? " is-yes" : " is-no") : ""}`}
                   onClick={async () => {
-                    const err = await answerAsk(id, m.id, i);
+                    let err = "";
+                    for (const c of open.filter((n) => sameAs(n, m))) err = (await answerAsk(id, c.id, i)) || err;
                     if (err) toast(err === "answered" ? "Already answered." : "Answer not sent.");
                   }}
                 >

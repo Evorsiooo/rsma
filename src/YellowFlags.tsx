@@ -48,6 +48,7 @@ export function StewardYellows({ track, state, now, disabled, send, part }: Comm
       {part !== "map" && <>
       <div className="r-section"><span>Yellow segments</span></div>
       <div className="r-stack" style={{ gap: 4 }}>
+        <div className="r-stack" style={{ gap: 4, maxHeight: 96, overflowY: "auto" }}>
         {state.zoneReports.map((r) => (
           <div className="r-row" style={{ alignItems: "center", gap: 4 }} key={r.id}>
             <span className="r-text r-fill is-yellow" style={{ color: "var(--r-yellow)" }}>
@@ -63,7 +64,8 @@ export function StewardYellows({ track, state, now, disabled, send, part }: Comm
             <button className="r-cell r-cell--wide" style={{ height: 19 }} disabled={disabled} onClick={() => send({ type: "zoneClear", seg: z.seg, label: "" })}>Clear</button>
           </div>
         ))}
-        <button className="r-btn" disabled={disabled || state.zones.length === 0} onClick={() => send({ type: "zoneClearAll" })}>Clear all yellows</button>
+        </div>
+        <button className="r-btn r-btn--sm" disabled={disabled || state.zones.length === 0} onClick={() => send({ type: "zoneClearAll" })}>Clear all yellows</button>
       </div>
       </>}
     </>

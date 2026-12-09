@@ -81,3 +81,9 @@ body:not(.is-site) .r-cell[aria-pressed="true"]{background:var(--r-panel);box-sh
   .r-topbar .r-select{max-width:96px}
   .r-topbar .r-user{display:none}
 }
+
+/* ---- small variants (--sm): 24px high, for dense side columns. Same bevel, colours and type as the normal size. Use in the sidebar and in other crowded columns; use the normal size for the main actions (Go, Stop). ---- */
+.r-btn--sm{height:24px;padding-top:2px}
+.r-cell--sm{height:24px}
+.r-stepper--sm .r-cell,.r-stepper--sm .r-readout{height:24px}
+.r-stepper--sm .r-readout{padding-top:2px}
