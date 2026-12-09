@@ -309,11 +309,11 @@ async function ownCar(c: C, id: string): Promise<{ id: string; raceId: string; o
   return car;
 }
 
-/** Changes to an entry apply at once: the car, whether the entrant drives it, insurance; staff also decide whether it counts. */
+/** Changes to an entry apply at once: the car, whether the entrant drives it, insurance. */
 owners.patch("/cars/:id", async (c) => {
   const car = await ownCar(c, c.req.param("id") ?? "");
   if (car instanceof Response) return car;
-  const b = (await c.req.json().catch(() => ({}))) as { insured?: unknown; car?: unknown; other?: unknown; drives?: unknown; counts?: unknown };
+  const b = (await c.req.json().catch(() => ({}))) as { insured?: unknown; car?: unknown; other?: unknown; drives?: unknown };
   const s = await ownerSettings(c.env.DB, car.raceId);
   const sets: string[] = [];
   const vals: unknown[] = [];
@@ -335,10 +335,6 @@ owners.patch("/cars/:id", async (c) => {
   if (typeof b.drives === "boolean") {
     if (b.drives && (await c.env.DB.prepare("SELECT 1 FROM owner_cars WHERE race_id = ? AND owner_id = ? AND drives = 1 AND id != ?").bind(car.raceId, car.ownerId, car.id).first())) return c.json({ error: "already_driver" }, 409);
     sets.push("drives = ?"); vals.push(b.drives ? 1 : 0);
-  }
-  if (typeof b.counts === "boolean") {
-    if (!isStaff(c.get("me"))) return c.json({ error: "forbidden" }, 403);
-    sets.push("counts = ?"); vals.push(b.counts ? 1 : 0);
   }
   if (!sets.length) return c.json({ error: "invalid" }, 400);
   await c.env.DB.prepare(`UPDATE owner_cars SET ${sets.join(", ")} WHERE id = ?`).bind(...vals, car.id).run();

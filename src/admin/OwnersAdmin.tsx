@@ -16,7 +16,7 @@ function useOwners(raceId: string) {
   return { data, reload };
 }
 
-/** Entries: every car entered in the event with its drivers and what is owed. Staff can add an entry for someone and decide whether it counts. */
+/** Entries: every car entered in the event with its drivers and what is owed. Staff can add an entry for someone. */
 export function OwnerEntries({ race }: { race: AdminRace }) {
   const { data, reload } = useOwners(race.id);
   const [name, setName] = useState("");
@@ -57,7 +57,6 @@ export function OwnerEntries({ race }: { race: AdminRace }) {
               <th className="is-left">Entered by</th>
               <th className="is-left">Car</th>
               <th className="is-left">Class</th>
-              <th>Counts</th>
               <th className="is-left">Insurance</th>
               <th className="is-left">Drivers</th>
               <th style={{ width: 90 }} />
@@ -69,7 +68,6 @@ export function OwnerEntries({ race }: { race: AdminRace }) {
                 <td className="is-left">{c.ownerName}</td>
                 <td className="is-left">{c.car}</td>
                 <td className="is-left">{c.class ?? "Not in a class"}</td>
-                <td><input type="checkbox" aria-label={`${c.car} counts for the championship`} checked={c.counts} onChange={async (e) => { const r = await ownersApi.patch(c.id, { counts: e.target.checked }); if (!r.ok) say(r.error); reload(); }} /></td>
                 <td className="is-left">{c.insured ? (c.price ? dollars(c.price) : "Yes") : "No"}</td>
                 <td className="is-left">{[...(c.drives ? [c.ownerName] : []), ...c.drivers.map((d) => d.username)].join(", ")}</td>
                 <td style={{ padding: 2 }}>
