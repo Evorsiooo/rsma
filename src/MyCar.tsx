@@ -52,7 +52,7 @@ export function MyCarPage() {
         <Bd flush>
           <table className="t">
             <thead>
-              <tr><th style={{ width: 40 }} /><th>Car</th><th>Class</th><th>Championship</th></tr>
+              <tr><th style={{ width: 60 }}>Owned</th><th>Car</th><th>Class</th><th>Championship</th></tr>
             </thead>
             <tbody>
               {groups.flatMap((g) => v.models.filter((m) => m.championship === g).map((m) => (
@@ -160,9 +160,8 @@ export function MyCarEventPage() {
       {v.cars.map((c) => (
         <Box key={c.id} title={`${c.car}${c.class ? ` · ${c.class}` : ""}`}>
           <Bd bar>
-            <label className="plain"><input type="checkbox" checked={!!c.entry} disabled={locked || (!v.race.open && !c.entry)} onChange={(e) => enter(c, e.target.checked)} /> Entered in this event</label>
+            <label className="plain"><input type="checkbox" checked={!!c.entry} disabled={locked || (!v.race.open && !c.entry)} onChange={(e) => (e.target.checked ? enter(c, true) : setLeave(c))} /> Entered in this event</label>
             {c.entry && <label className="plain"><input type="checkbox" checked={c.entry.insured} disabled={locked} onChange={(e) => insure(c, e.target.checked)} /> Insure the car{c.price ? ` (${dollars(c.price)})` : ""}</label>}
-            {c.entry && <button className="btn sm red" disabled={locked} onClick={() => setLeave(c)}>Withdraw car</button>}
           </Bd>
           {c.entry && (
             <>

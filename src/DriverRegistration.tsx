@@ -9,7 +9,7 @@ import { eventPath, ownedTeams, regStatus, registrationEvents, upcomingSessions 
 import { DISCORD_URL } from "./Shell";
 import { Bd, Box } from "./site/parts";
 
-/** Take part in an Event: the two ways in, and the events that take registrations. Registering itself happens on the event's page. */
+/** Take part in an event: the two ways in, and the events that take registrations. Registering itself happens on the event's page. */
 export function DriverRegistration() {
   const { me } = useMe();
   const [races, setRaces] = useState<RaceSummary[]>(useBootData()?.races ?? []);
@@ -30,7 +30,7 @@ export function DriverRegistration() {
           <>
             <Bd>Teams that are hiring post in #team-updates on the RSMA Discord. Your team registers you for events, and team drivers have reserved spots.</Bd>
             <Bd top bar>
-              <a className="btn pri" href={DISCORD_URL} target="_blank" rel="noreferrer">Find a Team on Discord</a>
+              <a className="btn pri" href={DISCORD_URL} target="_blank" rel="noreferrer">Find a team on Discord</a>
             </Bd>
           </>
         ) : (

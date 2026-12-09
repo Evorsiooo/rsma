@@ -451,14 +451,15 @@ function System() {
     ? [
         ["Users", String(data.users)],
         ["Admins", String(data.admins)],
-        ["Active races", String(data.activeRaces)],
-        ["Expired races", String(data.expiredRaces)],
-        ["Archived races", String(data.archivedRaces)],
+        ["Active events", String(data.activeRaces)],
+        ["Expired events", String(data.expiredRaces)],
+        ["Archived events", String(data.archivedRaces)],
         ["Roblox sign-in", data.robloxConfigured ? "Configured" : "Missing secrets"],
         ["Version", VERSION],
       ]
     : [];
   return (
+    <>
     <div className="r-panel">
       <div className="r-header">System</div>
       {failed ? (
@@ -501,7 +502,12 @@ function System() {
             />
             <span>AI voice option for drivers, stewards and teams</span>
           </label>
-          <div className="r-header" style={{ marginTop: 12 }}>Discord Webhook</div>
+        </>
+      )}
+    </div>
+    {data && (
+      <div className="r-panel">
+          <div className="r-header">Discord webhook</div>
           <div style={{ padding: 4 }}>
             <div className="r-row" style={{ gap: 6 }}>
               <input
@@ -544,9 +550,9 @@ function System() {
             </div>
 
           </div>
-        </>
-      )}
-    </div>
+      </div>
+    )}
+    </>
   );
 }
 
