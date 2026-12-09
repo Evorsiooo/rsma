@@ -14,6 +14,8 @@ export interface CarForm {
   insured: boolean;
   drives: boolean;
   drivers: string[];
+  /** Registered entries only: which co-drivers have paid the owner (by lower-case username). */
+  paid?: Record<string, boolean>;
 }
 export const EMPTY_FORM: CarForm = { car: "", other: false, otherName: "", insured: false, drives: true, drivers: [] };
 
@@ -118,7 +120,11 @@ export function EntryFields({ v, f, set }: { v: OwnersView; f: CarForm; set: (f:
       <div style={{ display: "grid", gap: 4 }}>
         {f.drives && <div className="bar"><span>{myName}</span><button className="btn sm red" onClick={() => set({ ...f, drives: false })}>Remove</button></div>}
         {f.drivers.map((d) => (
-          <div key={d} className="bar"><span>{d}</span><button className="btn sm red" onClick={() => set({ ...f, drivers: f.drivers.filter((x) => x !== d) })}>Remove</button></div>
+          <div key={d} className="bar">
+            <span>{d}</span>
+            {f.paid && <label className="plain"><input type="checkbox" checked={!!f.paid[d.toLowerCase()]} onChange={(e) => set({ ...f, paid: { ...f.paid, [d.toLowerCase()]: e.target.checked } })} /> Paid</label>}
+            <button className="btn sm red" onClick={() => set({ ...f, drivers: f.drivers.filter((x) => x !== d) })}>Remove</button>
+          </div>
         ))}
         {room > f.drivers.length && <CoDriverInput max={room} count={f.drivers.length} total={v.settings.maxDrivers} onAdd={(n) => (n.toLowerCase() === myName.toLowerCase() ? (set({ ...f, drives: true }), true) : f.drivers.some((x) => x.toLowerCase() === n.toLowerCase()) || (set({ ...f, drivers: [...f.drivers, n] }), true))} />}
       </div>
@@ -136,104 +142,83 @@ export function EntryFields({ v, f, set }: { v: OwnersView; f: CarForm; set: (f:
   );
 }
 
-/** The car rows of the registered table: every control applies at once, until registration closes. */
-export function EntryRows({ v, setV, reload, meId, locked, championship }: { v: OwnersView; setV: (v: OwnersView) => void; reload: () => Promise<unknown>; meId: string; locked: boolean; championship: string }) {
-  const mine = v.mine.filter((c) => c.ownerId === meId);
-  const edit = (id: string, change: (c: OwnerCarView) => OwnerCarView) => setV({ ...v, mine: v.mine.map((c) => (c.id === id ? change(c) : c)) });
-  // The box flips at once; a refusal puts the page back as the server has it.
-  const run = async (p: ReturnType<typeof ownersApi.patch>) => {
-    const r = await p;
-    if (!r.ok) {
-      sayEntry(r.error);
-      await reload();
-    } else window.dispatchEvent(new Event("entries-changed"));
-    return r.ok;
+/** The registration form filled in from an entry that is already registered. */
+export function formOfCar(c: OwnerCarView): CarForm {
+  return {
+    car: c.counts ? c.car : "",
+    other: !c.counts,
+    otherName: c.counts ? "" : c.car,
+    insured: c.insured,
+    drives: c.drives,
+    drivers: c.drivers.map((d) => d.username),
+    paid: Object.fromEntries(c.drivers.map((d) => [d.username.toLowerCase(), d.paid])),
   };
-  const [name, setName] = useState<Record<string, string>>({});
-  if (mine.length === 0) return null;
+}
+
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/** Whether the form differs from the entry as registered. */
+export function formChanged(v: OwnersView, c: OwnerCarView, f: CarForm): boolean {
+  const e = formToEntry(v, f).entry;
   return (
-    <>
-      {mine.map((c) => {
-        const price = priceFor(v, c.car);
-        return (
-          <Fragment key={c.id}>
-            <tr>
-              <td>Car</td>
-              <td>
-                <CarSelect v={v} car={c.counts ? c.car : ""} other={!c.counts} onChange={(car, other) => { if (other) { setName((n) => ({ ...n, [c.id]: c.counts ? "" : c.car })); edit(c.id, (x) => ({ ...x, counts: false })); } else { edit(c.id, (x) => ({ ...x, car, counts: true, class: classOfCar(v, car) })); run(ownersApi.patch(c.id, { car, other: false })); } }} />
-                {!c.counts && (
-                  <>
-                    {" "}
-                    <input type="text" style={{ width: 160 }} aria-label="Car name" maxLength={40} value={name[c.id] ?? c.car} onChange={(e) => setName((n) => ({ ...n, [c.id]: e.target.value }))} />
-                    <button className="btn sm" disabled={locked || !(name[c.id] ?? c.car).trim() || !isClean(name[c.id] ?? c.car)} onClick={async () => { if (await run(ownersApi.patch(c.id, { car: (name[c.id] ?? c.car).trim(), other: true }))) reload(); }}>Save name</button>
-                  </>
-                )}
-              </td>
-            </tr>
-            <tr>
-              <td>Championship</td>
-              <td>{c.counts ? <span>{championship}{c.class && <> · class <b>{c.class}</b></>}</span> : <span><b>Does not count</b> <span className="mute">· timed as usual, no championship points</span></span>}</td>
-            </tr>
-            {(price || c.insured) && (
-              <tr>
-                <td>Insurance</td>
-                <td>
-                  <label className="plain"><input type="checkbox" checked={c.insured} disabled={locked || !price} onChange={(e) => { edit(c.id, (x) => ({ ...x, insured: e.target.checked })); run(ownersApi.patch(c.id, { insured: e.target.checked })); }} /> Insured{price ? ` (${dollars(price)})` : ""}</label>
-                  {v.settings.partner && <span className="mute"> · pay {v.settings.partner}{v.settings.instructions ? `: ${v.settings.instructions}` : ""}</span>}
-                </td>
-              </tr>
-            )}
-            <tr>
-              <td>Drivers</td>
-              <td>
-                <table className="t" style={{ maxWidth: 520 }}>
-                  <thead><tr><th>Driver</th><th style={{ width: 110 }}>Paid you</th><th style={{ width: 90 }} /></tr></thead>
-                  <tbody>
-                    {c.drives && (
-                      <tr>
-                        <td>{c.ownerName}</td>
-                        <td />
-                        <td className="n"><button className="btn sm red" disabled={locked || c.drivers.length === 0} onClick={() => { edit(c.id, (x) => ({ ...x, drives: false })); run(ownersApi.patch(c.id, { drives: false })); }}>Remove</button></td>
-                      </tr>
-                    )}
-                    {c.drivers.map((d) => (
-                      <tr key={d.id}>
-                        <td>{d.username}</td>
-                        <td><input type="checkbox" aria-label={`${d.username} paid`} checked={d.paid} disabled={locked} onChange={(e) => { edit(c.id, (x) => ({ ...x, drivers: x.drivers.map((y) => (y.id === d.id ? { ...y, paid: e.target.checked } : y)) })); run(ownersApi.paid(c.id, d.id, e.target.checked)); }} /></td>
-                        <td className="n"><button className="btn sm red" disabled={locked || (!c.drives && c.drivers.length === 1)} onClick={async () => { edit(c.id, (x) => ({ ...x, drivers: x.drivers.filter((y) => y.id !== d.id) })); await run(ownersApi.removeDriver(c.id, d.id)); }}>Remove</button></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {!locked && (c.drivers.length + (c.drives ? 1 : 0)) < v.settings.maxDrivers && (
-                  <div style={{ marginTop: 4 }}>
-                    <CoDriverInput max={v.settings.maxDrivers - (c.drives ? 1 : 0)} count={c.drivers.length} total={v.settings.maxDrivers} onAdd={async (n) => { if (n.toLowerCase() === c.ownerName.toLowerCase()) { edit(c.id, (x) => ({ ...x, drives: true })); return run(ownersApi.patch(c.id, { drives: true })); } const ok = await run(ownersApi.addDriver(c.id, n)); if (ok) await reload(); return ok; }} />
-                  </div>
-                )}
-              </td>
-            </tr>
-          </Fragment>
-        );
-      })}
-    </>
+    e.car !== c.car || e.other === c.counts || e.insured !== c.insured || e.drives !== c.drives ||
+    f.drivers.length !== c.drivers.length || f.drivers.some((d) => !c.drivers.some((x) => same(x.username, d))) ||
+    c.drivers.some((d) => !!f.paid?.[d.username.toLowerCase()] !== d.paid)
   );
 }
 
-/** A person who was added as a co-driver rather than registering: where they stand, and a way out. */
+/** Saves the form over a registered entry: drivers leave and join, then the car, insurance and whether the entrant drives. Stops at the first refusal. */
+export async function saveEntry(v: OwnersView, c: OwnerCarView, f: CarForm): Promise<boolean> {
+  const e = formToEntry(v, f).entry;
+  const fail = (error: string) => (sayEntry(error), false);
+  for (const d of c.drivers.filter((x) => !f.drivers.some((n) => same(n, x.username)))) {
+    const r = await ownersApi.removeDriver(c.id, d.id);
+    if (!r.ok) return fail(r.error);
+  }
+  for (const n of f.drivers.filter((n) => !c.drivers.some((x) => same(x.username, n)))) {
+    const r = await ownersApi.addDriver(c.id, n);
+    if (!r.ok) return fail(r.error);
+  }
+  const p: { car?: string; other?: boolean; insured?: boolean; drives?: boolean } = {};
+  if (e.car !== c.car || e.other === c.counts) { p.car = e.car; p.other = e.other; }
+  if (e.insured !== c.insured) p.insured = e.insured;
+  if (e.drives !== c.drives) p.drives = e.drives;
+  if (Object.keys(p).length > 0) {
+    const r = await ownersApi.patch(c.id, p);
+    if (!r.ok) return fail(r.error);
+  }
+  for (const d of c.drivers) {
+    const now = f.drivers.some((n) => same(n, d.username)) ? !!f.paid?.[d.username.toLowerCase()] : d.paid;
+    if (now !== d.paid) {
+      const r = await ownersApi.paid(c.id, d.id, now);
+      if (!r.ok) return fail(r.error);
+    }
+  }
+  window.dispatchEvent(new Event("entries-changed"));
+  return true;
+}
+
+/** A person who was added as a co-driver rather than registering: the car they are in, and a way out. */
 export function CoDriverRows({ v, reload, meId, locked }: { v: OwnersView; reload: () => Promise<unknown>; meId: string; locked: boolean }) {
   const mine = v.mine.filter((c) => c.ownerId !== meId);
   if (mine.length === 0) return null;
   return (
     <>
       {mine.map((c) => (
-        <tbody key={c.id}>
-          <tr><td style={{ width: 170 }}>Registered as</td><td><b>Co-driver</b> · entered by {c.ownerName}</td></tr>
-          <tr><td>Car</td><td>{c.car}{c.class && <span className="mute"> · {c.class}</span>}</td></tr>
-          <tr><td>Championship</td><td>{c.counts ? "Counts" : <span><b>Does not count</b> <span className="mute">· timed as usual</span></span>}</td></tr>
+        <Fragment key={c.id}>
+          <label>Registered as</label>
+          <span><b>Co-driver</b> · entered by {c.ownerName}</span>
+          <label>Car</label>
+          <span>{c.car}{c.class && <span className="mute"> · {c.class}</span>}</span>
+          <label>Championship</label>
+          <span>{c.counts ? "Counts" : "Timed as usual, outside the championship"}</span>
           {!locked && (
-            <tr><td /><td><button className="btn sm red" onClick={async () => { const r = await ownersApi.removeDriver(c.id, meId); if (!r.ok) sayEntry(r.error); await reload(); }}>Leave this car</button></td></tr>
+            <>
+              <span />
+              <button className="btn red" style={{ justifySelf: "start" }} onClick={async () => { const r = await ownersApi.removeDriver(c.id, meId); if (!r.ok) sayEntry(r.error); await reload(); }}>Leave this car</button>
+            </>
           )}
-        </tbody>
+        </Fragment>
       ))}
     </>
   );

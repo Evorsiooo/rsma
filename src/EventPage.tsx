@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { eventStatus } from "../shared/event-status";
 import { UNLIMITED_SPOTS, carName, groupTakesTeams, CUT_LABEL, driverUnit, fullNotice, GROUP_URL, inGroup, lineupLine, moveRank, REG_KIND_LABEL, REG_KIND_PLURAL, REG_KINDS, sessionStatusText, spotsLine, statusText, statusTone, type Car, type EventView, type RegistrationView, type RegTeam } from "../shared/registration";
@@ -6,7 +6,7 @@ import { PANEL_ROLES, hasAny } from "../shared/teams";
 import type { SessionSummary } from "../shared/types";
 import { startSignIn, useTokenMode } from "./access";
 import { api, ownersApi, registrationApi, type OwnerEntry } from "./api";
-import { CoDriverRows, EntryFields, EntryRows, formToEntry, useEntries } from "./EntryFields";
+import { CoDriverRows, EntryFields, formChanged, formOfCar, formToEntry, saveEntry, useEntries, type CarForm } from "./EntryFields";
 import { useMe } from "./me";
 import { NotFound } from "./NotFound";
 import { Bd, Box, Title, Tone } from "./site/parts";
@@ -343,6 +343,30 @@ function MyRegistration({ race, root, sessions, views, act, reload, title }: { r
       return r;
     });
   };
+  // Registered with a car: the same form, filled in, and changed in place.
+  const myCar = carsOn && me && ent.v ? ent.v.mine.find((c) => c.ownerId === me.id) : undefined;
+  const myForm = myCar ? formOfCar(myCar) : null;
+  const myKey = JSON.stringify(myForm);
+  const [eform, setEform] = useState<CarForm | null>(null);
+  const [egroup, setEgroup] = useState<boolean | null>(null);
+  useEffect(() => {
+    setEform(myForm);
+    setEgroup(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myKey]);
+  const groupNow = egroup ?? (self ? inGroup(self.group) : false);
+  const changed = !!(myCar && ent.v && eform && (formChanged(ent.v, myCar, eform) || (self && groupNow !== inGroup(self.group))));
+  const update = () =>
+    run(async () => {
+      if (!myCar || !ent.v || !eform) return { ok: false, error: "invalid" } as Res;
+      if (formChanged(ent.v, myCar, eform) && !(await saveEntry(ent.v, myCar, eform))) {
+        await ent.reload();
+        return { ok: true } as Res;
+      }
+      if (self && groupNow !== inGroup(self.group)) return registrationApi.selfGroup(root, groupNow ? "pending" : "unverified");
+      await ent.reload();
+      return { ok: true } as Res;
+    });
   const car = self?.carId ? rv.cars.find((c) => c.id === self.carId) : null;
   const carText = self && s.endurance ? (car ? `${carName(car)} · ${self.rank! <= car.seats ? `Race ${self.rank}` : `Reserve ${self.rank! - car.seats}`}` : self.cut === "denied" ? "Denied" : "No car") : null;
   return (
@@ -350,57 +374,53 @@ function MyRegistration({ race, root, sessions, views, act, reload, title }: { r
       <Box title={title}>
         {self ? (
           <>
-            <Bd flush>
-              <table className="t">
-                <tbody>
-                  <tr>
-                    <td style={{ width: 170 }}>Registered as</td>
-                    <td><b>{REG_KIND_LABEL[self.kind]}</b> · {self.teamName ?? "Independent"}</td>
-                  </tr>
-                  <tr>
-                    <td>Entry status</td>
-                    <td>
-                      <Tone tone={statusTone(self.cut)}>{statusText(self)}</Tone>
-                      {self.cut === "waitlist" && <span className="mute"> You move up when someone ahead withdraws or is denied.</span>}
-                    </td>
-                  </tr>
-                  {carText && (
-                    <tr>
-                      <td>Car</td>
-                      <td>{carText}</td>
-                    </tr>
-                  )}
-                  {self.kind === "driver" && !s.endurance && !carsOn && sessions.map((x) => (
-                    <tr key={x.id}>
-                      <td>{x.name}</td>
-                      <td>{sessionStatusText(views[x.id]?.self ?? null)}</td>
-                    </tr>
-                  ))}
-                  {sessions.filter((x) => views[x.id]?.settings?.attendance && self.kind === "driver" && self.cut !== "denied").map((x) => {
-                    const sv = views[x.id].settings!;
-                    const opens = x.startsAt - sv.attendanceOpens * 60000;
-                    return (
-                      <tr key={`att:${x.id}`}>
-                        <td>Attendance, {x.name}</td>
-                        <td>
-                          {now >= opens ? <Link className="btn sm pri" to={`/attend/${x.id}`}>Confirm attendance</Link> : <span className="mute">Opens {clockFmt.format(opens)}</span>}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {carsOn && ent.v && me && <EntryRows v={ent.v} setV={(x) => ent.setV(x)} reload={ent.reload} meId={me.id} locked={!open} championship={race.championship ?? ""} />}
-                  {self.kind === "driver" && (
-                    <tr>
-                      <td>Roblox group</td>
-                      <td>
-                        <label className="plain">
-                          <input type="checkbox" checked={inGroup(self.group)} disabled={!open} onChange={(e) => run(() => registrationApi.selfGroup(root, e.target.checked ? "pending" : "unverified"))} /> {groupCheckText}
-                        </label>
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+            <Bd>
+              <div className="frm">
+                <label>Registered as</label>
+                <span><b>{REG_KIND_LABEL[self.kind]}</b> · {self.teamName ?? "Independent"}</span>
+                <label>Entry status</label>
+                <span>
+                  <Tone tone={statusTone(self.cut)}>{statusText(self)}</Tone>
+                  {self.cut === "waitlist" && <span className="mute"> You move up when someone ahead withdraws or is denied.</span>}
+                </span>
+                {carText && (
+                  <>
+                    <label>Car</label>
+                    <span>{carText}</span>
+                  </>
+                )}
+                {self.kind === "driver" && !s.endurance && !carsOn && sessions.map((x) => (
+                  <Fragment key={x.id}>
+                    <label>{x.name}</label>
+                    <span>{sessionStatusText(views[x.id]?.self ?? null)}</span>
+                  </Fragment>
+                ))}
+                {carsOn && ent.v && eform && <EntryFields v={ent.v} f={eform} set={(x) => setEform(x)} />}
+                {sessions.filter((x) => views[x.id]?.settings?.attendance && self.kind === "driver" && self.cut !== "denied").map((x) => {
+                  const sv = views[x.id].settings!;
+                  const opens = x.startsAt - sv.attendanceOpens * 60000;
+                  return (
+                    <Fragment key={`att:${x.id}`}>
+                      <label>Attendance, {x.name}</label>
+                      <span>{now >= opens ? <Link className="btn sm pri" to={`/attend/${x.id}`}>Confirm attendance</Link> : <span className="mute">Opens {clockFmt.format(opens)}</span>}</span>
+                    </Fragment>
+                  );
+                })}
+                {self.kind === "driver" && (
+                  <>
+                    <span />
+                    <label className="plain">
+                      <input type="checkbox" checked={groupNow} disabled={!open} onChange={(e) => (myCar ? setEgroup(e.target.checked) : run(() => registrationApi.selfGroup(root, e.target.checked ? "pending" : "unverified")))} /> {groupCheckText}
+                    </label>
+                  </>
+                )}
+                {myCar && open && (
+                  <>
+                    <span />
+                    <button className="btn pri" style={{ justifySelf: "start" }} disabled={!changed || !(ent.v && eform && formToEntry(ent.v, eform).ok)} onClick={update}>Update</button>
+                  </>
+                )}
+              </div>
             </Bd>
             {open && !self.teamId && (
               <Bd top bar>
@@ -411,10 +431,10 @@ function MyRegistration({ race, root, sessions, views, act, reload, title }: { r
             )}
           </>
         ) : carsOn && me && ent.v && ent.v.mine.some((c) => c.ownerId !== me.id) ? (
-          <Bd flush>
-            <table className="t">
+          <Bd>
+            <div className="frm">
               <CoDriverRows v={ent.v} reload={ent.reload} meId={me.id} locked={!open} />
-            </table>
+            </div>
           </Bd>
         ) : !me ? (
           open && indep && tokens && !carsOn ? (
