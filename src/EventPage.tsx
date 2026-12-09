@@ -148,13 +148,13 @@ export function EventPage() {
     <>
       <Title end={<>{race.championship && <span className="mute">{race.championship} &middot; </span>}<Tone tone={status.tone}>{status.text}</Tone></>}>{race.name}</Title>
       <KeyTimes race={race} roots={roots} mine={mine} views={views} />
-      {!!race.carsAsked && <EnteredCars raceId={race.id} />}
       {roots.map((root) => {
         // A session that is over is not registered for any more.
         const sessions = race.sessions.filter((s) => s.endsAt > now && mine.some((g) => g.sessionId === s.id && g.root === root)).sort((a, b) => a.startsAt - b.startsAt);
         if (sessions.length === 0) return null;
         return <Group key={root} race={race} root={root} sessions={sessions.map((s) => byId(s.id))} views={views} opt={opt} ord={ord} act={act} reload={reload} many={roots.length > 1} />;
       })}
+      {!!race.carsAsked && <EnteredCars raceId={race.id} />}
     </>
   );
 }
@@ -209,7 +209,6 @@ function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots
               const bits = [
                 !link ? "No registration needed" : link.root !== x.id ? `Same entries as ${nameOf(link.root)}` : "Registration required",
                 link && v?.group.find((g) => g.id === x.id)?.teamsOnly ? "Teams only" : "",
-                link && (v?.group.find((g) => g.id === x.id)?.independentsOnly || (v?.group.length === 1 && v?.settings?.teams === false)) ? "No teams" : "",
                 v?.settings?.teams !== false && v?.settings?.teamLimit != null ? `${v.settings.teamLimit} drivers per team` : "",
                 v?.settings?.attendance ? `Confirm attendance from ${clockFmt.format(x.startsAt - v.settings.attendanceOpens * 60000)}` : "",
               ].filter(Boolean);
@@ -252,6 +251,7 @@ function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots
 /** The cars entered in an event, with their drivers. Cars outside the classes are listed too, marked as not scoring. */
 function EnteredCars({ raceId }: { raceId: string }) {
   const [cars, setCars] = useState<OwnerEntry[] | null>(null);
+  const [all, setAll] = useState(false);
   useEffect(() => {
     const load = () => ownersApi.entries(raceId).then(setCars, () => setCars([]));
     load();
@@ -260,6 +260,7 @@ function EnteredCars({ raceId }: { raceId: string }) {
     return () => window.removeEventListener("entries-changed", load);
   }, [raceId]);
   if (!cars || cars.length === 0) return null;
+  const shown = all ? cars : cars.slice(0, 10);
   return (
     <Box title="Entered cars">
       <Bd flush>
@@ -268,7 +269,7 @@ function EnteredCars({ raceId }: { raceId: string }) {
             <tr><th>Car</th><th>Class</th><th>Drivers</th></tr>
           </thead>
           <tbody>
-            {cars.map((c) => (
+            {shown.map((c) => (
               <tr key={c.id}>
                 <td>{c.car}</td>
                 <td className="mute">{c.class ?? "Not in a class"}</td>
@@ -277,6 +278,7 @@ function EnteredCars({ raceId }: { raceId: string }) {
             ))}
           </tbody>
         </table>
+        {cars.length > 10 && <div className="bd"><button className="btn sm" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${cars.length}`}</button></div>}
       </Bd>
     </Box>
   );
@@ -451,7 +453,7 @@ function MyRegistration({ race, root, sessions, views, act, reload, title }: { r
           <Bd>
             <div className="frm">
               <label>Status</label>
-              <span>Not registered{teams.length > 0 && !teamsOn ? ". Teams do not take part in this event, so you register yourself." : ""}</span>
+              <span>Not registered</span>
               {carsOn && ent.v && <EntryFields v={ent.v} f={ent.form} set={ent.setForm} />}
               <label htmlFor="dn">Discord username</label>
               <input id="dn" type="text" style={{ maxWidth: 260 }} maxLength={32} value={discord} onChange={(e) => setDiscord(e.target.value)} />
@@ -472,11 +474,9 @@ function MyRegistration({ race, root, sessions, views, act, reload, title }: { r
                 ? teams.length > 0
                   ? `This event is for teams only. ${teams.length === 1 ? names : "Your teams"} register${teams.length === 1 ? "s" : ""} drivers for each event.`
                   : "This event is for teams only. Teams register their drivers."
-                : !teamsOn
-                  ? "Teams do not take part in this event."
-                  : teams.length > 0
-                    ? `${teams.length === 1 ? names : "Your teams"} register${teams.length === 1 ? "s" : ""} drivers for each event.`
-                    : ""}
+                : teams.length > 0 && teamsOn
+                  ? `${teams.length === 1 ? names : "Your teams"} register${teams.length === 1 ? "s" : ""} drivers for each event.`
+                  : ""}
           </Bd>
         )}
       </Box>

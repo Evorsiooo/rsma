@@ -38,7 +38,7 @@ export interface OwnerCar {
   drivers: { id: string; username: string; paid: boolean }[];
 }
 
-const NONE: OwnerSettings = { enabled: false, partner: "", instructions: "", numbers: false, otherCars: true, maxDrivers: 3, prices: {} };
+const NONE: OwnerSettings = { enabled: false, partner: "", instructions: "", numbers: false, otherCars: false, maxDrivers: 3, prices: {} };
 
 export async function ownerSettings(db: D1Database, raceId: string): Promise<OwnerSettings> {
   const r = await db.prepare("SELECT enabled, partner, instructions, numbers, prices, other_cars AS otherCars, max_drivers AS maxDrivers FROM owner_settings WHERE race_id = ?").bind(raceId).first<{ enabled: number; partner: string; instructions: string; numbers: number; prices: string; otherCars: number; maxDrivers: number }>();
@@ -370,7 +370,7 @@ export function mountOwnersAdmin(app: Hono<{ Bindings: AdminEnv; Variables: { me
     const prices: Record<string, string> = {};
     if (b.prices && typeof b.prices === "object") for (const [k, v] of Object.entries(b.prices as Record<string, unknown>).slice(0, 200)) if (text(k, 60) && text(v, 30)) prices[text(k, 60)] = text(v, 30);
     const maxDrivers = typeof b.maxDrivers === "number" && Number.isInteger(b.maxDrivers) ? Math.min(Math.max(b.maxDrivers, 1), 10) : 3;
-    const s: OwnerSettings = { enabled: b.enabled === true, partner: text(b.partner, 120), instructions: text(b.instructions, 1000), numbers: b.numbers === true, otherCars: b.otherCars !== false, maxDrivers, prices };
+    const s: OwnerSettings = { enabled: b.enabled === true, partner: text(b.partner, 120), instructions: text(b.instructions, 1000), numbers: b.numbers === true, otherCars: b.otherCars === true, maxDrivers, prices };
     await c.env.DB.prepare(
       "INSERT INTO owner_settings (race_id, enabled, partner, instructions, numbers, prices, other_cars, max_drivers) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) ON CONFLICT(race_id) DO UPDATE SET enabled = ?2, partner = ?3, instructions = ?4, numbers = ?5, prices = ?6, other_cars = ?7, max_drivers = ?8",
     ).bind(id, s.enabled ? 1 : 0, s.partner, s.instructions, s.numbers ? 1 : 0, JSON.stringify(s.prices), s.otherCars ? 1 : 0, s.maxDrivers).run();

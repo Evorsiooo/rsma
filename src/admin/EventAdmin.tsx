@@ -43,7 +43,7 @@ function registrationLine(ev: EventView | null | undefined, now: number): string
   const d = v.counts.driver;
   const unit = s.endurance ? "cars" : "drivers";
   const phase = v.phase === "open" ? `Open · closes ${dayFmt.format(s.deadline)}` : v.phase === "upcoming" ? `Opens ${dayFmt.format(s.opensAt)}` : "Closed";
-  return `${phase} · ${d.taken}/${d.spots} ${unit}${d.waiting > 0 ? ` · ${d.waiting} waiting` : ""}`;
+  return `${phase} · ${d.spots >= UNLIMITED_SPOTS ? `${d.taken} ${unit}` : `${d.taken}/${d.spots} ${unit}`}${d.waiting > 0 ? ` · ${d.waiting} waiting` : ""}`;
 }
 const dayFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 
@@ -232,7 +232,7 @@ function sessionRegistration(ev: EventView | null, s: SessionSummary, race: Admi
   if (!v) return "None";
   const own = v.root === s.id ? "Event registration" : `Event registration`;
   const st = v.view.settings;
-  return [own, st?.teams !== false && st?.teamLimit != null ? `${st.teamLimit} per team` : "", v.view.group.find((g) => g.id === s.id)?.teamsOnly ? "Teams only" : "", st?.teams === false ? "No teams" : ""].filter(Boolean).join(" · ");
+  return [own, st?.teams !== false && st?.teamLimit != null ? `${st.teamLimit} per team` : "", v.view.group.find((g) => g.id === s.id)?.teamsOnly ? "Teams only" : ""].filter(Boolean).join(" · ");
 }
 
 const pointsText = (s: SessionSummary) => (s.type === "practice" || !s.championship ? "No points" : `${s.scoring === "window" ? "Time windows" : "Finishing order"}${s.halfPoints ? ", half points" : ""}`);
@@ -425,7 +425,7 @@ type OwnSettings = OwnersView["settings"];
 const WHO: [EntryType, string, string][] = [
   ["teams", "Teams and independent drivers", "Teams register their drivers; drivers without a team register themselves."],
   ["teams_only", "Teams only", "Teams register their drivers. No independent drivers."],
-  ["independents", "Independent drivers only", "No teams. Everyone registers themselves."],
+  ["independents", "Independent drivers only", "Everyone registers themselves."],
   ["custom", "Custom", "Choose who enters for each session, on the Registration tab."],
 ];
 
@@ -548,14 +548,10 @@ function SettingsTab({ race, ev, reload }: { race: AdminRace; ev: EventView | nu
             </label>
             {own.enabled && (
               <>
-                <Row label="Cars not in a class">
-                  <div className="r-select r-fill">
-                    <select aria-label="Cars not in a class" value={own.otherCars ? "yes" : "no"} onChange={(e) => setOwn({ ...own, otherCars: e.target.value === "yes" })}>
-                      <option value="yes">Allowed: timed, no championship points</option>
-                      <option value="no">Not allowed</option>
-                    </select>
-                  </div>
-                </Row>
+                <label className="r-check" style={{ alignItems: "flex-start" }}>
+                  <input type="checkbox" aria-label="Allow cars that are not in a class" checked={own.otherCars} onChange={(e) => setOwn({ ...own, otherCars: e.target.checked })} />
+                  <span><b>Allow cars that aren't in a class</b> <span className="mute">Entrants can type any car. They are timed, and score no championship points.</span></span>
+                </label>
                 {!endurance && <Row label="Most drivers per car"><input className="r-field r-fill" inputMode="numeric" aria-label="Most drivers per car" value={String(own.maxDrivers)} onChange={(e) => setOwn({ ...own, maxDrivers: Math.min(10, Math.max(1, Number(e.target.value.replace(/\D/g, "")) || 1)) })} /></Row>}
               </>
             )}
