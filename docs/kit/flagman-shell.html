@@ -1,0 +1,35 @@
+<!doctype html><html><head><title>Flagman shell demo</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../../src/kit/tokens.css"><link rel="stylesheet" href="../../src/kit/base.css"><link rel="stylesheet" href="../../src/kit/components.css"><link rel="stylesheet" href="../../src/kit/parts.css"><link rel="stylesheet" href="../../src/kit/flagman.css"><link rel="stylesheet" href="../../src/kit/motion.css">
+<style>html,body{height:100%;margin:0}body{background:var(--r-chrome);color:var(--r-text);font:400 16px/18px var(--r-font-pixel)}.page{display:flex;flex-direction:column;height:100%}.list{padding:12px;display:flex;flex-direction:column;gap:14px;max-width:760px}.list h3{margin:0;font:700 10px Arial;letter-spacing:.04em;text-transform:uppercase;color:var(--r-text-dim)}</style></head><body>
+<div class="page">
+ <div class="r-topbar"><span class="r-text r-text--dim">Test Stage 1 · Championship</span><div class="r-topbar__end"><button class="r-btn">Sign out</button></div></div>
+ <div class="r-shell">
+  <div class="r-shell__side">
+   <div class="r-section"><span>Flags</span></div>
+   <div class="r-grid" style="--cols:3"><button class="r-btn" aria-pressed="true">green</button><button class="r-btn">yellow</button><button class="r-btn">red</button></div>
+   <div class="r-section"><span>Release every</span></div>
+   <div class="r-stepper"><button class="r-cell">-</button><div class="r-readout" style="flex:1">30s</div><button class="r-cell">+</button></div>
+   <details class="r-fold"><summary class="r-header">Staging</summary><div class="r-fold__body"><input class="r-field" placeholder="Driver"><button class="r-btn">Stage</button></div></details>
+   <details class="r-fold"><summary class="r-header">Stage</summary><div class="r-fold__body"><button class="r-btn is-danger">Reset</button></div></details>
+  </div>
+  <div class="r-shell__main">
+   <div class="r-strip" style="--h:90px">
+    <div class="r-module" style="width:84px"><div class="r-header">Link</div><div class="r-module__well r-module__well--bare"><div class="r-lamp r-lamp--fixed">LIVE</div></div></div>
+    <div class="r-module" style="width:150px"><div class="r-header">Ends</div><div class="r-module__well"><div class="r-lcd" style="height:44px"></div></div></div>
+    <div class="r-module" style="width:170px"><div class="r-header">Next release</div><div class="r-module__well"><div class="r-lcd" style="height:44px"></div></div></div>
+    <div class="r-module r-strip__grow"><div class="r-header">Pending finish</div><div class="r-module__well"><div class="r-blank r-stack" style="padding:2px"><div class="r-row" style="align-items:center"><span class="r-text r-fill" style="padding-left:4px">21:30:12</span><button class="r-cell r-cell--wide" style="height:19px">Assign</button><button class="r-cell r-cell--wide" style="height:19px">Discard</button></div></div></div></div>
+   </div>
+   <div class="r-panel r-fill r-flexwrap">
+    <table class="r-table">
+     <thead><tr><th class="is-left" style="width:28px">P</th><th class="is-left" style="width:36px">No</th><th class="is-left" style="width:150px">Driver</th><th class="is-left" style="width:80px" data-prio="2">Plate</th><th class="is-left" data-prio="2">Team</th><th class="is-left" data-prio="3">Car</th><th class="is-left" style="width:90px">Status</th><th style="width:100px">Time</th><th style="width:70px">Pen</th><th style="width:100px">Final</th></tr></thead>
+     <tbody>
+      <tr><td class="is-left">1</td><td class="is-left">34</td><td class="is-left">Zed</td><td class="is-left" data-prio="2">ZED1</td><td class="is-left" data-prio="2"></td><td class="is-left" data-prio="3">Chevalier GT</td><td class="is-left">Finished</td><td>00:11.953</td><td></td><td>00:11.953</td></tr>
+      <tr class="is-selected"><td class="is-left">2</td><td class="is-left">82</td><td class="is-left">Alice</td><td class="is-left" data-prio="2">ALI4</td><td class="is-left" data-prio="2">Apex</td><td class="is-left" data-prio="3">Chevalier GT</td><td class="is-left">On stage</td><td>00:14.669</td><td></td><td></td></tr>
+      <tr><td class="is-left"></td><td class="is-left">95</td><td class="is-left">Bob</td><td class="is-left" data-prio="2">BOB5</td><td class="is-left" data-prio="2">Apex</td><td class="is-left" data-prio="3">Chevalier GT</td><td class="is-left">Queued</td><td></td><td></td><td></td></tr>
+     </tbody></table>
+   </div>
+   <div class="r-popanchor"><div class="r-actionbar"><div class="r-actionbar__who">Alice #82 ALI4</div><button class="r-cell">Penalty</button><button class="r-cell">Finish</button><button class="r-cell">Attribute time</button><button class="r-cell">Set time</button><button class="r-cell">Notes</button><div class="r-actionbar__end"><button class="r-cell is-danger">DNF</button></div></div></div>
+   <div class="r-row" style="height:clamp(120px,22vh,240px);flex:none"><div class="r-panel r-fill"><div class="r-header">Race log</div><div class="r-log r-log--wrap"><div class="r-log__line">21:30:12 stewardA: Released Alice</div><div class="r-log__line is-green">21:30:40 stewardA: Finish: Zed</div></div><input class="r-field" placeholder="To: everyone"></div></div>
+  </div>
+ </div>
+</div></body></html>

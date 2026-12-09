@@ -38,3 +38,17 @@ Catalog pages: `parts-radio.html`, `parts-app.html`, `parts-ops.html`.
 
 ## Checked
 Each catalog page was rendered and reviewed. All headers measure 22px, no overflow, one pixel-font size (16px, 32px only for plates and push-to-talk).
+
+## Flagman layout and behaviour parts (flagman.css)
+New class names only; no existing rule is changed. Flagman only (the RSMA site must not use them). Demo pages: `docs/kit/flagman-shell.html`, `docs/kit/flagman-parts.html`.
+| Part | What | Notes |
+|---|---|---|
+| `r-shell` | Page frame: `r-shell__side` (controls) + `r-shell__main`. Sidebar 300px, 236px under 1180px, stacked under 820px | replaces hand-set widths |
+| `r-strip` | Status tiles that wrap instead of leaving the screen; `r-strip__grow` takes free width (min 160px) | Pending finish goes here |
+| `r-flexwrap` | Wraps a table; cells with `data-prio="3"` hide first (under 880px), `2` (under 680px), `1` (under 520px) | |
+| `r-actionbar` | Verbs of the selected row, docked under the table. `r-actionbar__who`, `__end` (danger verbs), `__empty` | fixed height, nothing jumps |
+| `r-pop` | Non-modal `r-dialog` tied to a place, inside `r-popanchor`; `Pop` component closes on Escape or outside press | |
+| `r-fold` | `<details class="r-fold"><summary class="r-header">`; shows + / - | |
+| `is-danger`, `is-armed` | Red label on any `r-btn` / `r-cell`; armed = first press of a guarded control (`GuardButton`) | |
+| `r-btn--touch`, `r-cell--touch` | 48px high for phones | |
+| `r-cell[aria-pressed]` | Selected look for `r-cell`, same as `is-on` (Flagman only) | one selected mechanism: `aria-pressed` |

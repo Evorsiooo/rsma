@@ -1,0 +1,17 @@
+<!doctype html><html><head><title>Flagman parts</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../../src/kit/tokens.css"><link rel="stylesheet" href="../../src/kit/base.css"><link rel="stylesheet" href="../../src/kit/components.css"><link rel="stylesheet" href="../../src/kit/parts.css"><link rel="stylesheet" href="../../src/kit/flagman.css"><link rel="stylesheet" href="../../src/kit/motion.css">
+<style>html,body{height:100%;margin:0}body{background:var(--r-chrome);color:var(--r-text);font:400 16px/18px var(--r-font-pixel)}.page{display:flex;flex-direction:column;height:100%}.list{padding:12px;display:flex;flex-direction:column;gap:14px;max-width:760px}.list h3{margin:0;font:700 10px Arial;letter-spacing:.04em;text-transform:uppercase;color:var(--r-text-dim)}</style></head><body><div class="list">
+<h3>Action bar: row selected / nothing selected</h3>
+<div class="r-actionbar"><div class="r-actionbar__who">Alice #82 ALI4</div><button class="r-cell">Penalty</button><button class="r-cell">Finish</button><button class="r-cell">Notes</button><div class="r-actionbar__end"><button class="r-cell is-danger">DNF</button></div></div>
+<div class="r-actionbar"><span class="r-actionbar__empty">Select a car</span></div>
+<h3>Danger, armed (second press does it), disabled, touch</h3>
+<div class="r-row"><button class="r-btn is-danger">Reset</button><button class="r-btn is-armed">Confirm reset</button><button class="r-cell is-danger">DNF</button><button class="r-cell is-armed">Confirm DNF</button><button class="r-btn" disabled>Disabled</button></div>
+<div class="r-row"><button class="r-btn r-btn--touch r-fill">Touch button</button><button class="r-cell r-cell--touch r-fill">Touch cell</button></div>
+<h3>Selected state: aria-pressed on r-btn and r-cell</h3>
+<div class="r-row"><button class="r-btn" aria-pressed="true">Green</button><button class="r-btn">Yellow</button><button class="r-cell" aria-pressed="true">Global</button><button class="r-cell">Teams</button></div>
+<h3>Popover (r-pop on r-popanchor)</h3>
+<div class="r-popanchor" style="height:190px"><div class="r-dialog r-pop" style="--w:300px"><div class="r-header">Penalties: Alice</div><div class="r-dialog__body">Track limit +5.000</div><div class="r-dialog__foot"><button class="r-btn">Close</button></div></div></div>
+<h3>Folding panel: closed and open</h3>
+<details class="r-fold"><summary class="r-header">Pit windows</summary><div class="r-fold__body"><div class="r-text">Opens at 25:00</div></div></details>
+<details class="r-fold" open><summary class="r-header">Staging</summary><div class="r-fold__body"><input class="r-field" placeholder="Driver"><button class="r-btn">Stage</button></div></details>
+</div></body></html>
