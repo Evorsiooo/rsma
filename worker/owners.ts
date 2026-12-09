@@ -37,7 +37,7 @@ export interface OwnerCar {
   drives: boolean;
   /** What insuring the car costs, from the class table; empty when none is set. */
   price: string;
-  drivers: { id: string; username: string; paid: boolean }[];
+  drivers: { id: string; username: string }[];
 }
 
 const NONE: OwnerSettings = { enabled: false, partner: "", instructions: "", numbers: false, otherCars: false, maxDrivers: 3, prices: {} };
@@ -62,7 +62,7 @@ export async function ownerCarsOf(db: D1Database, raceId: string): Promise<Owner
     classesOf(db, raceId),
     ownerSettings(db, raceId),
     db.prepare("SELECT c.id, c.car, c.owner_id AS ownerId, COALESCE(u.username, c.owner_id) AS ownerName, c.insured, c.counts, c.drives FROM owner_cars c LEFT JOIN users u ON u.roblox_id = c.owner_id WHERE c.race_id = ? ORDER BY c.created_at").bind(raceId).all<{ id: string; car: string; ownerId: string; ownerName: string; insured: number; counts: number; drives: number }>(),
-    db.prepare("SELECT car_id AS carId, roblox_id AS id, username, paid FROM owner_car_drivers WHERE car_id IN (SELECT id FROM owner_cars WHERE race_id = ?) ORDER BY rowid").bind(raceId).all<{ carId: string; id: string; username: string; paid: number }>(),
+    db.prepare("SELECT car_id AS carId, roblox_id AS id, username FROM owner_car_drivers WHERE car_id IN (SELECT id FROM owner_cars WHERE race_id = ?) ORDER BY rowid").bind(raceId).all<{ carId: string; id: string; username: string }>(),
   ]);
   return cars.results.map((c) => {
     return {
@@ -75,7 +75,7 @@ export async function ownerCarsOf(db: D1Database, raceId: string): Promise<Owner
       ownerName: c.ownerName,
       insured: !!c.insured,
       price: c.counts ? priceOf(settings.prices, c.car) : "",
-      drivers: drivers.results.filter((d) => d.carId === c.id).map((d) => ({ id: d.id, username: d.username, paid: !!d.paid })),
+      drivers: drivers.results.filter((d) => d.carId === c.id).map((d) => ({ id: d.id, username: d.username })),
     };
   });
 }
@@ -356,15 +356,6 @@ owners.delete("/cars/:id", async (c) => {
   if (root && !others) stmts.push(c.env.DB.prepare("DELETE FROM registrations WHERE session_id = ? AND roblox_id = ? AND team_id IS NULL").bind(root.sid, car.ownerId));
   await c.env.DB.batch(stmts);
   c.executionCtx.waitUntil(stageRace(c, car.raceId));
-  return c.json({ ok: true });
-});
-
-owners.patch("/cars/:id/drivers/:uid", async (c) => {
-  const car = await ownCar(c, c.req.param("id") ?? "");
-  if (car instanceof Response) return car;
-  const paid = ((await c.req.json().catch(() => ({}))) as { paid?: unknown }).paid;
-  if (typeof paid !== "boolean") return c.json({ error: "invalid" }, 400);
-  await c.env.DB.prepare("UPDATE owner_car_drivers SET paid = ? WHERE car_id = ? AND roblox_id = ?").bind(paid ? 1 : 0, car.id, c.req.param("uid")).run();
   return c.json({ ok: true });
 });
 

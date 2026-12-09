@@ -71,7 +71,7 @@ export function OwnerEntries({ race }: { race: AdminRace }) {
                 <td className="is-left">{c.class ?? "Not in a class"}</td>
                 <td><input type="checkbox" aria-label={`${c.car} counts for the championship`} checked={c.counts} onChange={async (e) => { const r = await ownersApi.patch(c.id, { counts: e.target.checked }); if (!r.ok) say(r.error); reload(); }} /></td>
                 <td className="is-left">{c.insured ? (c.price ? dollars(c.price) : "Yes") : "No"}</td>
-                <td className="is-left">{[...(c.drives ? [c.ownerName] : []), ...c.drivers.map((d) => `${d.username}${d.paid ? "" : " (not paid)"}`)].join(", ")}</td>
+                <td className="is-left">{[...(c.drives ? [c.ownerName] : []), ...c.drivers.map((d) => d.username)].join(", ")}</td>
                 <td style={{ padding: 2 }}>
                   <div className="r-grid" style={{ ["--cols" as string]: 1 }}>
                     <button className="r-cell r-cell--red" onClick={async () => { const r = await ownersApi.withdraw(c.id); if (!r.ok) say(r.error); reload(); }}>Remove</button>

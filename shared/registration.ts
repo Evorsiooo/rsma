@@ -367,12 +367,13 @@ export function spotsLine(c: SpotCount, unit = ""): string {
 }
 
 /** What is said before registering while no spot is free. Null while one is free. `team` words it for a team registering drivers. */
-export function fullNotice(c: SpotCount, noun: string, opts: { ownReserved?: boolean; team?: boolean } = {}): string | null {
+export function fullNotice(c: SpotCount, noun: string, opts: { ownReserved?: boolean; team?: boolean; classFirst?: boolean } = {}): string | null {
   if (c.spots - c.taken - c.held > 0 || (opts.ownReserved && c.held > 0)) return null;
   const spots = `All ${noun} spots are taken${c.held > 0 ? " or held for factory teams" : ""}. Registration is still open.`;
+  const first = opts.classFirst ? " Cars in a class are seated before other cars, so a car in a class may still get a seat." : "";
   return opts.team
-    ? `${spots} A driver you register now will be Waiting, from position ${c.waiting + 1}, and moves up when someone ahead withdraws or is denied.`
-    : `${spots} If you register now you will be Waiting, position ${c.waiting + 1}, and you move up when someone ahead of you withdraws or is denied.`;
+    ? `${spots} A driver you register now will be Waiting, from position ${c.waiting + 1}, and moves up when someone ahead withdraws or is denied.${first}`
+    : `${spots} If you register now you will be Waiting, position ${c.waiting + 1}, and you move up when someone ahead of you withdraws or is denied.${first}`;
 }
 
 /** What the driver spots are called: "cars" in an endurance event, "drivers" otherwise. */

@@ -222,7 +222,7 @@ export interface OwnerCarView {
   price: string;
   /** Co-driver view only: where the person who entered the car stands. */
   standing?: string | null;
-  drivers: { id: string; username: string; paid: boolean }[];
+  drivers: { id: string; username: string }[];
 }
 export interface OwnerEntry { id: string; car: string; class: string | null; counts: boolean; owner: string; drivers: string[] }
 export interface EntryForm { car: string; other: boolean; insured: boolean; drives: boolean; drivers: string[]; discord?: string; group?: "joined" | "pending" }
@@ -232,7 +232,6 @@ export const ownersApi = {
   enter: (raceId: string, f: EntryForm) => send("POST", `/api/owners/${raceId}/entry`, f),
   patch: (carId: string, p: { insured?: boolean; car?: string; other?: boolean; drives?: boolean; counts?: boolean }) => send("PATCH", `/api/owners/cars/${carId}`, p),
   withdraw: (carId: string) => send("DELETE", `/api/owners/cars/${carId}`),
-  paid: (carId: string, userId: string, paid: boolean) => send("PATCH", `/api/owners/cars/${carId}/drivers/${userId}`, { paid }),
   addDriver: (carId: string, username: string) => send("POST", `/api/owners/cars/${carId}/drivers`, { username }),
   removeDriver: (carId: string, userId: string) => send("DELETE", `/api/owners/cars/${carId}/drivers/${userId}`),
   number: (raceId: string) => send("POST", `/api/owners/${raceId}/number`),
