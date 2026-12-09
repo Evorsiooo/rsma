@@ -148,13 +148,13 @@ export function EventPage() {
     <>
       <Title end={<>{race.championship && <span className="mute">{race.championship} &middot; </span>}<Tone tone={status.tone}>{status.text}</Tone></>}>{race.name}</Title>
       <KeyTimes race={race} roots={roots} mine={mine} views={views} />
-      {!!race.carsAsked && <EnteredCars raceId={race.id} />}
       {roots.map((root) => {
         // A session that is over is not registered for any more.
         const sessions = race.sessions.filter((s) => s.endsAt > now && mine.some((g) => g.sessionId === s.id && g.root === root)).sort((a, b) => a.startsAt - b.startsAt);
         if (sessions.length === 0) return null;
         return <Group key={root} race={race} root={root} sessions={sessions.map((s) => byId(s.id))} views={views} opt={opt} ord={ord} act={act} reload={reload} many={roots.length > 1} />;
       })}
+      {!!race.carsAsked && <EnteredCars raceId={race.id} />}
     </>
   );
 }
@@ -251,6 +251,7 @@ function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots
 /** The cars entered in an event, with their drivers. Cars outside the classes are listed too, marked as not scoring. */
 function EnteredCars({ raceId }: { raceId: string }) {
   const [cars, setCars] = useState<OwnerEntry[] | null>(null);
+  const [all, setAll] = useState(false);
   useEffect(() => {
     const load = () => ownersApi.entries(raceId).then(setCars, () => setCars([]));
     load();
@@ -259,6 +260,7 @@ function EnteredCars({ raceId }: { raceId: string }) {
     return () => window.removeEventListener("entries-changed", load);
   }, [raceId]);
   if (!cars || cars.length === 0) return null;
+  const shown = all ? cars : cars.slice(0, 10);
   return (
     <Box title="Entered cars">
       <Bd flush>
@@ -267,7 +269,7 @@ function EnteredCars({ raceId }: { raceId: string }) {
             <tr><th>Car</th><th>Class</th><th>Drivers</th></tr>
           </thead>
           <tbody>
-            {cars.map((c) => (
+            {shown.map((c) => (
               <tr key={c.id}>
                 <td>{c.car}</td>
                 <td className="mute">{c.class ?? "Not in a class"}</td>
@@ -276,6 +278,7 @@ function EnteredCars({ raceId }: { raceId: string }) {
             ))}
           </tbody>
         </table>
+        {cars.length > 10 && <div className="bd"><button className="btn sm" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${cars.length}`}</button></div>}
       </Bd>
     </Box>
   );
