@@ -9,9 +9,9 @@ import { Bd, Box } from "./site/parts";
 
 const TYPE_LABEL: Record<SessionType, string> = { practice: "Practice", timed: "Time trial", race: "Race" };
 
-const day = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" });
-const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });
-const zone = new Intl.DateTimeFormat(undefined, { timeZoneName: "short" });
+const day = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+const zone = new Intl.DateTimeFormat("en-GB", { timeZoneName: "short" });
 const zoneName = (ms: number) => zone.formatToParts(ms).find((p) => p.type === "timeZoneName")?.value ?? "";
 
 /** Date and time range of a session; the end carries its own date when the session runs past midnight. */
@@ -75,7 +75,7 @@ export function Schedule() {
                   const note = [head ? `Same registration as ${head.name}` : st?.text, reg?.teamsOnly ? "Teams only" : "", reg && !reg.teams ? "No teams" : "", reg?.teams && reg.teamLimit != null ? `${reg.teamLimit} drivers per team` : ""].filter(Boolean).join(" · ");
                   return (
                     <tr key={s.id}>
-                      <td><b>{s.name}</b> <span className="mute">{TYPE_LABEL[s.type]}</span></td>
+                      <td><b>{s.name}</b>{s.name.trim().toLowerCase() !== TYPE_LABEL[s.type].toLowerCase() && <> <span className="mute">{TYPE_LABEL[s.type]}</span></>}</td>
                       <td style={{ whiteSpace: "nowrap" }}>
                         {live ? <><b>Live now</b><br /><span className="mute">until {clock.format(s.endsAt)}</span></> : <>{when.date}<br /><span className="mute">{when.time}</span></>}
                       </td>

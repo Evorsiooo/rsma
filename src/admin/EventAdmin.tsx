@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { eventStatus } from "../../shared/event-status";
-import type { EventView } from "../../shared/registration";
+import { UNLIMITED_SPOTS, type EventView } from "../../shared/registration";
 import { currentSession } from "../../shared/sessions";
 import type { Championship } from "../../shared/championships";
 import type { AdminRace, EntryType, SessionSummary } from "../../shared/types";
@@ -264,9 +264,10 @@ function Overview({ race, ev, go, reload }: { race: AdminRace; ev: EventView | n
               const v = ev!.sessions[root].view;
               const s = v.settings!;
               const d = v.counts.driver;
+              const covers = roots.length > 1 ? race.sessions.filter((x) => ev!.sessions[x.id]?.root === root).sort((a, b) => a.startsAt - b.startsAt).map((x) => x.name).join(", ") : "";
               return [
                 <tr key={`${root}:reg`}>
-                  <td className="is-left" style={{ width: 230 }}>Registration</td>
+                  <td className="is-left" style={{ width: 230 }}>Registration{covers && <span style={dim}> · {covers}</span>}</td>
                   <td className="is-left">
                     <b style={{ color: v.phase === "open" ? "var(--r-green)" : v.phase === "upcoming" ? "var(--r-yellow)" : dim.color }}>{v.phase === "open" ? "Open" : v.phase === "upcoming" ? "Not open yet" : "Closed"}</b>{" "}
                     {v.phase === "upcoming" ? `opens ${zoneFmt.format(s.opensAt)}` : v.phase === "open" ? `closes ${zoneFmt.format(s.deadline)}` : `closed ${zoneFmt.format(s.deadline)}`}
@@ -274,8 +275,8 @@ function Overview({ race, ev, go, reload }: { race: AdminRace; ev: EventView | n
                   <td style={{ width: 120, padding: 2 }}><div className="r-grid" style={cell(1)}><button className="r-cell" onClick={() => go("registration")}>Setup</button></div></td>
                 </tr>,
                 <tr key={`${root}:drivers`}>
-                  <td className="is-left">{s.endurance ? "Cars" : "Drivers"}</td>
-                  <td className="is-left">{d.taken} of {d.spots} accepted{d.waiting > 0 ? ` · ${d.waiting} waiting` : ""}</td>
+                  <td className="is-left">{s.endurance ? "Cars" : "Drivers"}{covers && <span style={dim}> · {covers}</span>}</td>
+                  <td className="is-left">{d.taken} accepted{d.spots >= UNLIMITED_SPOTS ? "" : ` of ${d.spots} spots`}{d.waiting > 0 ? ` · ${d.waiting} waiting` : ""}</td>
                   <td style={{ padding: 2 }}><div className="r-grid" style={cell(1)}><button className="r-cell" onClick={() => go("entries")}>Entries</button></div></td>
                 </tr>,
               ];

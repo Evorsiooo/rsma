@@ -58,8 +58,8 @@ export function SiteShell({ children }: { children: ReactNode }) {
           {tab("/", "Home", pathname === "/" || pathname.startsWith("/race/") || (pathname.startsWith("/session/") && !onTeam))}
           {tab("/schedule", "Schedule", pathname === "/schedule")}
           {tab("/standings", "Standings", pathname.startsWith("/standings"))}
-          {tab("/driver-registration", "Register for an Event", pathname === "/driver-registration" || pathname.startsWith("/event/"))}
-          {!owner && tab("/team-registration", "Team Registration")}
+          {tab("/driver-registration", "Register for an event", pathname === "/driver-registration" || pathname.startsWith("/event/"))}
+          {!owner && tab("/team-registration", "Team registration")}
           {tab("/work-at-rsma", "Work at the RSMA")}
           <span className="sp" />
           {team && tab("/my-team", <span style={{ display: "inline-block", maxWidth: "16ch", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", verticalAlign: "bottom" }}>{teamLabel}</span>, onTeam, undefined, teamLabel)}

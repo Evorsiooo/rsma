@@ -172,6 +172,7 @@ export const askDriver = (sessionId: string, teamId: string, driver: string, tex
 export const answerAsk = (sessionId: string, msgId: string, index: number) =>
   teamCall("POST", `/api/sessions/${sessionId}/driver/answer`, { msgId, index });
 export const driverRadio = (sessionId: string, text: string) => teamCall("POST", `/api/sessions/${sessionId}/driver/radio`, { text });
+export const driverDnf = (sessionId: string) => teamCall("POST", `/api/sessions/${sessionId}/driver/dnf`);
 
 export interface TeamFields {
   kind: "factory" | "customer";

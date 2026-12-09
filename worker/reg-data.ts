@@ -281,16 +281,20 @@ export function groupRegs(d: EventData, group: ReturnType<typeof groupIn>): { re
 const STAFF_PREFIX = "staff:";
 
 function groupRegsOf(d: EventData, group: ReturnType<typeof groupIn>, gs: RegSettings, rows: (Omit<RegRow, "sessionId" | "denied" | "alsoStaff"> & { denied: boolean; alsoStaff: boolean; staffRow?: boolean })[]) {
-  if (gs.endurance) return enduranceRegs(d, group.root, rows, gs);
-  const cut = computeCut(rows, gs, d.factories);
+  if (gs.endurance) return enduranceRegs(d, group.root, rows, gs, factoriesOf(d, group));
+  const factories = factoriesOf(d, group);
+  const cut = computeCut(rows, gs, factories);
   const withCut = rows.map((r) => ({ ...r, cut: cut.get(r.userId) ?? ("waitlist" as Cut) }));
   const pos = waitPositions(withCut);
-  return { regs: withCut.map((r) => ({ ...r, waitPos: pos.get(r.userId) ?? null, carId: null, rank: null })), held: heldSpots(rows, gs, d.factories), settings: gs, cars: [] };
+  return { regs: withCut.map((r) => ({ ...r, waitPos: pos.get(r.userId) ?? null, carId: null, rank: null })), held: heldSpots(rows, gs, factories), settings: gs, cars: [] };
 }
 
-function enduranceRegs(d: EventData, root: string, rows: (Omit<RegRow, "sessionId" | "denied" | "alsoStaff"> & { denied: boolean; alsoStaff: boolean; staffRow?: boolean })[], gs: RegSettings) {
+/** Factory teams keep spots only where teams enter: an Owner cars event has no teams, so nothing is held back. */
+const factoriesOf = (d: EventData, group: ReturnType<typeof groupIn>): Set<string> => (group.members.some((m) => m.teams) ? d.factories : new Set<string>());
+
+function enduranceRegs(d: EventData, root: string, rows: (Omit<RegRow, "sessionId" | "denied" | "alsoStaff"> & { denied: boolean; alsoStaff: boolean; staffRow?: boolean })[], gs: RegSettings, factories: Set<string>) {
   const { entries, inputs } = groupEntries(d, root);
-  const r = computeEnduranceCut(rows, inputs, gs, d.factories);
+  const r = computeEnduranceCut(rows, inputs, gs, factories);
   const lineups = lineupOf(inputs, rows);
   const where = new Map<string, { carId: string; rank: number }>();
   for (const [carId, list] of lineups) list.forEach((userId, i) => where.set(userId, { carId, rank: i + 1 }));

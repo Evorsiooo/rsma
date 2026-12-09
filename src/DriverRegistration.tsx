@@ -10,7 +10,7 @@ import { Bd, Box, Tone } from "./site/parts";
 
 type Mine = Awaited<ReturnType<typeof registrationApi.mine>>;
 
-/** Register for an Event: every event that takes registrations, where the person stands in each, and the way in. Registering itself happens on the event's page. */
+/** Register for an event: every event that takes registrations, where the person stands in each, and the way in. Registering itself happens on the event's page. */
 export function DriverRegistration() {
   const { me } = useMe();
   const [races, setRaces] = useState<RaceSummary[]>(useBootData()?.races ?? []);
@@ -27,7 +27,7 @@ export function DriverRegistration() {
   const now = Date.now();
   const events = registrationEvents(upcomingSessions(races, regs ?? [], now), regs ?? [], now);
   return (
-    <Box title="Register for an Event">
+    <Box title="Register for an event">
       <Bd flush>
         {regs && events.length === 0 ? (
           <div className="bd note">No event has registration yet.</div>
