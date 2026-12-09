@@ -208,6 +208,12 @@ export function CoDriverRows({ v, reload, meId, locked }: { v: OwnersView; reloa
         <Fragment key={c.id}>
           <label>Registered as</label>
           <span><b>Co-driver</b> · entered by {c.ownerName}</span>
+          {c.standing && (
+            <>
+              <label>Entry status</label>
+              <span>{c.standing}</span>
+            </>
+          )}
           <label>Car</label>
           <span>{c.car}{c.class && <span className="mute"> · {c.class}</span>}</span>
           <label>Championship</label>

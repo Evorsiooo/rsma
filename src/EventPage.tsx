@@ -381,7 +381,7 @@ function MyRegistration({ race, root, sessions, views, act, reload, title }: { r
                 <label>Entry status</label>
                 <span>
                   <Tone tone={statusTone(self.cut)}>{statusText(self)}</Tone>
-                  {self.cut === "waitlist" && <span className="mute"> You move up when someone ahead withdraws or is denied.</span>}
+                  {self.cut === "waitlist" && <span className="mute"> {self.low ? "Cars in a class have priority for the seats. You move up when a seat is free." : "You move up when someone ahead withdraws or is denied."}</span>}
                 </span>
                 {carText && (
                   <>

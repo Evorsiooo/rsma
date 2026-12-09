@@ -220,6 +220,8 @@ export interface OwnerCarView {
   ownerName: string;
   insured: boolean;
   price: string;
+  /** Co-driver view only: where the person who entered the car stands. */
+  standing?: string | null;
   drivers: { id: string; username: string; paid: boolean }[];
 }
 export interface OwnerEntry { id: string; car: string; class: string | null; counts: boolean; owner: string; drivers: string[] }

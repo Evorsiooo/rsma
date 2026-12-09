@@ -120,3 +120,60 @@ test("team limit fields a team's own choice, or its first drivers, and leaves ot
   assert.equal(out(["a3"]), "out,out,in,in,in");
   assert.equal(applyTeamLimit(regs, null, new Set()), regs);
 });
+
+// ---- Cars outside the classes wait behind class cars ----
+const lo = (userId: string, at: number, denied = false) => ({ ...d(userId, at, null, denied), low: true });
+const seats20 = { ...s, drivers: 20, factoryReserved: 0 };
+const full20 = () => [
+  ...Array.from({ length: 10 }, (_, i) => d(`c${i}`, 10 + i, null)),
+  ...Array.from({ length: 10 }, (_, i) => lo(`o${i}`, 30 + i)),
+];
+
+test("20 seats full: a new class car takes the seat of the last other car to register", () => {
+  const regs = [...full20(), d("newc", 100, null)];
+  const cut = computeCut(regs, seats20, new Set());
+  assert.equal(cut.get("newc"), "in");
+  assert.equal(cut.get("o9"), "waitlist");
+  assert.equal(cut.get("o8"), "in");
+  assert.equal([...cut.values()].filter((c) => c === "in").length, 20);
+});
+
+test("a new other car does not bump anyone and waits", () => {
+  const cut = computeCut([...full20(), lo("newo", 100)], seats20, new Set());
+  assert.equal(cut.get("newo"), "waitlist");
+  assert.equal(cut.get("o9"), "in");
+});
+
+test("a bumped driver waits first among other cars, behind class cars, and returns when a seat frees", () => {
+  const regs = [...full20(), d("c-late1", 100, null), lo("o10", 101)];
+  const withCut = (r: typeof regs) => {
+    const cut = computeCut(r, seats20, new Set());
+    return r.map((x) => ({ ...x, cut: cut.get(x.userId)! }));
+  };
+  const rows = withCut(regs);
+  const pos = waitPositions(rows);
+  assert.equal(pos.get("o9"), 1);
+  assert.equal(pos.get("o10"), 2);
+  // A class car withdraws: the seat goes to the first waiting other car, in registration order.
+  const after = computeCut(regs.filter((x) => x.userId !== "c3"), seats20, new Set());
+  assert.equal(after.get("o9"), "in");
+  assert.equal(after.get("o10"), "waitlist");
+});
+
+test("a driver who switches to a class car takes priority; switching away gives it up", () => {
+  const regs = [...full20(), lo("late", 100)];
+  assert.equal(computeCut(regs, seats20, new Set()).get("late"), "waitlist");
+  const up = regs.map((x) => (x.userId === "late" ? { ...x, low: false } : x));
+  const cut = computeCut(up, seats20, new Set());
+  assert.equal(cut.get("late"), "in");
+  assert.equal(cut.get("o9"), "waitlist");
+  const down = up.map((x) => (x.userId === "c0" ? { ...x, low: true } : x));
+  assert.equal(computeCut(down, seats20, new Set()).get("c0"), "in");
+});
+
+test("team drivers and factory reserves are unaffected by other cars", () => {
+  const cut = computeCut([lo("o1", 1), lo("o2", 2), d("f1", 9, "fac"), d("t1", 8, "cust")], { ...s, drivers: 2, factoryReserved: 1 }, new Set(["fac"]));
+  assert.equal(cut.get("f1"), "in");
+  assert.equal(cut.get("t1"), "in");
+  assert.equal(cut.get("o1"), "waitlist");
+});

@@ -7,6 +7,8 @@ import { SESSION_COOKIE } from "./auth/session";
 import { cleanUsername, resolveUser, type AdminEnv } from "./admin";
 import { parseCars } from "./sessions";
 import { syncSessions } from "./stage";
+import { groupIn, groupRegs, loadEventData } from "./reg-data";
+import { statusText } from "../shared/registration";
 
 /** What the Owners' Cup of one event is set up with, and the cars that can be entered. */
 export interface OwnerSettings {
@@ -147,7 +149,19 @@ owners.get("/:raceId", async (c) => {
   // The last car this person entered anywhere, with the co-drivers it had: the form starts from it.
   const last = mine.length === 0 ? await c.env.DB.prepare("SELECT id, car, counts FROM owner_cars WHERE owner_id = ? ORDER BY created_at DESC LIMIT 1").bind(me.id).first<{ id: string; car: string; counts: number }>() : null;
   const lastDrivers = last ? (await c.env.DB.prepare("SELECT username FROM owner_car_drivers WHERE car_id = ?").bind(last.id).all<{ username: string }>()).results.map((d) => d.username) : [];
-  return c.json({ settings, classes: classes.map((k) => ({ name: k.name, cars: k.cars })), mine, number, last: last ? { car: last.car, other: !last.counts, drivers: lastDrivers } : null });
+  // A co-driver goes where the car goes: say where the person who entered it stands.
+  const rides = mine.filter((x) => x.ownerId !== me.id);
+  const standing = new Map<string, string>();
+  if (rides.length > 0) {
+    const d = await loadEventData(c.env, c, { raceId });
+    const roots = (d.race?.sessions ?? []).map((s) => s.id).filter((id) => d.settings.get(id) && !d.settings.get(id)!.follows);
+    const reg = roots.flatMap((root) => groupRegs(d, groupIn(d, root)).regs);
+    for (const x of rides) {
+      const r = reg.find((y) => y.userId === x.ownerId && y.kind === "driver" && !y.teamId);
+      if (r) standing.set(x.id, r.cut === "waitlist" ? statusText(r) : r.cut === "denied" ? "Denied" : "Accepted");
+    }
+  }
+  return c.json({ settings, classes: classes.map((k) => ({ name: k.name, cars: k.cars })), mine: mine.map((x) => ({ ...x, standing: standing.get(x.id) ?? null })), number, last: last ? { car: last.car, other: !last.counts, drivers: lastDrivers } : null });
 });
 
 /** The driver's number for the event, handed out on first request. */

@@ -114,6 +114,8 @@ export interface EventData {
   members: MemberRow[];
   /** Teams that take part in the championship this event scores in. */
   champTeams: Set<string>;
+  /** Entrants of this event whose every car is outside the classes. */
+  lowIds: Set<string>;
   /** Every team with its car, only when asked for (staging the queue needs it). */
   teams: Map<string, { id: string; name: string; kind: string; car: string | null; factoryId: string | null }>;
 }
@@ -169,6 +171,7 @@ export async function loadEventData(env: AuthEnv, c: Context | null, by: Selecto
   if (withTeams) stmts.push(db.prepare("SELECT id, name, kind, car, factory_id AS factoryId FROM teams"));
   // Last: the teams that take part in this event's championship.
   stmts.push(db.prepare(`SELECT team_id AS id FROM team_championships WHERE championship_id = (SELECT championship_id FROM races WHERE id = ${rid})`).bind(arg));
+  stmts.push(db.prepare(`SELECT owner_id AS id FROM owner_cars WHERE race_id = ${rid} GROUP BY owner_id HAVING MAX(counts) = 0`).bind(arg));
   const out = await db.batch(stmts);
   const rows = <T>(i: number) => (out[i]?.results ?? []) as T[];
   const raceRow = rows<{ id: string; name: string; expiresAt: number; trackId: string | null; championship: string | null; ended: number }>(0)[0];
@@ -188,8 +191,9 @@ export async function loadEventData(env: AuthEnv, c: Context | null, by: Selecto
     attendance: rows<AttendanceRowDb>(8),
     factories: new Set(rows<{ id: string }>(5).map((t) => t.id)),
     members,
-    champTeams: new Set(rows<{ id: string }>(out.length - 1).map((t) => t.id)),
-    teams: new Map(withTeams ? rows<{ id: string; name: string; kind: string; car: string | null; factoryId: string | null }>(out.length - 2).map((t) => [t.id, t]) : []),
+    champTeams: new Set(rows<{ id: string }>(out.length - 2).map((t) => t.id)),
+    lowIds: new Set(rows<{ id: string }>(out.length - 1).map((t) => t.id)),
+    teams: new Map(withTeams ? rows<{ id: string; name: string; kind: string; car: string | null; factoryId: string | null }>(out.length - 3).map((t) => [t.id, t]) : []),
   };
 }
 
@@ -269,7 +273,7 @@ function groupEntries(d: EventData, root: string): { entries: (EntryRow & { driv
 export function groupRegs(d: EventData, group: ReturnType<typeof groupIn>): { regs: Registration[]; held: number; settings: RegSettings | null; cars: Car[] } {
   const gs = settingsIn(d, group.root);
   if (!gs) return { regs: [], held: 0, settings: null, cars: [] };
-  const real = d.regs.filter((r) => r.sessionId === group.root).map(({ sessionId: _s, ...r }) => ({ ...r, denied: !!r.denied, alsoStaff: !!r.alsoStaff }));
+  const real = d.regs.filter((r) => r.sessionId === group.root).map(({ sessionId: _s, ...r }) => ({ ...r, denied: !!r.denied, alsoStaff: !!r.alsoStaff, low: r.kind === "driver" && !r.teamId && d.lowIds.has(r.userId) }));
   // A driver who is also staff takes an employee spot too: worked out as a second row (its own id inside the cut), shown as the
   // same person with the Employee kind.
   const staffRows = real.filter((r) => r.kind === "driver" && r.alsoStaff && !r.denied).map((r) => ({ ...r, kind: "employee" as const, userId: STAFF_PREFIX + r.userId, staffRow: true }));
