@@ -15,7 +15,6 @@ import { mountTracksAdmin } from "./tracks";
 import { mountStandingsAdmin } from "./standings";
 import { mountChampionshipsAdmin } from "./championships";
 import { mountOwnersAdmin } from "./owners";
-import { mountCarOwnersAdmin } from "./my-car";
 import { formatDiscordStewardMessage, getDiscordWebhook, sendDiscordWebhook, setDiscordWebhook } from "./discord";
 import { pruneStatements } from "./entries";
 import { clearStatements, mountSessionResults } from "./session-results";
@@ -68,7 +67,6 @@ export const cleanUsername = (v: unknown) => (typeof v === "string" && /^[A-Za-z
 mountStandingsAdmin(admin, guard("races") as MiddlewareHandler);
 mountChampionshipsAdmin(admin, guard("races") as MiddlewareHandler);
 mountOwnersAdmin(admin, guard("races") as MiddlewareHandler);
-mountCarOwnersAdmin(admin, guard("users") as MiddlewareHandler);
 mountSessionResults(admin, guard("races") as MiddlewareHandler);
 mountTracksAdmin(admin, guard("races") as MiddlewareHandler);
 
@@ -187,7 +185,7 @@ admin.put("/users/:id/roles", guard("users"), async (c) => {
 
 async function loadRaces(env: AdminEnv): Promise<AdminRace[]> {
   const { results } = await env.DB.prepare(
-    "SELECT id, name, status, expires_at AS expiresAt, track_id AS trackId, championship_id AS championshipId, entry_type AS entryType, (SELECT name FROM championships WHERE id = races.championship_id) AS championship, (EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = races.id) AND NOT EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = races.id AND r.teams = 1)) AS teamsOff FROM races ORDER BY status ASC, expires_at DESC",
+    "SELECT id, name, status, expires_at AS expiresAt, track_id AS trackId, championship_id AS championshipId, entry_type AS entryType, COALESCE((SELECT enabled FROM owner_settings WHERE race_id = races.id), 0) AS carsAsked, (SELECT name FROM championships WHERE id = races.championship_id) AS championship, (EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = races.id) AND NOT EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = races.id AND r.teams = 1)) AS teamsOff FROM races ORDER BY status ASC, expires_at DESC",
   ).all<Omit<AdminRace, "stewards" | "sessions">>();
   const sessions = await sessionsOf(env.DB, results.map((r) => r.id));
   const stew = (
@@ -216,7 +214,6 @@ admin.post("/races", guard("races"), async (c) => {
   const id = `race_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
   // A new event has no sessions: add them from the event's Sessions tab.
   await c.env.DB.prepare("INSERT INTO races (id, name, status, expires_at, created_at, championship_id, entry_type) VALUES (?, ?, 'active', ?, ?, COALESCE(?, (SELECT id FROM championships ORDER BY created_at DESC LIMIT 1)), ?)").bind(id, name, expiresAt, now, champ, entryType).run();
-  if (entryType === "owners") await c.env.DB.prepare("INSERT INTO owner_settings (race_id, enabled) VALUES (?, 1) ON CONFLICT(race_id) DO UPDATE SET enabled = 1").bind(id).run();
   return c.json({ id });
 });
 
@@ -272,7 +269,6 @@ admin.patch("/races/:id", guard("races"), async (c) => {
       before.t === "custom"
         ? c.env.DB.prepare("UPDATE session_registration SET teams = ?1, independents = ?2 WHERE session_id IN (SELECT id FROM sessions WHERE race_id = ?3)").bind(n.teams ? 1 : 0, n.independents ? 1 : 0, id)
         : c.env.DB.prepare("UPDATE session_registration SET teams = ?1, independents = ?2 WHERE teams = ?3 AND independents = ?4 AND session_id IN (SELECT id FROM sessions WHERE race_id = ?5)").bind(n.teams ? 1 : 0, n.independents ? 1 : 0, o.teams ? 1 : 0, o.independents ? 1 : 0, id),
-      c.env.DB.prepare("INSERT INTO owner_settings (race_id, enabled) VALUES (?1, ?2) ON CONFLICT(race_id) DO UPDATE SET enabled = ?2").bind(id, newType === "owners" ? 1 : 0),
     ];
     if (!n.teams && newType !== "custom") stmts.push(c.env.DB.prepare("UPDATE sessions SET self_timed = 0 WHERE race_id = ?1 AND NOT EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = ?1 AND r.teams = 1)").bind(id));
     await c.env.DB.batch(stmts);

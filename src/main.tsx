@@ -11,6 +11,9 @@ import "./kit/parts.js";
 import "./app.css";
 import "./site/site.css";
 import { App } from "./App";
+import { installModeration } from "./moderation";
+
+installModeration();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

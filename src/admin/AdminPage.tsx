@@ -12,8 +12,8 @@ import { EventDetail, EventsTab } from "./EventAdmin";
 import { dateFmt, say } from "./common";
 import { CodeDialog, useTokenMode } from "../access";
 
-type Tab = "events" | "standings" | "teams" | "owners" | "users" | "system";
-const TAB_LABEL: Record<Tab, string> = { events: "Events", standings: "Championships", teams: "Teams", owners: "Car owners", users: "Users", system: "System" };
+type Tab = "events" | "standings" | "teams" | "users" | "system";
+const TAB_LABEL: Record<Tab, string> = { events: "Events", standings: "Championships", teams: "Teams", users: "Users", system: "System" };
 
 const ROLE_LABEL: Record<Role, string> = { admin: "Admin", users: "Users", races: "Races", steward: "Steward" };
 
@@ -25,7 +25,7 @@ export function AdminPage() {
   const canUsers = !!me && (me.roles.includes("admin") || me.roles.includes("users"));
   const canRaces = !!me && (me.roles.includes("admin") || me.roles.includes("races"));
   const isAdmin = !!me?.roles.includes("admin");
-  const tabs = ([canRaces && "events", canRaces && "standings", canUsers && "teams", canUsers && "owners", canUsers && "users", isAdmin && "system"].filter(Boolean) as Tab[]);
+  const tabs = ([canRaces && "events", canRaces && "standings", canUsers && "teams", canUsers && "users", isAdmin && "system"].filter(Boolean) as Tab[]);
   const [tab, setTab] = useState<Tab | null>(null);
   const active = tab && tabs.includes(tab) ? tab : tabs[0];
 
@@ -55,7 +55,6 @@ export function AdminPage() {
       {active === "users" && <Users isAdmin={isAdmin} myId={me.id} />}
       {active === "standings" && <StandingsTab />}
       {active === "teams" && <Teams />}
-      {active === "owners" && <CarOwners />}
       {active === "system" && <System />}
     </>
   );
@@ -551,118 +550,3 @@ function System() {
 }
 
 type CsvRow = { username: string; car?: string | null; error?: string; isNew?: boolean };
-
-/** People who own cars: they get a My Car tab. Added one by one or from a CSV file. */
-function CarOwners() {
-  const { data, failed, reload } = useLoad<{ id: string; username: string; cars: string[] }[]>(admin.carOwners);
-  const [name, setName] = useState("");
-  const [car, setCar] = useState("");
-  const models = useLoad<{ name: string; class: string; championship: string }[]>(admin.carModels).data ?? [];
-  const [csv, setCsv] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<{ rows: CsvRow[]; errors: number } | null>(null);
-  const add = async () => {
-    if (!name.trim()) return;
-    const r = await admin.addCarOwner(name.trim(), car || undefined);
-    if (!r.ok) return say(r.error);
-    setName("");
-    setCar("");
-    reload();
-  };
-  useEffect(() => {
-    if (csv === null) return setPreview(null);
-    admin.importCarOwners(csv, true).then((r) => r.ok && setPreview(r.data as { rows: CsvRow[]; errors: number }));
-  }, [csv]);
-  const good = preview ? preview.rows.length - preview.errors : 0;
-  return (
-    <>
-      <div className="r-panel">
-        <div className="r-header">Car owners</div>
-        <div className="r-row" style={{ padding: 4 }}>
-          <input className="r-field" style={{ width: 280, flex: "none" }} placeholder="Roblox username" aria-label="Roblox username" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
-          <select className="r-field" style={{ width: 200, flex: "none" }} aria-label="Car" value={car} onChange={(e) => setCar(e.target.value)}>
-            <option value="">No car</option>
-            {models.map((m) => <option key={m.championship + m.class + m.name} value={m.name}>{m.name}</option>)}
-          </select>
-          <button className="r-btn pri" style={{ width: 120 }} disabled={!name.trim()} onClick={add}>Add owner</button>
-          <button className="r-btn" style={{ width: 120 }} onClick={() => setCsv(csv === null ? "" : null)}>Import CSV</button>
-        </div>
-        {failed ? (
-          <div className="r-empty">Could not load car owners.</div>
-        ) : !data ? null : data.length === 0 ? (
-          <div className="r-empty">No car owners.</div>
-        ) : (
-          <table className="r-table">
-            <thead>
-              <tr>
-                <th className="is-left">Owner</th>
-                <th className="is-left">Cars</th>
-                <th style={{ width: 90 }} />
-              </tr>
-            </thead>
-            <tbody>
-              {data.map((o) => (
-                <tr key={o.id}>
-                  <td className="is-left">{o.username}</td>
-                  <td className="is-left">{o.cars.join(", ")}</td>
-                  <td style={{ padding: 2 }}>
-                    <div className="r-grid" style={{ ["--cols" as string]: 1 }}>
-                      <button className="r-cell r-cell--red" onClick={async () => { const r = await admin.removeCarOwner(o.id); if (!r.ok) say(r.error === "entered" ? "The owner has a car entered in an event." : r.error); reload(); }}>Remove</button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-      {csv !== null && (
-        <div className="r-panel">
-          <div className="r-header">Import CSV</div>
-          <div style={{ padding: 8, display: "grid", gap: 6 }}>
-            <span style={{ color: "var(--r-text-dim)" }}>
-              One owner per line, two columns: <b>username</b>, <b>car</b>. The car is optional and must match a name in a championship's car list. A header row is allowed and skipped. Commas, semicolons or tabs separate the columns. An existing owner gets the car added. Up to 300 lines. Example: <code>SoloSam,Chevalier Stratos</code>{" "}
-              <a href={"data:text/csv;charset=utf-8," + encodeURIComponent("username,car\nSoloSam,Chevalier Stratos\nPylonJay\n")} download="car-owners-template.csv">Download template</a>
-            </span>
-            <input type="file" accept=".csv,text/csv,text/plain" aria-label="CSV file" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setCsv(await f.text()); }} />
-            <textarea className="r-field" rows={5} aria-label="CSV" value={csv} onChange={(e) => setCsv(e.target.value)} />
-            {preview && preview.rows.length > 0 && (
-              <table className="r-table">
-                <thead><tr><th className="is-left">Username</th><th className="is-left">Car</th><th className="is-left">Check</th></tr></thead>
-                <tbody>
-                  {preview.rows.map((r, i) => (
-                    <tr key={i}>
-                      <td className="is-left">{r.username}</td>
-                      <td className="is-left">{r.car ?? ""}</td>
-                      <td className="is-left" style={r.error ? { color: "#9e0b23" } : { color: "var(--r-text-dim)" }}>{r.error ?? "OK"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-            <div className="r-row" style={{ justifyContent: "flex-end", alignItems: "center" }}>
-              {preview && preview.errors > 0 && <span style={{ flex: 1, color: "#9e0b23" }}>{preview.errors} {preview.errors === 1 ? "line has" : "lines have"} a problem and will be skipped.</span>}
-              <button className="r-btn" style={{ width: 120 }} disabled={busy} onClick={() => setCsv(null)}>Cancel</button>
-              <button
-                className="r-btn pri"
-                style={{ width: 180 }}
-                disabled={good === 0 || busy}
-                onClick={async () => {
-                  if (busy) return;
-                  setBusy(true);
-                  const r = await admin.importCarOwners(csv, false);
-                  setBusy(false);
-                  if (!r.ok) return say(r.error);
-                  setCsv(null);
-                  reload();
-                }}
-              >
-                Import {good} {good === 1 ? "owner" : "owners"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
-  );
-}

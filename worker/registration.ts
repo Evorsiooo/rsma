@@ -9,6 +9,8 @@ import {
   type Cut,
   GROUP_STATUSES,
   REG_KINDS,
+  statusText,
+  statusTone,
   regPhase,
   type GroupStatus,
   type RegKind,
@@ -33,7 +35,7 @@ type C = Context<E>;
 export const registration = new Hono<E>();
 
 // These routes read the signed-in user in the same database batch as their data (see reg-data.ts); the list needs no user.
-const loadsOwnUser = (c: C) => c.req.path === "/api/registration" || /\/team\/|\/event\/|^\/api\/registration\/[^/]+$/.test(c.req.path);
+const loadsOwnUser = (c: C) => c.req.path !== "/api/registration/mine" && (c.req.path === "/api/registration" || /\/team\/|\/event\/|^\/api\/registration\/[^/]+$/.test(c.req.path));
 registration.use("*", async (c, next) => {
   if (!loadsOwnUser(c)) c.set("me", await getMe(c.env, getCookie(c, SESSION_COOKIE)));
   await next();
@@ -125,15 +127,13 @@ export async function loadGroup(env: AdminEnv, sid: string): Promise<{ root: str
 
 /** Independent drivers can self-register when any session of the group takes them. */
 export async function independentsOpen(env: AdminEnv, sid: string): Promise<boolean> {
-  if (await ownersEvent(env, sid)) return false;
   return (await loadGroup(env, sid)).members.some((m) => m.independents);
 }
 
-/** Owner-car events take no direct registration: owners enter cars and co-drivers from My Car. */
-export async function ownersEvent(env: AdminEnv, sid: string): Promise<boolean> {
-  return !!(await env.DB.prepare("SELECT 1 FROM races r JOIN sessions s ON s.race_id = r.id WHERE s.id = ? AND r.entry_type = 'owners'").bind(sid).first());
+/** An event that asks for a car takes independent registrations through the car form, never without a car. */
+async function carsAsked(env: AdminEnv, sid: string): Promise<boolean> {
+  return !!(await env.DB.prepare("SELECT 1 FROM owner_settings o JOIN sessions s ON s.race_id = o.race_id WHERE s.id = ? AND o.enabled = 1").bind(sid).first());
 }
-
 
 /** Teams choose their drivers for a session until this time: the cutoff, or the session start. */
 async function pickUntil(env: AdminEnv, sid: string, s: RegSettings): Promise<number | null> {
@@ -186,6 +186,31 @@ registration.get("/", async (c) => {
         };
       }) satisfies RegSummary[],
   );
+});
+
+/** Where the signed-in person stands in each event that is still on: for the Register for an Event list. */
+registration.get("/mine", async (c) => {
+  const me = c.get("me");
+  if (!me) return c.json([]);
+  const now = Date.now();
+  const rows = (
+    await c.env.DB.prepare(
+      `SELECT DISTINCT s.race_id AS raceId FROM registrations r JOIN sessions s ON s.id = r.session_id JOIN races a ON a.id = s.race_id
+       WHERE r.roblox_id = ?1 AND a.status = 'active' AND a.expires_at > ?2
+       UNION SELECT DISTINCT o.race_id FROM owner_car_drivers d JOIN owner_cars o ON o.id = d.car_id JOIN races a ON a.id = o.race_id
+       WHERE d.roblox_id = ?1 AND a.status = 'active' AND a.expires_at > ?2`,
+    ).bind(me.id, now).all<{ raceId: string }>()
+  ).results;
+  const out = await Promise.all(
+    rows.map(async ({ raceId }) => {
+      const ev = eventIn(await loadEventData(c.env, c, { raceId }));
+      const views = Object.values(ev?.sessions ?? {}).map((v) => v.view);
+      const self = views.map((v) => v.self).find((x) => !!x);
+      const car = (await c.env.DB.prepare("SELECT car FROM owner_cars WHERE race_id = ?1 AND (owner_id = ?2 OR id IN (SELECT car_id FROM owner_car_drivers WHERE roblox_id = ?2)) LIMIT 1").bind(raceId, me.id).first<{ car: string }>())?.car ?? null;
+      return { raceId, status: self ? statusText(self) : "Co-driver", tone: self ? statusTone(self.cut) : "green", via: self?.teamName ?? null, car };
+    }),
+  );
+  return c.json(out);
 });
 
 /** One session's registration, as the staff and driver pages read it. */
@@ -258,7 +283,6 @@ async function teamGate(c: C): Promise<Gate> {
   const sid = c.req.param("sid") ?? "";
   const d = await loadEventData(c.env, c, { sessionId: sid });
   if (!d.me) return c.json({ error: "unauthorized" }, 401);
-  if (await ownersEvent(c.env, sid)) return c.json({ error: "owners_only" }, 403);
   const mine = managedTeams(d.me).find((t) => t.id === c.req.param("teamId"));
   if (!mine) return c.json({ error: "forbidden" }, 403);
   if (!d.champTeams.has(mine.id)) return c.json({ error: "team_not_in_championship" }, 403);
@@ -381,6 +405,7 @@ registration.post("/:sid/independent", async (c) => {
   const s = await requireOpen(c);
   if (s instanceof Response) return s;
   if (!(await independentsOpen(c.env, c.req.param("sid")))) return c.json({ error: "independents_closed" }, 403);
+  if (await carsAsked(c.env, c.req.param("sid"))) return c.json({ error: "car_required" }, 409);
   const body = (await c.req.json().catch(() => ({}))) as { discord?: unknown; group?: unknown };
   const discord = cleanDiscord(body.discord);
   const group = body.group === "joined" || body.group === "pending" ? body.group : null;
@@ -402,6 +427,7 @@ registration.post("/:sid/independent-request", async (c) => {
   const s = await requireOpen(c);
   if (s instanceof Response) return s;
   if (!(await independentsOpen(c.env, c.req.param("sid")))) return c.json({ error: "independents_closed" }, 403);
+  if (await carsAsked(c.env, c.req.param("sid"))) return c.json({ error: "car_required" }, 409);
   const body = (await c.req.json().catch(() => ({}))) as { username?: unknown; discord?: unknown; group?: unknown };
   const username = cleanUsername(body.username);
   const discord = cleanDiscord(body.discord);
@@ -420,9 +446,11 @@ registration.delete("/:sid/independent", async (c) => {
   if (me instanceof Response) return me;
   const s = await requireOpen(c);
   if (s instanceof Response) return s;
-  await c.env.DB.prepare("DELETE FROM registrations WHERE session_id = ? AND roblox_id = ? AND team_id IS NULL")
-    .bind(await rootOf(c.env, c.req.param("sid")), me.id)
-    .run();
+  await c.env.DB.batch([
+    c.env.DB.prepare("DELETE FROM owner_car_drivers WHERE car_id IN (SELECT id FROM owner_cars WHERE owner_id = ?1 AND race_id = (SELECT race_id FROM sessions WHERE id = ?2))").bind(me.id, c.req.param("sid")),
+    c.env.DB.prepare("DELETE FROM owner_cars WHERE owner_id = ?1 AND race_id = (SELECT race_id FROM sessions WHERE id = ?2)").bind(me.id, c.req.param("sid")),
+    c.env.DB.prepare("DELETE FROM registrations WHERE session_id = ? AND roblox_id = ? AND team_id IS NULL").bind(await rootOf(c.env, c.req.param("sid")), me.id),
+  ]);
   syncLater(c, c.req.param("sid"));
   return c.json({ ok: true });
 });

@@ -114,7 +114,7 @@ function UpcomingEvents({ races, regs }: { races: RaceSummary[]; regs: RegSummar
     const open = phases.find((x) => x.phase === "open");
     const soon = phases.find((x) => x.phase === "upcoming");
     const reg = open ? { text: `closes ${dayOnly.format(open.r.deadline)}`, tone: "green" as const, word: "Open" } : soon ? { text: `opens ${dayOnly.format(soon.r.opensAt)}`, tone: undefined, word: "Not open yet" } : mine.length > 0 ? { text: "", tone: undefined, word: "Closed" } : null;
-    return { race, live, next, reg, open: !!open && race.entryType !== "owners", has: mine.length > 0, at: live ? 0 : next ? next.startsAt : Infinity };
+    return { race, live, next, reg, open: !!open, has: mine.length > 0, at: live ? 0 : next ? next.startsAt : Infinity };
   }).sort((a, b) => a.at - b.at);
   return (
     <Box title="Upcoming events">

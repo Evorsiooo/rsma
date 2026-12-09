@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { carName, groupTakesTeams, inGroup, lineupLine, sessionStatusText, statusText, CUT_LABEL, REG_KIND_LABEL, REG_KIND_PLURAL, REG_KINDS, type Car, type GroupStatus, type RegKind, type Registration, type RegistrationView } from "../../shared/registration";
+import { UNLIMITED_SPOTS, carName, groupTakesTeams, inGroup, lineupLine, sessionStatusText, statusText, CUT_LABEL, REG_KIND_LABEL, REG_KIND_PLURAL, REG_KINDS, type Car, type GroupStatus, type RegKind, type Registration, type RegistrationView } from "../../shared/registration";
 import type { AdminRace } from "../../shared/types";
 import { api, attendanceApi, registrationApi } from "../api";
 import { ATTENDANCE_LABEL, type AttendanceStatus, type AttendanceView } from "../../shared/attendance";
@@ -82,7 +82,7 @@ export function EntriesTab({ race }: { race: AdminRace }) {
 
 /** "10 of 16 accepted · 2 waiting". */
 const countLine = (c: { spots: number; taken: number; waiting: number; held: number }) =>
-  `${c.taken} of ${c.spots} accepted${c.waiting > 0 ? ` · ${c.waiting} waiting` : ""}${c.held > 0 ? ` · ${c.held} held for factory teams` : ""}`;
+  `${c.taken}${c.spots >= UNLIMITED_SPOTS ? "" : ` of ${c.spots}`} accepted${c.waiting > 0 ? ` · ${c.waiting} waiting` : ""}${c.held > 0 ? ` · ${c.held} held for factory teams` : ""}`;
 
 /** Attendance of one session of the group: who confirmed, and staff overrides. Hidden while no session of the group takes attendance. */
 function AttendancePanel({ group, root }: { group: RegistrationView["group"]; root: string }) {

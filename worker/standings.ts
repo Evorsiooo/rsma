@@ -4,6 +4,7 @@ import type { Me } from "../shared/types";
 import type { AdminEnv } from "./admin";
 import { groupResults, resultQueries } from "./session-results";
 import { classOf, loadChampionships, DEFAULT_CHAMPIONSHIP } from "./championships";
+import { guestNamesOf } from "./owners";
 import { classify, type RaceState } from "../shared/race";
 import { cleanUsername, configProblem, DEFAULT_CONFIG, eventProblem, MAX_ROWS, type ChampEvent, type PointsConfig, type ResultRow, type StandingsData } from "../shared/standings";
 
@@ -23,6 +24,7 @@ interface ResRow extends ResultRow {
 
 interface SessionEv {
   id: string;
+  raceId: string;
   name: string;
   raceName: string;
   startsAt: number;
@@ -58,7 +60,7 @@ export async function loadStandings(env: { DB: D1Database; RACE: DurableObjectNa
        FROM championship_results r LEFT JOIN teams t ON t.id = r.team_id WHERE r.event_id IN (SELECT id FROM championship_events WHERE championship_id = ?) ORDER BY r.event_id, r.position`,
     ).bind(cid),
     db.prepare(
-      `SELECT s.id, s.name, r.name AS raceName, s.starts_at AS startsAt, s.half_points AS halfPoints, s.scoring, s.window_ms AS windowMs
+      `SELECT s.id, s.race_id AS raceId, s.name, r.name AS raceName, s.starts_at AS startsAt, s.half_points AS halfPoints, s.scoring, s.window_ms AS windowMs
        FROM sessions s JOIN races r ON r.id = s.race_id WHERE s.championship = 1 AND r.championship_id = ? AND s.starts_at <= ?`,
     ).bind(cid, Date.now()),
     ...resultQueries(db),
@@ -83,13 +85,15 @@ export async function loadStandings(env: { DB: D1Database; RACE: DurableObjectNa
 }
 
 /** One session as a scored event: the results typed in, or else its best finished run per driver, in order of final time. Null while there are none. */
-async function sessionEvent(env: { RACE: DurableObjectNamespace }, s: SessionEv, typed: ResultRow[] | undefined, classes: ChampClass[]): Promise<ChampEvent | null> {
+async function sessionEvent(env: { DB: D1Database; RACE: DurableObjectNamespace }, s: SessionEv, typed: ResultRow[] | undefined, classes: ChampClass[]): Promise<ChampEvent | null> {
   // Results typed in against the session win over its timing.
   if (typed && typed.length > 0) return { id: s.id, sessionId: s.id, entered: true, name: `${s.raceName} · ${s.name}`, heldAt: s.startsAt, half: !!s.halfPoints, mode: s.scoring, windowMs: s.windowMs, results: typed.map((r) => ({ ...r, class: r.class ?? classOf(classes, r.car) })) };
   try {
     const res = await env.RACE.get(env.RACE.idFromName(s.id)).fetch("http://do/state");
     const { state } = (await res.json()) as { state: RaceState };
-    const rows = classify(state.runs ?? []).filter((r) => r.status === "finished" && r.rank != null && r.finalMs != null);
+    // Cars that are not in a class are timed but never score, and take no place from the cars that do.
+    const guests = await guestNamesOf(env.DB, s.raceId);
+    const rows = classify(state.runs ?? []).filter((r) => r.status === "finished" && r.rank != null && r.finalMs != null && !guests.has(r.name.toLowerCase()));
     if (rows.length === 0) return null;
     return {
       id: s.id,

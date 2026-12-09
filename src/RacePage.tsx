@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { classify } from "../shared/race";
 import { eventPoints, type ResultRow } from "../shared/standings";
 import type { SessionInfo } from "../shared/types";
-import { api, raceAccess } from "./api";
+import { api, ownersApi, raceAccess } from "./api";
 import { useMe } from "./me";
 import { NotFound } from "./NotFound";
 import { Bd, Box, FlagBar, ResultsTable } from "./site/parts";
@@ -23,12 +23,19 @@ export function RacePage() {
   const now = useClock(offset);
   const { me } = useMe();
   const [steward, setSteward] = useState(false);
+  // Drivers whose car is not in a class: timed as usual, never scored.
+  const [guests, setGuests] = useState<ReadonlySet<string>>(new Set());
   const [entered, setEntered] = useState<{ results: ResultRow[]; points: number[] | null } | null>(null);
 
   useEffect(() => {
     setInfo(undefined);
     api.session(id).then(setInfo, () => setInfo(null));
   }, [id]);
+
+  useEffect(() => {
+    setGuests(new Set());
+    if (info?.race.carsAsked) ownersApi.entries(info.race.id).then((l) => setGuests(new Set(l.filter((c) => !c.counts).flatMap((c) => c.drivers.map((d) => d.toLowerCase())))), () => {});
+  }, [info?.race.id, info?.race.carsAsked]);
 
   // The server decides who stewards this race (admins, the global steward role, the race's steward list).
   useEffect(() => {
@@ -81,7 +88,7 @@ export function RacePage() {
       {(!entered || finished > 0) && (
         <Box title={race ? `${race.name}${race.championship ? ` · ${race.championship}` : ""}` : "\u00A0"} right={rows.length ? `${finished} finished` : undefined}>
           <Bd flush>
-            {rows.length === 0 ? <div className="bd note">{state ? "No runs recorded." : "Loading timing data..."}</div> : <ResultsTable rows={rows} points={points} classes={race?.classes} />}
+            {rows.length === 0 ? <div className="bd note">{state ? "No runs recorded." : "Loading timing data..."}</div> : <ResultsTable rows={rows} points={points} classes={race?.classes} guests={guests} />}
           </Bd>
         </Box>
       )}
