@@ -255,7 +255,7 @@ export function StaffSection({ view, sid, act }: { view: RegistrationView; sid: 
                     {teamsOn && <td className="is-left" style={clip}>{r.teamName ?? "Independent"}</td>}
                     {endurance && <td className="is-left" style={{ ...dim, ...clip }}>{carOf(r)}</td>}
                     <td>{r.kind === "driver" ? (inGroup(r.group) ? "In group" : "Not in group") : ""}</td>
-                    <td style={{ color: tone(r.cut), fontWeight: "bold" }}>{statusText(r)}</td>
+                    <td style={{ color: tone(r.cut), fontWeight: "bold" }}>{statusText(r)}{r.low && r.cut === "waitlist" && <span style={{ ...dim, fontWeight: "normal" }}> · other car, class cars first</span>}</td>
                     {attOn && <td style={{ color: a === "present" ? "var(--r-green)" : a === "absent" ? "var(--r-red)" : undefined }}>{r.kind === "driver" && r.cut === "in" ? ATTENDANCE_LABEL[a ?? "none"] : ""}</td>}
                     {!endurance && <td>{r.kind === "driver" && !r.staffRow ? sessionStatusText(rs) : ""}</td>}
                     <td style={{ padding: 2 }}>

@@ -120,6 +120,8 @@ export interface Registration {
   staffRow?: boolean;
   at: number;
   cut: Cut;
+  /** Independent with a car outside the classes: waits behind every class car. */
+  low?: boolean;
   /** Place on the waiting list, 1 is next to move up. Only for people who are Waiting. In an endurance event a car's drivers share the car's place. */
   waitPos: number | null;
   /** Endurance: the car the driver is in and their rank in it (1 is first); null when not in a car. */
@@ -193,6 +195,8 @@ interface CutInput {
   teamId: string | null;
   denied: boolean;
   at: number;
+  /** An independent whose car is not in a class: class cars take the spots first, these fill what is left. */
+  low?: boolean;
 }
 
 /** Each factory team's first `factoryReserved` drivers, and how many reserved spots no factory driver has taken yet. */
@@ -243,7 +247,8 @@ export function computeCut(regs: CutInput[], s: RegSettings, factoryIds: Set<str
     }
     return taken;
   };
-  const drivers = live.filter((r) => r.kind === "driver");
+  // Class cars come before other cars; inside each, registration order.
+  const drivers = live.filter((r) => r.kind === "driver").sort((a, b) => Number(!!a.low) - Number(!!b.low) || a.at - b.at);
   const { reserved, held } = reserve(drivers, s, factoryIds, hold);
   const driversIn = fill(drivers, s.drivers - held, reserved, true);
   const employeesIn = fill(live.filter((r) => r.kind === "employee"), s.employees, new Set());
@@ -330,12 +335,12 @@ export function computeEnduranceCut(
 }
 
 /** Place on the waiting list of each person who is Waiting, per kind, in registration order. */
-export function waitPositions(regs: { userId: string; kind: RegKind; at: number; cut: Cut }[]): Map<string, number> {
+export function waitPositions(regs: { userId: string; kind: RegKind; at: number; cut: Cut; low?: boolean }[]): Map<string, number> {
   const out = new Map<string, number>();
   for (const k of REG_KINDS) {
     regs
       .filter((r) => r.kind === k && r.cut === "waitlist")
-      .sort((a, b) => a.at - b.at)
+      .sort((a, b) => Number(!!a.low) - Number(!!b.low) || a.at - b.at)
       .forEach((r, i) => out.set(r.userId, i + 1));
   }
   return out;
