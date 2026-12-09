@@ -12,10 +12,11 @@ import { NotFound } from "./NotFound";
 import { SessionSelect } from "./SessionSelect";
 import { Topbar } from "./Shell";
 import { TimingTable } from "./TimingTable";
+import { GuardButton } from "./kit/Guard";
 import { Dialog, sessionCountdown, toast, useClock, useNow } from "./ui";
 import { useRaceLive } from "./useRaceLive";
 import { TeamYellows, useTrack } from "./YellowFlags";
-import { AttributeDialog, ConfirmDnf, EditInfoDialog, NotesDialog, SetTimeDialog } from "./steward/Dialogs";
+import { AttributeDialog, EditInfoDialog, NotesDialog, SetTimeDialog } from "./steward/Dialogs";
 import { FinishWatch } from "./FinishWatch";
 import { useRadioTTS } from "./AudioSettings";
 import { SettingsButton, SettingsDialog } from "./SettingsDialog";
@@ -296,8 +297,8 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
         <span className="r-text r-text--dim">{race.name}{race.championship ? ` · ${race.championship}` : ""}</span>
         <SessionSelect sessions={race.sessions} current={session.id} suffix={`/team/${team.id}`} width={180} />
       </Topbar>
-      <div className="r-row" style={{ flex: "1 1 0", minHeight: 0, padding: 4, gap: 4 }}>
-          <div className="r-stack side" style={{ width: 300, padding: "0 6px", flex: "none", overflow: "auto" }}>
+      <div className="r-shell">
+          <div className="r-shell__side">
             {track && (
               <TeamYellows
                 track={track}
@@ -437,10 +438,10 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
               <button className="r-btn" aria-pressed={sort === "last"} onClick={() => setSort("last")}>Last run</button>
             </div>
           </div>
-        <div className="r-stack r-fill" style={{ minHeight: 0, gap: 4 }}>
+        <div className="r-shell__main">
         {race.ended && <div className="r-banner is-red" style={{ flex: "none" }}>Race ended.</div>}
         {session.type === "race" && !race.ended && <div className="r-banner is-teal" style={{ flex: "none" }}>Race timing is not available. Races are run separately.</div>}
-        <div className="r-row" style={{ height: 90, flex: "none" }}>
+        <div className="r-strip">
           <div className="r-module" style={{ width: 84 }}>
             <div className="r-header">Link</div>
             <div className="r-module__well r-module__well--bare">
@@ -479,14 +480,59 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
           </div>
           {session.selfTimed && (
             <button className="r-btn r-btn--advance" style={{ width: 150 }} disabled={race.ended || now < session.startsAt} onClick={() => timing("finish")}>
-              <span>Stop timer</span>
+              <span>Line crossed</span>
             </button>
           )}
         </div>
 
         <div className="r-row" style={{ flex: "1 1 0", minHeight: 0 }}>
           <div className="r-stack r-fill">
-            <div className="r-panel r-fill" style={{ overflow: "auto" }}>
+            <div className="r-popanchor" style={{ flex: "none" }}>
+              <div className="r-actionbar">
+                {sel && sel.team === team.id && !race.ended ? (
+                  <>
+                    <div className="r-actionbar__who">{carTitle(sel)}</div>
+                    {sel.entry && session.selfTimed && (
+                      <button className="r-cell" disabled={!carOnTrack || carQueue.length === 0} onClick={() => driverCmd("swap", carQueue[0].id)}>Swap driver</button>
+                    )}
+                    {session.selfTimed && sel.status === "queued" && (
+                      <>
+                        <button className="r-cell" disabled={selOwnIdx === 0} onClick={() => moveCar(sel.id, -1)}>Up</button>
+                        <button className="r-cell" disabled={selOwnIdx === ownQueue.length - 1} onClick={() => moveCar(sel.id, 1)}>Down</button>
+                      </>
+                    )}
+                    {session.selfTimed && sel.status === "onstage" && (
+                      <>
+                        {sel.mode === "long" && <button className="r-cell" disabled={sel.startedAt! > now} onClick={() => timing("finish", sel.id)}>Finish</button>}
+                        <button className="r-cell" disabled={sel.startedAt! > now} onClick={() => setDialog({ kind: "attribute", runId: sel.id })}>Attribute time</button>
+                        {sel.mode === "long" && <button className="r-cell" disabled={sel.startedAt! > now} onClick={() => send({ type: "lap", runId: sel.id })}>Lap</button>}
+                      </>
+                    )}
+                    {session.selfTimed && sel.status === "dnf" && sel.startedAt != null && <button className="r-cell" onClick={() => send({ type: "undnf", runId: sel.id })}>Undo DNF</button>}
+                    {session.selfTimed && sel.status === "finished" && sel.startedAt != null && <button className="r-cell" onClick={() => send({ type: "unattribute", runId: sel.id })}>Remove time</button>}
+                    {session.selfTimed && (sel.status === "finished" || sel.status === "dnf") && (
+                      <button className="r-cell" disabled={hasActiveRun} onClick={() => send({ type: "queueAgain", runId: sel.id })}>Queue again</button>
+                    )}
+                    {session.selfTimed && (sel.status === "queued" || sel.status === "onstage") && (
+                      <button className="r-cell" aria-pressed={sel.mode === "long"} disabled={!!sel.laps?.length && sel.mode === "long"} onClick={() => send({ type: "setMode", runId: sel.id, mode: sel.mode === "long" ? "quali" : "long" })}>
+                        {sel.mode === "long" ? "Long run" : "Quali"}
+                      </button>
+                    )}
+                    {session.selfTimed && !sel.entry && <button className="r-cell" onClick={() => setDialog({ kind: "editInfo", runId: sel.id })}>Edit info</button>}
+                    {session.selfTimed && <button className="r-cell" onClick={() => setDialog({ kind: "setTime", runId: sel.id })}>Set time</button>}
+                    <button className="r-cell" onClick={() => setDialog({ kind: "notes", runId: sel.id })}>{selNotes.length ? `Notes (${selNotes.length})` : "Notes"}</button>
+                    <div className="r-actionbar__end">
+                      {session.selfTimed && sel.status === "onstage" && (
+                        <GuardButton className="r-cell is-danger" confirmLabel="Confirm DNF" onConfirm={() => send({ type: "dnf", runId: sel.id })}>DNF</GuardButton>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <span className="r-actionbar__empty">Select one of your cars</span>
+                )}
+              </div>
+            </div>
+            <div className="r-panel r-fill r-flexwrap">
               <TimingTable
                 rows={rows}
                 now={now}
@@ -501,7 +547,7 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
               />
             </div>
 
-            <div className="r-row" style={{ height: endurance ? "clamp(190px, 30vh, 340px)" : "clamp(170px, 24vh, 270px)", flex: "none" }}>
+            <div className="r-row" style={{ height: endurance ? "clamp(190px, 30vh, 340px)" : "clamp(120px, 24vh, 270px)", flex: "none" }}>
               <div className="r-panel r-fill">
                 <div className="r-header">Race log</div>
                 <div className="r-log r-log--wrap" ref={logRef} style={{ flex: "1 1 0", minHeight: 0 }}>
@@ -543,52 +589,6 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
                     </div>
                   </>
                 )}
-                {sel && sel.team === team.id && !race.ended && (
-                  <div className="r-grid" style={{ ["--cols" as string]: sel.entry && session.selfTimed ? 2 : 1, marginTop: "var(--r-gap)" }}>
-                    {sel.entry && session.selfTimed && (
-                      <button className="r-cell" disabled={!carOnTrack || carQueue.length === 0} onClick={() => driverCmd("swap", carQueue[0].id)}>Swap driver</button>
-                    )}
-                    <button className="r-cell" onClick={() => setDialog({ kind: "notes", runId: sel.id })}>{selNotes.length ? `Notes (${selNotes.length})` : "Notes"}</button>
-                  </div>
-                )}
-                {sel && session.selfTimed && sel.team === team.id && !race.ended && (
-                  <div className="r-grid" style={{ ["--cols" as string]: 2, marginTop: "var(--r-gap)" }}>
-                    {sel.status === "queued" && (
-                      <>
-                        <button className="r-cell" disabled={selOwnIdx === 0} onClick={() => moveCar(sel.id, -1)}>Up</button>
-                        <button className="r-cell" disabled={selOwnIdx === ownQueue.length - 1} onClick={() => moveCar(sel.id, 1)}>Down</button>
-                      </>
-                    )}
-                    {sel.status === "onstage" && (
-                      <>
-                        <button className="r-cell r-cell--red" onClick={() => setDialog({ kind: "dnf", runId: sel.id })}>DNF</button>
-                        <button className="r-cell" disabled={sel.startedAt! > now} onClick={() => setDialog({ kind: "attribute", runId: sel.id })}>Attribute time</button>
-                        {sel.mode === "long" && (
-                          <>
-                            <button className="r-cell" disabled={sel.startedAt! > now} onClick={() => send({ type: "lap", runId: sel.id })}>Lap</button>
-                            <button className="r-cell" disabled={sel.startedAt! > now} onClick={() => timing("finish", sel.id)}>Finish</button>
-                          </>
-                        )}
-                      </>
-                    )}
-                    {sel.status === "dnf" && sel.startedAt != null && <button className="r-cell" onClick={() => send({ type: "undnf", runId: sel.id })}>Undo DNF</button>}
-                    {sel.status === "finished" && sel.startedAt != null && (
-                      <button className="r-cell" onClick={() => send({ type: "unattribute", runId: sel.id })}>Remove time</button>
-                    )}
-                    {(sel.status === "finished" || sel.status === "dnf") && (
-                      <button className="r-cell" disabled={hasActiveRun} onClick={() => send({ type: "queueAgain", runId: sel.id })}>
-                        Queue Again
-                      </button>
-                    )}
-                    {(sel.status === "queued" || sel.status === "onstage") && (
-                      <button className="r-cell" aria-pressed={sel.mode === "long"} disabled={!!sel.laps?.length && sel.mode === "long"} onClick={() => send({ type: "setMode", runId: sel.id, mode: sel.mode === "long" ? "quali" : "long" })}>
-                        {sel.mode === "long" ? "Long run" : "Quali"}
-                      </button>
-                    )}
-                    <button className="r-cell" onClick={() => setDialog({ kind: "setTime", runId: sel.id })}>Set time</button>
-                    {!sel.entry && <button className="r-cell" onClick={() => setDialog({ kind: "editInfo", runId: sel.id })}>Edit info</button>}
-                  </div>
-                )}
               </div>
             </div>
           </div>
@@ -596,7 +596,6 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
         </div>
       </div>
       {dialog?.kind === "notes" && dialogRun && <NotesDialog run={dialogRun} notes={state.notes} team={team.id} onClose={() => setDialog(null)} send={sendNote} />}
-      {dialog?.kind === "dnf" && dialogRun && <ConfirmDnf run={dialogRun} onClose={() => setDialog(null)} send={send} />}
       {dialog?.kind === "attribute" && dialogRun && <AttributeDialog run={dialogRun} state={state} team={team.id} onClose={() => setDialog(null)} send={send} />}
       {dialog?.kind === "editInfo" && dialogRun && <EditInfoDialog run={dialogRun} team={team.id} onClose={() => setDialog(null)} send={send} />}
       {dialog?.kind === "setTime" && dialogRun && <SetTimeDialog run={dialogRun} team={team.id} onClose={() => setDialog(null)} send={send} />}

@@ -49,15 +49,15 @@ export function TimingTable({ rows: all, now, selId, onSelect, bestFinal, mine, 
             <>
               <th className="is-left" style={{ width: 180 }}>Car</th>
               <th className="is-left">Driving</th>
-              <th className="is-left" style={{ width: 80 }}>Plate</th>
+              <th className="is-left" style={{ width: 80 }} data-prio="2">Plate</th>
             </>
           ) : (
             <>
               <th className="is-left" style={{ width: 170 }}>Driver</th>
-              <th className="is-left" style={{ width: 100 }}>Plate</th>
-              {!noTeams && <th className="is-left">Team</th>}
-              <th className="is-left">Car</th>
-              {classes?.length ? <th className="is-left" style={{ width: 90 }}>Class</th> : null}
+              <th className="is-left" style={{ width: 100 }} data-prio="2">Plate</th>
+              {!noTeams && <th className="is-left" data-prio="2">Team</th>}
+              <th className="is-left" data-prio="3">Car</th>
+              {classes?.length ? <th className="is-left" style={{ width: 90 }} data-prio="3">Class</th> : null}
             </>
           )}
           <th className="is-left" style={{ width: 80 }}>Status</th>
@@ -107,7 +107,7 @@ export function TimingTable({ rows: all, now, selId, onSelect, bestFinal, mine, 
                     </span>
                   )}
                 </td>
-                <td className="is-left" style={{ color: "var(--r-red)" }}>{r.plate}</td>
+                <td className="is-left" style={{ color: "var(--r-red)" }} data-prio="2">{r.plate}</td>
               </>
             ) : (
               <>
@@ -123,10 +123,10 @@ export function TimingTable({ rows: all, now, selId, onSelect, bestFinal, mine, 
                     </span>
                   )}
                 </td>
-                <td className="is-left" style={{ color: "var(--r-red)" }}>{r.plate}</td>
-                {!noTeams && <td className="is-left" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{r.teamName ?? ""}</td>}
-                <td className="is-left" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{r.car ?? ""}</td>
-                {classes?.length ? <td className="is-left" style={{ color: "var(--r-text-dim)" }}>{classOf(classes, r.car) ?? ""}</td> : null}
+                <td className="is-left" style={{ color: "var(--r-red)" }} data-prio="2">{r.plate}</td>
+                {!noTeams && <td className="is-left" style={{ overflow: "hidden", textOverflow: "ellipsis" }} data-prio="2">{r.teamName ?? ""}</td>}
+                <td className="is-left" style={{ overflow: "hidden", textOverflow: "ellipsis" }} data-prio="3">{r.car ?? ""}</td>
+                {classes?.length ? <td className="is-left" style={{ color: "var(--r-text-dim)" }} data-prio="3">{classOf(classes, r.car) ?? ""}</td> : null}
               </>
             )}
             <td className="is-left" style={{ color: r.id === nextId ? "var(--r-teal)" : STATUS_COLOR[r.status] }}>{r.id === nextId ? "Next" : STATUS_TEXT[r.status]}</td>

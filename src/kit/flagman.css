@@ -21,7 +21,7 @@
 
 /* ---- r-strip: the status tiles under the top bar. Wraps to a second row instead of running off the screen. Slot r-strip__grow takes the free width and never gets narrower than 200px. ---- */
 .r-strip{display:flex;flex-wrap:wrap;gap:var(--r-gap);min-width:0}
-.r-strip>.r-module{flex:0 0 auto}
+.r-strip>.r-module{flex:0 0 auto;height:90px}
 .r-strip>.r-strip__grow{flex:1 1 200px;min-width:160px}
 
 /* ---- r-flexwrap: wraps a table that drops its low-priority columns when it gets narrow. Mark cells with data-prio="2" or "3" (3 goes first). ---- */
@@ -35,15 +35,17 @@
 .r-actionbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--r-gap);padding:var(--r-gap);box-sizing:border-box;min-height:calc(var(--r-btn-h) + 2*var(--r-gap));background:var(--r-chrome);position:relative}
 .r-actionbar__who{flex:0 1 auto;max-width:100%;padding:3px 8px 0;height:var(--r-btn-h);box-sizing:border-box;display:flex;align-items:center;background:var(--r-panel);border:1px solid var(--r-edge);
   font:400 var(--r-size-pixel)/1 var(--r-font-pixel);color:var(--r-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.r-actionbar .r-cell{flex:0 0 auto;min-width:72px;padding:0 10px}
+.r-actionbar>.r-cell,.r-actionbar>.r-popanchor>.r-cell,.r-actionbar__end>.r-cell,.r-actionbar__end>.r-popanchor>.r-cell{flex:0 0 auto;min-width:72px;padding:0 10px}
 .r-actionbar__end{display:flex;flex-wrap:wrap;gap:var(--r-gap);margin-left:auto}
 .r-actionbar__empty{padding-left:4px;font:400 var(--r-size-pixel)/var(--r-line-pixel) var(--r-font-pixel);color:var(--r-text-dim)}
-@media (max-width:1180px){.r-actionbar{min-height:calc(2*var(--r-btn-h) + 3*var(--r-gap))}}
+@media (max-width:980px){.r-actionbar{min-height:calc(2*var(--r-btn-h) + 3*var(--r-gap))}}
 
 /* ---- r-pop: a small window tied to one place, not blocking the page. Same bevelled window as r-dialog: <div class="r-dialog r-pop">.
-   Put it inside an element with r-popanchor (position:relative). Opens upward from its right edge. ---- */
+   Put it inside an element with r-popanchor (position:relative); it opens upward from that element's left edge (r-pop--right: right edge). ---- */
 .r-popanchor{position:relative}
-.r-pop{position:absolute;right:var(--r-gap);bottom:calc(100% + var(--r-gap));z-index:150;width:var(--w,320px);max-width:calc(100vw - 16px);box-shadow:3px 3px 0 #000}
+.r-pop{position:absolute;left:0;bottom:calc(100% + var(--r-gap));z-index:150;width:var(--w,320px);max-width:calc(100vw - 16px);box-shadow:3px 3px 0 #000}
+.r-pop--right{left:auto;right:0}
+.r-pop--down{bottom:auto;top:calc(100% + var(--r-gap))}
 
 /* ---- r-fold: a panel that folds to its header. <details class="r-fold"><summary class="r-header">Title</summary>…</details>. The header shows + / - at the right. ---- */
 .r-fold{display:flex;flex-direction:column;min-width:0}

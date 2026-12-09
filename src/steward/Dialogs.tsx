@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { fmtPenalty, fmtTime, type DriverNote, type RaceState, type Run } from "../../shared/race";
 import type { Team } from "../../shared/types";
+import { Pop } from "../kit/Pop";
 import { Dialog } from "../ui";
 
 type Send = (cmd: import("../../shared/commands").Command) => Promise<boolean>;
@@ -90,7 +91,7 @@ export function ConfirmDnf({ run, onClose, send }: { run: Run; onClose: () => vo
   );
 }
 
-export function PenaltyDialog({ run, state, onClose, send }: { run: Run; state: RaceState; onClose: () => void; send: Send }) {
+export function PenaltyDialog({ run, state, onClose, send, pop }: { run: Run; state: RaceState; onClose: () => void; send: Send; pop?: boolean }) {
   const count = (ruleId: string) => run.penalties.filter((p) => p.ruleId === ruleId).length;
   // Penalties whose rule was deleted later stay on the run and can still be removed.
   const orphans = [...new Map(run.penalties.filter((p) => !state.rules.some((r) => r.id === p.ruleId)).map((p) => [p.ruleId, p])).values()];
@@ -109,8 +110,8 @@ export function PenaltyDialog({ run, state, onClose, send }: { run: Run; state: 
       </td>
     </tr>
   );
-  return (
-    <Dialog title={`Penalties: ${run.name}`} size="l" onClose={onClose} foot={<button className="r-btn" onClick={onClose}>Close</button>}>
+  const body = (
+    <>
       <table className="r-table">
         <tbody>
           {state.rules.map((r) => row(r.id, r.name, r.seconds * 1000))}
@@ -121,6 +122,14 @@ export function PenaltyDialog({ run, state, onClose, send }: { run: Run; state: 
         <span className="r-label">Total</span>
         <span className={run.penaltyMs ? "is-red" : ""}>{run.penaltyMs ? fmtPenalty(run.penaltyMs) : "0.000"}</span>
       </div>
+    </>
+  );
+  const foot = <button className="r-btn" onClick={onClose}>Close</button>;
+  // pop: a small window next to the action bar, so the table stays in view.
+  if (pop) return <Pop title={`Penalties: ${run.name}`} width={430} down onClose={onClose} foot={foot}>{body}</Pop>;
+  return (
+    <Dialog title={`Penalties: ${run.name}`} size="l" onClose={onClose} foot={foot}>
+      {body}
     </Dialog>
   );
 }

@@ -214,7 +214,7 @@ export function DriverPage() {
           </button>
         </div>
 
-        <div className="r-panel r-fill" style={{ display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", minHeight: 280 }}>
+        <div className="r-panel" style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
           <div className="r-header" style={{ width: "100%" }}>{user ? user.username : "Driver Radio"}</div>
           <div className="r-stack" style={{ padding: 24, gap: 14, alignItems: "center", width: "100%", maxWidth: 280, boxSizing: "border-box" }}>
             <div className="r-text" style={{ textAlign: "center", lineHeight: "1.4" }}>
@@ -230,7 +230,7 @@ export function DriverPage() {
               <span>Enable Radio</span>
             </button>
             {!user && (
-              <button className="r-btn" style={{ width: "100%" }} onClick={() => startSignIn()}>
+              <button className="r-btn r-btn--touch" style={{ width: "100%" }} onClick={() => startSignIn()}>
                 Sign in as a driver
               </button>
             )}
@@ -271,7 +271,7 @@ export function DriverPage() {
         <div className="r-header">{user ? user.username : "Public"}</div>
         {!user ? (
           <div className="r-row" style={{ padding: 4 }}>
-            <button className="r-btn r-fill" onClick={() => startSignIn()}>Sign in as a driver</button>
+            <button className="r-btn r-btn--touch r-fill" onClick={() => startSignIn()}>Sign in as a driver</button>
           </div>
         ) : me ? (
           <>
@@ -291,7 +291,7 @@ export function DriverPage() {
           </table>
           {me.status === "onstage" && info?.session.type !== "race" && (
             <div className="r-row" style={{ padding: 4, background: "var(--r-chrome)" }}>
-              <button className="r-btn r-fill" onClick={() => setConfirmDnf(true)}>DNF</button>
+              <button className="r-btn r-btn--touch is-danger r-fill" onClick={() => setConfirmDnf(true)}>DNF</button>
             </div>
           )}
           </>
@@ -302,7 +302,7 @@ export function DriverPage() {
 
       {user && numbers && info && !info.race.ended && (
         <div className="r-row" style={{ padding: "0 0 4px" }}>
-          <button className="r-btn r-fill" onClick={giveNumber}>Copy my number</button>
+          <button className="r-btn r-btn--touch r-fill" onClick={giveNumber}>Copy my number</button>
         </div>
       )}
 
@@ -341,7 +341,7 @@ export function DriverPage() {
         {user && (
           <div className="r-row" style={{ padding: 4 }}>
             <input className="r-field r-fill" aria-label={hasTeam ? "Message to team" : "Message to stewards"} disabled={!hasRun} placeholder={hasRun ? undefined : "You are not entered in this session"} maxLength={200} value={chat} onChange={(e) => setChat(e.target.value)} onKeyDown={(e) => e.key === "Enter" && sendChat()} />
-            <button className="r-btn" style={{ width: 90 }} disabled={!hasRun || !chat.trim()} onClick={sendChat}>Send</button>
+            <button className="r-btn r-btn--touch" style={{ width: 90 }} disabled={!hasRun || !chat.trim()} onClick={sendChat}>Send</button>
           </div>
         )}
       </div>
