@@ -31,11 +31,11 @@ export function TrackSettings({ trackId, onPick, onChange }: { trackId: string |
 
   return (
     <>
-      <div className="r-panel">
-        <div className="r-header">Track</div>
+      <div className="s-panel">
+        <div className="s-header">Track</div>
         {!list ? null : (
           <div style={{ padding: 8, display: "grid", gap: 6 }}>
-            <div className="r-select">
+            <div className="s-select">
               <select aria-label="Track" value={trackId ?? ""} onChange={(e) => pick(e.target.value || null)}>
                 <option value="">No track</option>
                 {list.map((t) => (
@@ -46,14 +46,14 @@ export function TrackSettings({ trackId, onPick, onChange }: { trackId: string |
               </select>
             </div>
             {cur && (
-              <div className="r-row" style={{ alignItems: "center" }}>
-                <span className="r-text r-fill">Used by {cur.events} {cur.events === 1 ? "event" : "events"}</span>
-                <button className="r-btn r-cell--red" style={{ width: 120 }} disabled={cur.events > 0} onClick={del}>{sure ? "Confirm delete" : "Delete track"}</button>
+              <div className="s-row" style={{ alignItems: "center" }}>
+                <span className="s-text s-fill">Used by {cur.events} {cur.events === 1 ? "event" : "events"}</span>
+                <button className="s-btn s-cell--red" style={{ width: 120 }} disabled={cur.events > 0} onClick={del}>{sure ? "Confirm delete" : "Delete track"}</button>
               </div>
             )}
-            <div className="r-row">
-              <button className="r-btn" style={{ width: 120 }} onClick={() => setEditing({ id: null })}>New track</button>
-              <button className="r-btn" style={{ width: 120 }} disabled={!cur} onClick={() => cur && setEditing({ id: cur.id })}>Edit track</button>
+            <div className="s-row">
+              <button className="s-btn" style={{ width: 120 }} onClick={() => setEditing({ id: null })}>New track</button>
+              <button className="s-btn" style={{ width: 120 }} disabled={!cur} onClick={() => cur && setEditing({ id: cur.id })}>Edit track</button>
             </div>
           </div>
         )}

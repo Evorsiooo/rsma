@@ -102,24 +102,24 @@ function Users({ isAdmin, myId }: { isAdmin: boolean; myId: string }) {
   const rows = (data ?? []).filter((u) => !filter || u.username.toLowerCase().includes(filter.toLowerCase()) || u.displayName.toLowerCase().includes(filter.toLowerCase()));
   return (
     <>
-      <div className="r-panel">
-        <div className="r-header">Add user</div>
-        <div className="r-row" style={{ padding: 4 }}>
-          <input className="r-field" style={{ width: 280, flex: "none" }} placeholder="Roblox username" aria-label="Roblox username" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
-          <button className="r-btn pri" style={{ width: 120 }} disabled={!name.trim() || busy} onClick={add}>Add</button>
+      <div className="s-panel">
+        <div className="s-header">Add user</div>
+        <div className="s-row" style={{ padding: 4 }}>
+          <input className="s-field" style={{ width: 280, flex: "none" }} placeholder="Roblox username" aria-label="Roblox username" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
+          <button className="s-btn pri" style={{ width: 120 }} disabled={!name.trim() || busy} onClick={add}>Add</button>
         </div>
       </div>
-      <div className="r-panel">
-        <div className="r-header">Users</div>
+      <div className="s-panel">
+        <div className="s-header">Users</div>
         <div style={{ padding: 4 }}>
-          <input className="r-field" style={{ width: "100%" }} placeholder="Filter" aria-label="Filter users" value={filter} onChange={(e) => setFilter(e.target.value)} />
+          <input className="s-field" style={{ width: "100%" }} placeholder="Filter" aria-label="Filter users" value={filter} onChange={(e) => setFilter(e.target.value)} />
         </div>
         {failed ? (
-          <div className="r-empty">Could not load users.</div>
+          <div className="s-empty">Could not load users.</div>
         ) : !data ? null : rows.length === 0 ? (
-          <div className="r-empty">No users.</div>
+          <div className="s-empty">No users.</div>
         ) : (
-          <table className="r-table">
+          <table className="s-table">
             <thead>
               <tr>
                 <th className="is-left">Username</th>
@@ -135,22 +135,22 @@ function Users({ isAdmin, myId }: { isAdmin: boolean; myId: string }) {
               {rows.map((u) => (
                 <tr key={u.id}>
                   <td className="is-left">{u.username}{u.displayName !== u.username ? ` (${u.displayName})` : ""}</td>
-                  <td className="is-left" style={{ color: "var(--r-text-dim)" }}>{u.lastLogin ? dateFmt.format(u.lastLogin) : ""}</td>
+                  <td className="is-left" style={{ color: "var(--sk-text-dim)" }}>{u.lastLogin ? dateFmt.format(u.lastLogin) : ""}</td>
                   {tokens && isAdmin && (
-                    <td className="is-left" style={{ color: "var(--r-text-dim)" }}>
+                    <td className="is-left" style={{ color: "var(--sk-text-dim)" }}>
                       {u.code ? (u.code.lastUsed ? `Used ${dayFmt.format(u.code.lastUsed)}` : "Not used yet") : "None"}
                     </td>
                   )}
                   {tokens && isAdmin && (
                     <td style={{ padding: 2 }}>
-                      <button className="r-btn" style={{ width: "100%", height: 24, paddingTop: 2 }} onClick={() => setCodeFor(u)}>
+                      <button className="s-btn" style={{ width: "100%", height: 24, paddingTop: 2 }} onClick={() => setCodeFor(u)}>
                         {u.code ? "Re-roll" : "Code"}
                       </button>
                     </td>
                   )}
                   {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
                     <td key={r}>
-                      <label className="r-check" style={{ justifyContent: "flex-end" }}>
+                      <label className="s-check" style={{ justifyContent: "flex-end" }}>
                         <input
                           type="checkbox"
                           aria-label={`${u.username} ${ROLE_LABEL[r]}`}
@@ -189,14 +189,14 @@ function TeamKindFields({ draft, setDraft, factories, inline }: { draft: TeamDra
   const w = inline ? { width: 200, flex: "none" as const } : undefined;
   return (
     <>
-      <div className="r-grid" style={{ ["--cols" as string]: 2, ...(inline ? { width: 250, flex: "none" } : {}) }}>
-        <button className="r-btn" aria-pressed={draft.kind === "factory"} onClick={() => setDraft({ ...draft, kind: "factory" })}>Factory team</button>
-        <button className="r-btn" aria-pressed={draft.kind === "customer"} onClick={() => setDraft({ ...draft, kind: "customer" })}>Customer team</button>
+      <div className="s-grid" style={{ ["--cols" as string]: 2, ...(inline ? { width: 250, flex: "none" } : {}) }}>
+        <button className="s-btn" aria-pressed={draft.kind === "factory"} onClick={() => setDraft({ ...draft, kind: "factory" })}>Factory team</button>
+        <button className="s-btn" aria-pressed={draft.kind === "customer"} onClick={() => setDraft({ ...draft, kind: "customer" })}>Customer team</button>
       </div>
       {draft.kind === "factory" ? (
-        <input className="r-field" style={w} placeholder="Car name" aria-label="Car name" maxLength={40} value={draft.car} onChange={(e) => setDraft({ ...draft, car: e.target.value })} />
+        <input className="s-field" style={w} placeholder="Car name" aria-label="Car name" maxLength={40} value={draft.car} onChange={(e) => setDraft({ ...draft, car: e.target.value })} />
       ) : (
-        <div className="r-select" style={w}>
+        <div className="s-select" style={w}>
           <select aria-label="Factory team" value={draft.factoryId} onChange={(e) => setDraft({ ...draft, factoryId: e.target.value })}>
             <option value="">Factory team</option>
             {factories.map((f) => (
@@ -231,27 +231,27 @@ function Teams() {
   const team = data?.find((t) => t.id === open);
   return (
     <>
-      <div className="r-panel">
-        <div className="r-header">New team</div>
-        <div className="r-row" style={{ padding: 4, alignItems: "center" }}>
-          <input className="r-field" style={{ width: 200, flex: "none" }} placeholder="Name" aria-label="Team name" maxLength={40} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+      <div className="s-panel">
+        <div className="s-header">New team</div>
+        <div className="s-row" style={{ padding: 4, alignItems: "center" }}>
+          <input className="s-field" style={{ width: 200, flex: "none" }} placeholder="Name" aria-label="Team name" maxLength={40} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
           <TeamKindFields draft={draft} setDraft={setDraft} factories={factories} inline />
-          <div className="r-select" style={{ width: 200, flex: "none" }}>
+          <div className="s-select" style={{ width: 200, flex: "none" }}>
             <select aria-label="Championship of the new team" value={newChamp} onChange={(e) => setNewChamp(e.target.value)}>
               {champs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
-          <button className="r-btn pri" style={{ width: 120, flex: "none" }} disabled={!draftOk(draft)} onClick={create}>Create</button>
+          <button className="s-btn pri" style={{ width: 120, flex: "none" }} disabled={!draftOk(draft)} onClick={create}>Create</button>
         </div>
       </div>
-      <div className="r-panel">
-        <div className="r-header">Teams</div>
+      <div className="s-panel">
+        <div className="s-header">Teams</div>
         {failed ? (
-          <div className="r-empty">Could not load teams.</div>
+          <div className="s-empty">Could not load teams.</div>
         ) : !data ? null : data.length === 0 ? (
-          <div className="r-empty">No teams.</div>
+          <div className="s-empty">No teams.</div>
         ) : (
-          <table className="r-table">
+          <table className="s-table">
             <thead>
               <tr>
                 <th className="is-left">Name</th>
@@ -266,15 +266,15 @@ function Teams() {
               {data.map((t) => (
                 <tr key={t.id}>
                   <td className="is-left">{t.name}</td>
-                  <td className="is-left" style={{ color: "var(--r-text-dim)" }}>{t.kind === "factory" ? "Factory" : "Customer"}</td>
+                  <td className="is-left" style={{ color: "var(--sk-text-dim)" }}>{t.kind === "factory" ? "Factory" : "Customer"}</td>
                   <td className="is-left">{t.kind === "factory" ? t.car ?? "" : t.factoryName ?? ""}</td>
                   <td>{t.members.length || ""}</td>
                   <td className="is-left">{t.championships.map((x) => x.name).join(", ")}{t.requests.length > 0 && <b style={{ color: "#8a6d00" }}> {t.requests.length} request{t.requests.length === 1 ? "" : "s"}</b>}</td>
                   <td style={{ padding: 2 }}>
-                    <div className="r-grid" style={{ ["--cols" as string]: 3 }}>
-                      <button className="r-cell" onClick={() => setEdit(t)}>Edit</button>
-                      <button className="r-cell" onClick={() => setOpen(t.id)}>Members</button>
-                      <button className="r-cell r-cell--red" onClick={() => setDel(t)}>Delete</button>
+                    <div className="s-grid" style={{ ["--cols" as string]: 3 }}>
+                      <button className="s-cell" onClick={() => setEdit(t)}>Edit</button>
+                      <button className="s-cell" onClick={() => setOpen(t.id)}>Members</button>
+                      <button className="s-cell s-cell--red" onClick={() => setDel(t)}>Delete</button>
                     </div>
                   </td>
                 </tr>
@@ -304,9 +304,9 @@ function Teams() {
           onClose={() => setDel(null)}
           foot={
             <>
-              <button className="r-btn" onClick={() => setDel(null)}>Cancel</button>
+              <button className="s-btn" onClick={() => setDel(null)}>Cancel</button>
               <button
-                className="r-btn"
+                className="s-btn"
                 onClick={async () => {
                   await admin.deleteTeam(del.id);
                   setDel(null);
@@ -351,22 +351,22 @@ function EditTeamDialog({ team, champs, factories, onChange, onDone, onClose }: 
       onClose={onClose}
       foot={
         <>
-          <button className="r-btn" onClick={onClose}>Cancel</button>
-          <button className="r-btn pri" disabled={!draftOk(draft) || on.size === 0} onClick={save}>Save</button>
+          <button className="s-btn" onClick={onClose}>Cancel</button>
+          <button className="s-btn pri" disabled={!draftOk(draft) || on.size === 0} onClick={save}>Save</button>
         </>
       }
     >
-      <input className="r-field" aria-label="Team name" maxLength={40} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+      <input className="s-field" aria-label="Team name" maxLength={40} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
       <TeamKindFields draft={draft} setDraft={setDraft} factories={factories} />
       <b>Championships</b>
       {champs.map((c) => (
-        <label key={c.id} className="r-check">
+        <label key={c.id} className="s-check">
           <input type="checkbox" checked={on.has(c.id)} onChange={(e) => setOn((x) => { const n = new Set(x); if (e.target.checked) n.add(c.id); else n.delete(c.id); return n; })} />
           <span>{c.name}</span>
         </label>
       ))}
       {team.requests.length > 0 && (
-        <table className="r-table">
+        <table className="s-table">
           <thead><tr><th className="is-left">Request to join</th><th className="is-left">From</th><th style={{ width: 180 }} /></tr></thead>
           <tbody>
             {team.requests.map((r) => (
@@ -374,9 +374,9 @@ function EditTeamDialog({ team, champs, factories, onChange, onDone, onClose }: 
                 <td className="is-left">{r.name}</td>
                 <td className="is-left">{r.by}</td>
                 <td style={{ padding: 2 }}>
-                  <div className="r-grid" style={{ ["--cols" as string]: 2 }}>
-                    <button className="r-cell" onClick={() => answer(r.id, true)}>Approve</button>
-                    <button className="r-cell r-cell--red" onClick={() => answer(r.id, false)}>Deny</button>
+                  <div className="s-grid" style={{ ["--cols" as string]: 2 }}>
+                    <button className="s-cell" onClick={() => answer(r.id, true)}>Approve</button>
+                    <button className="s-cell s-cell--red" onClick={() => answer(r.id, false)}>Deny</button>
                   </div>
                 </td>
               </tr>
@@ -395,7 +395,7 @@ function MembersDialog({ team, onChange, onClose }: { team: AdminTeam; onChange:
     <>
       {codeFor && <CodeDialog name={codeFor.username} issue={() => admin.userCode(codeFor.id)} revoke={() => admin.revokeUserCode(codeFor.id)} onClose={() => setCodeFor(null)} />}
       {!codeFor && (
-    <Dialog title={`Team members: ${team.name}`} size="l" onClose={onClose} foot={<button className="r-btn" onClick={onClose}>Close</button>}>
+    <Dialog title={`Team members: ${team.name}`} size="l" onClose={onClose} foot={<button className="s-btn" onClick={onClose}>Close</button>}>
       <MemberTable
         members={team.members}
         canEdit
@@ -412,7 +412,7 @@ function MembersDialog({ team, onChange, onClose }: { team: AdminTeam; onChange:
           onChange();
         }}
       />
-      <div className="r-row">
+      <div className="s-row">
       <AddMember
         canSetPrincipal
         onAdd={async (username, roles) => {
@@ -459,17 +459,17 @@ function System() {
     : [];
   return (
     <>
-    <div className="r-panel">
-      <div className="r-header">System</div>
+    <div className="s-panel">
+      <div className="s-header">System</div>
       {failed ? (
-        <div className="r-empty">Could not load system status.</div>
+        <div className="s-empty">Could not load system status.</div>
       ) : (
-        <table className="r-table">
+        <table className="s-table">
           <tbody>
             {rows.map(([k, v]) => (
               <tr key={k}>
                 <td className="is-left" style={{ width: 200 }}>{k}</td>
-                <td className="is-left" style={{ color: v === "Missing secrets" ? "var(--r-red)" : undefined }}>{v}</td>
+                <td className="is-left" style={{ color: v === "Missing secrets" ? "var(--sk-red)" : undefined }}>{v}</td>
               </tr>
             ))}
           </tbody>
@@ -477,7 +477,7 @@ function System() {
       )}
       {data && (
         <>
-          <label className="r-check" style={{ padding: 4, display: "flex" }}>
+          <label className="s-check" style={{ padding: 4, display: "flex" }}>
             <input
               type="checkbox"
               checked={data.tokenMode}
@@ -489,7 +489,7 @@ function System() {
             />
             <span>Access code sign-in (everything except this admin panel)</span>
           </label>
-          <label className="r-check" style={{ padding: 4, display: "flex" }}>
+          <label className="s-check" style={{ padding: 4, display: "flex" }}>
             <input
               type="checkbox"
               checked={data.aiVoice}
@@ -505,20 +505,20 @@ function System() {
       )}
     </div>
     {data && (
-      <div className="r-panel">
-          <div className="r-header">Discord webhook</div>
+      <div className="s-panel">
+          <div className="s-header">Discord webhook</div>
           <div style={{ padding: 4 }}>
-            <div className="r-row" style={{ gap: 6 }}>
+            <div className="s-row" style={{ gap: 6 }}>
               <input
                 type="password"
-                className="r-field r-fill"
+                className="s-field s-fill"
                 placeholder="https://discord.com/api/webhooks/..."
                 aria-label="Discord webhook URL"
                 value={webhook}
                 onChange={(e) => setWebhook(e.target.value)}
               />
               <button
-                className="r-btn"
+                className="s-btn"
                 style={{ width: 70 }}
                 disabled={saving || webhook.trim() === (data.discordWebhook ?? "")}
                 onClick={async () => {
@@ -533,7 +533,7 @@ function System() {
                 {saving ? "..." : "Save"}
               </button>
               <button
-                className="r-btn"
+                className="s-btn"
                 style={{ width: 70 }}
                 disabled={testing || (!webhook.trim() && !data.discordWebhook)}
                 onClick={async () => {

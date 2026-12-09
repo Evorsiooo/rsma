@@ -1,24 +1,21 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
-import "./kit/tokens.css";
-import "./kit/base.css";
-import "./kit/components.css";
-import "./kit/parts.css";
-import "./kit/motion.css";
-import "./kit/rsma-ui.js";
-import "./kit/parts.js";
-import "./app.css";
-import "./site/site.css";
-import { App } from "./App";
+import { FLAGMAN } from "./side";
 import { installModeration } from "./moderation";
 
-installModeration();
-
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
-  </StrictMode>,
-);
+// One look per page load: Flagman's styles and scripts, or the website's, never both.
+// The look is chosen from the address before anything is drawn, so the first paint is already the right one.
+async function start() {
+  await (FLAGMAN ? import("./flagman-styles") : import("./site/styles"));
+  const { App } = await import("./App");
+  installModeration();
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </StrictMode>,
+  );
+}
+void start();

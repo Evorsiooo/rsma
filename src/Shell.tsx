@@ -13,13 +13,13 @@ export function Topbar({ children, end }: { children?: ReactNode; end?: ReactNod
   const nav = useNavigate();
   return (
     <div className="r-topbar">
-      <Link to="/" className="r-text" style={{ textDecoration: "none" }}>
+      <a href="/" className="r-text" style={{ textDecoration: "none" }}>
         FLAGMAN
-      </Link>
+      </a>
       {children}
       <div className="r-topbar__end">
         {end}
-        <button className="r-btn" onClick={() => nav("/")}>
+        <button className="r-btn" onClick={() => location.assign("/")}>
           Back to RSMA Website
         </button>
         {me ? (

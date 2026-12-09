@@ -18,8 +18,8 @@ import { setFormat } from "./regPatch";
 import { SessionForm } from "./SessionForm";
 import { TrackSettings } from "./TrackSettings";
 
-const dim = { color: "var(--r-text-dim)" } as const;
-const TONE = { green: "var(--r-green)", yellow: "var(--r-yellow)", red: "var(--r-red)" } as const;
+const dim = { color: "var(--sk-text-dim)" } as const;
+const TONE = { green: "var(--sk-green)", yellow: "var(--sk-yellow)", red: "var(--sk-red)" } as const;
 const cell = (n: number) => ({ ["--cols" as string]: n });
 
 const isEnded = (r: AdminRace, now: number) => r.status === "archived" || r.expiresAt <= now;
@@ -77,37 +77,37 @@ export function EventsTab() {
   };
   const now = Date.now();
   return (
-    <div className="r-panel">
-      <div className="r-header">Events</div>
-      <div style={{ padding: 8, display: "grid", gap: 6, borderBottom: "1px solid var(--r-line, #c3cbe0)" }}>
-        <label className="r-row" style={{ alignItems: "center" }}>
+    <div className="s-panel">
+      <div className="s-header">Events</div>
+      <div style={{ padding: 8, display: "grid", gap: 6, borderBottom: "1px solid var(--sk-line, #c3cbe0)" }}>
+        <label className="s-row" style={{ alignItems: "center" }}>
           <span style={{ width: 240, flex: "none" }}>New event name</span>
-          <input className="r-field r-fill" aria-label="New event name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} />
+          <input className="s-field s-fill" aria-label="New event name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} />
         </label>
-        <label className="r-row" style={{ alignItems: "center" }}>
+        <label className="s-row" style={{ alignItems: "center" }}>
           <span style={{ width: 240, flex: "none" }}>Championship</span>
-          <div className="r-select r-fill">
+          <div className="s-select s-fill">
             <select aria-label="Championship for the new event" value={champ || champs[0]?.id || ""} onChange={(e) => setChamp(e.target.value)}>
               {champs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
         </label>
         {WHO.map(([id, label, text]) => (
-          <label key={id} className="r-check" style={{ alignItems: "flex-start" }}>
+          <label key={id} className="s-check" style={{ alignItems: "flex-start" }}>
             <input type="radio" name="new-entry-type" checked={newType === id} onChange={() => setNewType(id)} />
             <span><b>{label}</b> <span className="mute">{text}</span></span>
           </label>
         ))}
-        <div className="r-row" style={{ justifyContent: "flex-end" }}>
-          <button className="r-btn pri" style={{ width: 160 }} disabled={!name.trim()} onClick={create}>Create event</button>
+        <div className="s-row" style={{ justifyContent: "flex-end" }}>
+          <button className="s-btn pri" style={{ width: 160 }} disabled={!name.trim()} onClick={create}>Create event</button>
         </div>
       </div>
       {failed ? (
-        <div className="r-empty">Could not load events.</div>
+        <div className="s-empty">Could not load events.</div>
       ) : !races ? null : races.length === 0 ? (
-        <div className="r-empty">No events.</div>
+        <div className="s-empty">No events.</div>
       ) : (
-        <table className="r-table">
+        <table className="s-table">
           <thead>
             <tr>
               <th className="is-left">Event</th>
@@ -133,8 +133,8 @@ export function EventsTab() {
                   <td className="is-left" style={faded ? dim : undefined}>{ended ? (ev ? registrationLine(ev, now).replace(/^Open|^Opens.*?·/, "Closed") : "") : registrationLine(ev, now)}</td>
                   <td className="is-left" style={faded ? dim : undefined}>{next ? `${next.name}, ${zoneFmt.format(next.startsAt)}` : r.sessions.length === 0 ? "No sessions" : "All sessions ended"}</td>
                   <td style={{ padding: 2 }}>
-                    <div className="r-grid" style={cell(1)}>
-                      <button className="r-cell" onClick={() => nav(`/admin/event/${r.id}`)}>Open</button>
+                    <div className="s-grid" style={cell(1)}>
+                      <button className="s-cell" onClick={() => nav(`/admin/event/${r.id}`)}>Open</button>
                     </div>
                   </td>
                 </tr>
@@ -249,15 +249,15 @@ function Overview({ race, ev, go, reload }: { race: AdminRace; ev: EventView | n
   const attend = sessions.filter((s) => ev?.sessions[s.id]?.view.settings?.attendance);
   return (
     <>
-      <div className="r-panel">
-        <div className="r-header">Status</div>
-        <table className="r-table">
+      <div className="s-panel">
+        <div className="s-header">Status</div>
+        <table className="s-table">
           <tbody>
             {roots.length === 0 && (
               <tr>
                 <td className="is-left" style={{ width: 230 }}>Registration</td>
                 <td className="is-left" style={dim}>Not set up</td>
-                <td style={{ width: 120, padding: 2 }}><div className="r-grid" style={cell(1)}><button className="r-cell" onClick={() => go("registration")}>Setup</button></div></td>
+                <td style={{ width: 120, padding: 2 }}><div className="s-grid" style={cell(1)}><button className="s-cell" onClick={() => go("registration")}>Setup</button></div></td>
               </tr>
             )}
             {roots.map((root) => {
@@ -269,15 +269,15 @@ function Overview({ race, ev, go, reload }: { race: AdminRace; ev: EventView | n
                 <tr key={`${root}:reg`}>
                   <td className="is-left" style={{ width: 230 }}>Registration{covers && <span style={dim}> · {covers}</span>}</td>
                   <td className="is-left">
-                    <b style={{ color: v.phase === "open" ? "var(--r-green)" : v.phase === "upcoming" ? "var(--r-yellow)" : dim.color }}>{v.phase === "open" ? "Open" : v.phase === "upcoming" ? "Not open yet" : "Closed"}</b>{" "}
+                    <b style={{ color: v.phase === "open" ? "var(--sk-green)" : v.phase === "upcoming" ? "var(--sk-yellow)" : dim.color }}>{v.phase === "open" ? "Open" : v.phase === "upcoming" ? "Not open yet" : "Closed"}</b>{" "}
                     {v.phase === "upcoming" ? `opens ${zoneFmt.format(s.opensAt)}` : v.phase === "open" ? `closes ${zoneFmt.format(s.deadline)}` : `closed ${zoneFmt.format(s.deadline)}`}
                   </td>
-                  <td style={{ width: 120, padding: 2 }}><div className="r-grid" style={cell(1)}><button className="r-cell" onClick={() => go("registration")}>Setup</button></div></td>
+                  <td style={{ width: 120, padding: 2 }}><div className="s-grid" style={cell(1)}><button className="s-cell" onClick={() => go("registration")}>Setup</button></div></td>
                 </tr>,
                 <tr key={`${root}:drivers`}>
                   <td className="is-left">{s.endurance ? "Cars" : "Drivers"}{covers && <span style={dim}> · {covers}</span>}</td>
                   <td className="is-left">{d.taken} accepted{d.spots >= UNLIMITED_SPOTS ? "" : ` of ${d.spots} spots`}{d.waiting > 0 ? ` · ${d.waiting} waiting` : ""}</td>
-                  <td style={{ padding: 2 }}><div className="r-grid" style={cell(1)}><button className="r-cell" onClick={() => go("entries")}>Entries</button></div></td>
+                  <td style={{ padding: 2 }}><div className="s-grid" style={cell(1)}><button className="s-cell" onClick={() => go("entries")}>Entries</button></div></td>
                 </tr>,
               ];
             })}
@@ -288,24 +288,24 @@ function Overview({ race, ev, go, reload }: { race: AdminRace; ev: EventView | n
                 <tr key={`att:${s.id}`}>
                   <td className="is-left">Attendance link, {s.name}</td>
                   <td className="is-left">{now >= opens ? (now < s.endsAt ? "Open" : "Closed") : `Opens ${zoneFmt.format(opens)}`}</td>
-                  <td style={{ padding: 2 }}><div className="r-grid" style={cell(1)}><button className="r-cell" onClick={() => copy(s.id)}>Copy link</button></div></td>
+                  <td style={{ padding: 2 }}><div className="s-grid" style={cell(1)}><button className="s-cell" onClick={() => copy(s.id)}>Copy link</button></div></td>
                 </tr>
               );
             })}
             <tr>
               <td className="is-left">Stewards</td>
               <td className="is-left">{race.stewards.length === 0 ? <span style={dim}>None assigned</span> : `${race.stewards.length} assigned`}</td>
-              <td style={{ padding: 2 }}><div className="r-grid" style={cell(1)}><button className="r-cell" onClick={() => go("settings")}>Settings</button></div></td>
+              <td style={{ padding: 2 }}><div className="s-grid" style={cell(1)}><button className="s-cell" onClick={() => go("settings")}>Settings</button></div></td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div className="r-panel">
-        <div className="r-header">Sessions</div>
+      <div className="s-panel">
+        <div className="s-header">Sessions</div>
         {sessions.length === 0 ? (
-          <div className="r-empty">No sessions.</div>
+          <div className="s-empty">No sessions.</div>
         ) : (
-          <table className="r-table">
+          <table className="s-table">
             <thead>
               <tr>
                 <th className="is-left">Session</th>
@@ -323,9 +323,9 @@ function Overview({ race, ev, go, reload }: { race: AdminRace; ev: EventView | n
                   <td className="is-left" style={ev?.sessions[s.id] ? undefined : dim}>{sessionRegistration(ev, s, race)}</td>
                   <td className="is-left" style={pointsText(s) === "No points" ? dim : undefined}>{pointsText(s)}</td>
                   <td style={{ padding: 2 }}>
-                    <div className="r-grid" style={cell(2)}>
-                      <button className="r-cell" onClick={() => setForm({ session: s })}>Edit</button>
-                      <button className="r-cell" onClick={() => nav(`/session/${s.id}/steward`)}>Steward panel</button>
+                    <div className="s-grid" style={cell(2)}>
+                      <button className="s-cell" onClick={() => setForm({ session: s })}>Edit</button>
+                      <button className="s-cell" onClick={() => location.assign(`/session/${s.id}/steward`)}>Steward panel</button>
                     </div>
                   </td>
                 </tr>
@@ -333,7 +333,7 @@ function Overview({ race, ev, go, reload }: { race: AdminRace; ev: EventView | n
             </tbody>
           </table>
         )}
-        <div style={{ padding: 4 }}><button className="r-btn" style={{ width: 160 }} onClick={() => setForm({})}>Add session</button></div>
+        <div style={{ padding: 4 }}><button className="s-btn" style={{ width: 160 }} onClick={() => setForm({})}>Add session</button></div>
       </div>
       {form && <SessionForm race={race} session={form.session} onDone={() => { setForm(null); reload(); }} onClose={() => setForm(null)} />}
     </>
@@ -346,12 +346,12 @@ function SessionsTab({ race, reload }: { race: AdminRace; reload: () => void }) 
   const sessions = [...race.sessions].sort((a, b) => a.startsAt - b.startsAt);
   return (
     <>
-      <div className="r-panel">
-        <div className="r-header">Sessions</div>
+      <div className="s-panel">
+        <div className="s-header">Sessions</div>
         {sessions.length === 0 ? (
-          <div className="r-empty">No sessions.</div>
+          <div className="s-empty">No sessions.</div>
         ) : (
-          <table className="r-table">
+          <table className="s-table">
             <thead>
               <tr>
                 <th className="is-left">Session</th>
@@ -371,9 +371,9 @@ function SessionsTab({ race, reload }: { race: AdminRace; reload: () => void }) 
                   <td className="is-left">{zoneFmt.format(s.endsAt)}</td>
                   <td className="is-left" style={pointsText(s) === "No points" ? dim : undefined}>{pointsText(s)}</td>
                   <td style={{ padding: 2 }}>
-                    <div className="r-grid" style={cell(2)}>
-                      <button className="r-cell" onClick={() => setForm({ session: s })}>Edit</button>
-                      <button className="r-cell r-cell--red" onClick={() => setDel(s)}>Delete</button>
+                    <div className="s-grid" style={cell(2)}>
+                      <button className="s-cell" onClick={() => setForm({ session: s })}>Edit</button>
+                      <button className="s-cell s-cell--red" onClick={() => setDel(s)}>Delete</button>
                     </div>
                   </td>
                 </tr>
@@ -381,7 +381,7 @@ function SessionsTab({ race, reload }: { race: AdminRace; reload: () => void }) 
             </tbody>
           </table>
         )}
-        <div style={{ padding: 4 }}><button className="r-btn" style={{ width: 160 }} onClick={() => setForm({})}>Add session</button></div>
+        <div style={{ padding: 4 }}><button className="s-btn" style={{ width: 160 }} onClick={() => setForm({})}>Add session</button></div>
       </div>
       {form && <SessionForm race={race} session={form.session} onDone={() => { setForm(null); reload(); }} onClose={() => setForm(null)} />}
       {del && (
@@ -391,8 +391,8 @@ function SessionsTab({ race, reload }: { race: AdminRace; reload: () => void }) 
           onClose={() => setDel(null)}
           foot={
             <>
-              <button className="r-btn" onClick={() => setDel(null)}>Cancel</button>
-              <button className="r-btn" onClick={async () => { const r = await admin.deleteSession(del.id); if (!r.ok) say(r.error); setDel(null); reload(); }}>Delete</button>
+              <button className="s-btn" onClick={() => setDel(null)}>Cancel</button>
+              <button className="s-btn" onClick={async () => { const r = await admin.deleteSession(del.id); if (!r.ok) say(r.error); setDel(null); reload(); }}>Delete</button>
             </>
           }
         >
@@ -408,10 +408,10 @@ function ResultsTab({ race }: { race: AdminRace }) {
   const [pick, setPick] = useState("");
   const [n, setN] = useState(0);
   const s = sessions.find((x) => x.id === pick) ?? currentSession(sessions, Date.now());
-  if (!s) return <div className="r-panel"><div className="r-header">Results</div><div className="r-empty">No sessions.</div></div>;
+  if (!s) return <div className="s-panel"><div className="s-header">Results</div><div className="s-empty">No sessions.</div></div>;
   return (
     <>
-      <div className="r-select">
+      <div className="s-select">
         <select aria-label="Session" value={s.id} onChange={(e) => setPick(e.target.value)}>
           {sessions.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
@@ -431,7 +431,7 @@ const WHO: [EntryType, string, string][] = [
 
 /** Defined at module level: a component declared inside another's render remounts on every keystroke and drops focus. */
 const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <label className="r-row" style={{ alignItems: "center" }}>
+  <label className="s-row" style={{ alignItems: "center" }}>
     <span style={{ width: 240, flex: "none" }}>{label}</span>
     {children}
   </label>
@@ -504,17 +504,17 @@ function SettingsTab({ race, ev, reload }: { race: AdminRace; ev: EventView | nu
   };
   return (
     <>
-      <div className="r-panel">
-        <div className="r-header">Event</div>
+      <div className="s-panel">
+        <div className="s-header">Event</div>
         <div style={{ padding: 8, display: "grid", gap: 6 }}>
           <Row label="Name">
-            <input className="r-field r-fill" aria-label="Event name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+            <input className="s-field s-fill" aria-label="Event name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
           </Row>
           <Row label="Visible until">
-            <input className="r-field r-fill" style={{ colorScheme: "dark" }} type="datetime-local" aria-label="Visible until" value={expires} onChange={(e) => setExpires(e.target.value)} />
+            <input className="s-field s-fill" style={{ colorScheme: "dark" }} type="datetime-local" aria-label="Visible until" value={expires} onChange={(e) => setExpires(e.target.value)} />
           </Row>
           <Row label="Championship">
-            <div className="r-select r-fill">
+            <div className="s-select s-fill">
               <select aria-label="Championship" value={champId} onChange={(e) => setChampId(e.target.value)}>
                 {champs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
@@ -523,11 +523,11 @@ function SettingsTab({ race, ev, reload }: { race: AdminRace; ev: EventView | nu
         </div>
       </div>
       <TrackSettings trackId={trackId} onPick={setTrackId} onChange={reload} />
-      <div className="r-panel">
-        <div className="r-header">Who enters</div>
+      <div className="s-panel">
+        <div className="s-header">Who enters</div>
         <div style={{ padding: 8, display: "grid", gap: 6 }}>
           {WHO.map(([id, label, text]) => (
-            <label key={id} className="r-check" style={{ alignItems: "flex-start" }}>
+            <label key={id} className="s-check" style={{ alignItems: "flex-start" }}>
               <input type="radio" name="entry-type" checked={type === id} onChange={() => setType(id)} />
               <span><b>{label}</b> <span className="mute">{text}</span></span>
             </label>
@@ -535,43 +535,43 @@ function SettingsTab({ race, ev, reload }: { race: AdminRace; ev: EventView | nu
         </div>
       </div>
       {own && (
-        <div className="r-panel">
-          <div className="r-header">Cars</div>
+        <div className="s-panel">
+          <div className="s-header">Cars</div>
           <div style={{ padding: 8, display: "grid", gap: 6 }}>
-            <label className="r-check" style={{ alignItems: "flex-start" }}>
+            <label className="s-check" style={{ alignItems: "flex-start" }}>
               <input type="radio" name="cars" checked={!own.enabled} onChange={() => setOwn({ ...own, enabled: false })} />
               <span><b>Cars are not asked</b> <span className="mute">Teams race their own car.</span></span>
             </label>
-            <label className="r-check" style={{ alignItems: "flex-start" }}>
+            <label className="s-check" style={{ alignItems: "flex-start" }}>
               <input type="radio" name="cars" checked={own.enabled} onChange={() => setOwn({ ...own, enabled: true })} />
               <span><b>Entrants choose their car</b> <span className="mute">From the championship's car list. Cars are set under Championships.</span></span>
             </label>
             {own.enabled && (
               <>
-                <label className="r-check" style={{ alignItems: "flex-start" }}>
+                <label className="s-check" style={{ alignItems: "flex-start" }}>
                   <input type="checkbox" aria-label="Allow cars that are not in a class" checked={own.otherCars} onChange={(e) => setOwn({ ...own, otherCars: e.target.checked })} />
                   <span><b>Allow cars that aren't in a class</b> <span className="mute">Entrants can type any car. They are timed, and score no championship points.</span></span>
                 </label>
-                {!endurance && <Row label="Most drivers per car"><input className="r-field r-fill" inputMode="numeric" aria-label="Most drivers per car" value={String(own.maxDrivers)} onChange={(e) => setOwn({ ...own, maxDrivers: Math.min(10, Math.max(1, Number(e.target.value.replace(/\D/g, "")) || 1)) })} /></Row>}
+                {!endurance && <Row label="Most drivers per car"><input className="s-field s-fill" inputMode="numeric" aria-label="Most drivers per car" value={String(own.maxDrivers)} onChange={(e) => setOwn({ ...own, maxDrivers: Math.min(10, Math.max(1, Number(e.target.value.replace(/\D/g, "")) || 1)) })} /></Row>}
               </>
             )}
           </div>
         </div>
       )}
       {own?.enabled && (
-        <div className="r-panel">
-          <div className="r-header">Insurance</div>
+        <div className="s-panel">
+          <div className="s-header">Insurance</div>
           <div style={{ padding: 8, display: "grid", gap: 6 }}>
-            <Row label="Insurance partner"><input className="r-field r-fill" aria-label="Insurance partner" maxLength={120} value={own.partner} onChange={(e) => setOwn({ ...own, partner: e.target.value })} /></Row>
-            <Row label="How to pay the insurer"><textarea className="r-field r-fill" rows={2} maxLength={1000} aria-label="Payment instructions" value={own.instructions} onChange={(e) => setOwn({ ...own, instructions: e.target.value })} /></Row>
-            <table className="r-table">
+            <Row label="Insurance partner"><input className="s-field s-fill" aria-label="Insurance partner" maxLength={120} value={own.partner} onChange={(e) => setOwn({ ...own, partner: e.target.value })} /></Row>
+            <Row label="How to pay the insurer"><textarea className="s-field s-fill" rows={2} maxLength={1000} aria-label="Payment instructions" value={own.instructions} onChange={(e) => setOwn({ ...own, instructions: e.target.value })} /></Row>
+            <table className="s-table">
               <thead><tr><th className="is-left">Car</th><th className="is-left">Class</th><th className="is-left" style={{ width: 200 }}>Insurance price</th></tr></thead>
               <tbody>
                 {(champs.find((c) => c.id === champId)?.classes ?? []).flatMap((k) => k.cars.map((c) => ({ ...c, class: k.name }))).map((c) => (
                   <tr key={c.name}>
                     <td className="is-left">{c.name}</td>
                     <td className="is-left">{c.class}</td>
-                    <td style={{ padding: 2 }}><input className="r-field r-fill" aria-label={`Insurance price for ${c.name}`} maxLength={30} placeholder="None" value={own.prices[c.name] ?? ""} onChange={(e) => setOwn({ ...own, prices: { ...own.prices, [c.name]: e.target.value } })} /></td>
+                    <td style={{ padding: 2 }}><input className="s-field s-fill" aria-label={`Insurance price for ${c.name}`} maxLength={30} placeholder="None" value={own.prices[c.name] ?? ""} onChange={(e) => setOwn({ ...own, prices: { ...own.prices, [c.name]: e.target.value } })} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -579,42 +579,42 @@ function SettingsTab({ race, ev, reload }: { race: AdminRace; ev: EventView | nu
           </div>
         </div>
       )}
-      <div className="r-panel">
-        <div className="r-header">Format</div>
+      <div className="s-panel">
+        <div className="s-header">Format</div>
         <div style={{ padding: 8, display: "grid", gap: 6 }}>
           {!ev || regs.length === 0 ? (
             <span className="mute">Turn on registration to set the format.</span>
           ) : (
             <>
-              <label className="r-check"><input type="radio" name="format" checked={!endurance} onChange={() => setEndurance(false)} /><span><b>Standard</b> <span className="mute">One driver per entry.</span></span></label>
-              <label className="r-check"><input type="radio" name="format" checked={endurance} onChange={() => setEndurance(true)} /><span><b>Endurance</b> <span className="mute">A car has several drivers who share a stint rota.</span></span></label>
+              <label className="s-check"><input type="radio" name="format" checked={!endurance} onChange={() => setEndurance(false)} /><span><b>Standard</b> <span className="mute">One driver per entry.</span></span></label>
+              <label className="s-check"><input type="radio" name="format" checked={endurance} onChange={() => setEndurance(true)} /><span><b>Endurance</b> <span className="mute">A car has several drivers who share a stint rota.</span></span></label>
               {endurance && (
                 <>
-                  <Row label="Most cars per team"><input className="r-field r-fill" inputMode="numeric" aria-label="Most cars per team" value={cars} onChange={(e) => setCars(e.target.value)} /></Row>
-                  <Row label="Most drivers per car"><input className="r-field r-fill" inputMode="numeric" aria-label="Most drivers per car" value={seats} onChange={(e) => setSeats(e.target.value)} /></Row>
-                  <Row label="Lineups lock (blank: first session start)"><input className="r-field r-fill" type="datetime-local" aria-label="Lineups lock" value={lock} onChange={(e) => setLock(e.target.value)} /></Row>
+                  <Row label="Most cars per team"><input className="s-field s-fill" inputMode="numeric" aria-label="Most cars per team" value={cars} onChange={(e) => setCars(e.target.value)} /></Row>
+                  <Row label="Most drivers per car"><input className="s-field s-fill" inputMode="numeric" aria-label="Most drivers per car" value={seats} onChange={(e) => setSeats(e.target.value)} /></Row>
+                  <Row label="Lineups lock (blank: first session start)"><input className="s-field s-fill" type="datetime-local" aria-label="Lineups lock" value={lock} onChange={(e) => setLock(e.target.value)} /></Row>
                 </>
               )}
             </>
           )}
           {own && (
-            <label className="r-check"><input type="checkbox" checked={own.numbers} onChange={(e) => setOwn({ ...own, numbers: e.target.checked })} /><span>Drivers paste their number in chat (for events with cars that have no driver number)</span></label>
+            <label className="s-check"><input type="checkbox" checked={own.numbers} onChange={(e) => setOwn({ ...own, numbers: e.target.checked })} /><span>Drivers paste their number in chat (for events with cars that have no driver number)</span></label>
           )}
         </div>
       </div>
-      <div className="r-panel">
-        <div className="r-header">Stewards</div>
+      <div className="s-panel">
+        <div className="s-header">Stewards</div>
         {race.stewards.length === 0 ? (
-          <div className="r-empty">No stewards assigned.</div>
+          <div className="s-empty">No stewards assigned.</div>
         ) : (
-          <table className="r-table">
+          <table className="s-table">
             <tbody>
               {race.stewards.map((s) => (
                 <tr key={s.id}>
                   <td className="is-left">{s.username}</td>
                   <td style={{ width: 120, padding: 2 }}>
-                    <div className="r-grid" style={cell(1)}>
-                      <button className="r-cell r-cell--red" onClick={async () => { await admin.removeSteward(race.id, s.id); reload(); }}>Remove</button>
+                    <div className="s-grid" style={cell(1)}>
+                      <button className="s-cell s-cell--red" onClick={async () => { await admin.removeSteward(race.id, s.id); reload(); }}>Remove</button>
                     </div>
                   </td>
                 </tr>
@@ -622,21 +622,21 @@ function SettingsTab({ race, ev, reload }: { race: AdminRace; ev: EventView | nu
             </tbody>
           </table>
         )}
-        <div className="r-row" style={{ padding: 4 }}>
-          <input className="r-field r-fill" placeholder="Roblox username" aria-label="Steward username" value={steward} onChange={(e) => setSteward(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addSteward()} />
-          <button className="r-btn pri" style={{ width: 120 }} disabled={!steward.trim()} onClick={addSteward}>Add steward</button>
+        <div className="s-row" style={{ padding: 4 }}>
+          <input className="s-field s-fill" placeholder="Roblox username" aria-label="Steward username" value={steward} onChange={(e) => setSteward(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addSteward()} />
+          <button className="s-btn pri" style={{ width: 120 }} disabled={!steward.trim()} onClick={addSteward}>Add steward</button>
         </div>
       </div>
-      <div className="r-panel">
-        <div className="r-header">Archive</div>
-        <div className="r-row" style={{ padding: 4 }}>
-          <button className="r-btn" style={{ width: 160 }} onClick={() => patch({ status: race.status === "archived" ? "active" : "archived" })}>{race.status === "archived" ? "Restore event" : "Archive event"}</button>
-          {race.status === "archived" && <button className="r-btn r-cell--red" style={{ width: 160 }} onClick={() => setDel(true)}>Delete event</button>}
+      <div className="s-panel">
+        <div className="s-header">Archive</div>
+        <div className="s-row" style={{ padding: 4 }}>
+          <button className="s-btn" style={{ width: 160 }} onClick={() => patch({ status: race.status === "archived" ? "active" : "archived" })}>{race.status === "archived" ? "Restore event" : "Archive event"}</button>
+          {race.status === "archived" && <button className="s-btn s-cell--red" style={{ width: 160 }} onClick={() => setDel(true)}>Delete event</button>}
         </div>
       </div>
-      <div className="r-row" style={{ justifyContent: "flex-end", alignItems: "center" }}>
+      <div className="s-row" style={{ justifyContent: "flex-end", alignItems: "center" }}>
         {dirty && <span className="mute" style={{ flex: 1 }}>Unsaved changes</span>}
-        <button className="r-btn pri" style={{ width: 160 }} disabled={!dirty || !valid} onClick={saveEvent}>Save</button>
+        <button className="s-btn pri" style={{ width: 160 }} disabled={!dirty || !valid} onClick={saveEvent}>Save</button>
       </div>
       {del && (
         <Dialog
@@ -645,9 +645,9 @@ function SettingsTab({ race, ev, reload }: { race: AdminRace; ev: EventView | nu
           onClose={() => setDel(false)}
           foot={
             <>
-              <button className="r-btn" onClick={() => setDel(false)}>Cancel</button>
+              <button className="s-btn" onClick={() => setDel(false)}>Cancel</button>
               <button
-                className="r-btn"
+                className="s-btn"
                 onClick={async () => {
                   const r = await admin.deleteRace(race.id);
                   if (!r.ok) return say(r.error);

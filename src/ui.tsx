@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fmtClock, fmtClockLcd, isLongClock, sessionPhase } from "../shared/sessions";
 import type { SessionSummary } from "../shared/types";
+import { FLAGMAN, PFX } from "./side";
 
 /** Server-synchronised clock in ms, refreshed every 100 ms while `active`. */
 export function useNow(offset: number, active = true) {
@@ -48,7 +49,24 @@ export function fmtLive(ms: number) {
 }
 
 export function toast(text: string, tone: "red" | "green" | "teal" = "red") {
-  (window as unknown as { RSMA: { toast: (o: { text: string; tone: string }) => void } }).RSMA.toast({ text, tone });
+  if (FLAGMAN) {
+    (window as unknown as { RSMA: { toast: (o: { text: string; tone: string }) => void } }).RSMA.toast({ text, tone });
+    return;
+  }
+  // The website's own toast: same markup as the kit's, with the website's class names.
+  let box = document.querySelector(".s-toasts");
+  if (!box) {
+    box = document.createElement("div");
+    box.className = "s-toasts";
+    box.setAttribute("role", "status");
+    box.setAttribute("aria-live", "polite");
+    document.body.appendChild(box);
+  }
+  const t = document.createElement("div");
+  t.className = `s-banner is-${tone}`;
+  t.textContent = text;
+  box.appendChild(t);
+  setTimeout(() => t.remove(), 4000);
 }
 
 interface DialogProps {
@@ -94,11 +112,11 @@ export function Dialog({ title, onClose, size, width, children, foot }: DialogPr
     };
   }, []);
   return (
-    <div className="r-backdrop">
-      <div className={`r-dialog${size ? ` r-dialog--${size}` : ""}`} style={width ? ({ "--w": `${width}px` } as React.CSSProperties) : undefined} role="dialog" aria-modal="true" aria-label={title} ref={box}>
-        <div className="r-header">{title}</div>
-        <div className="r-dialog__body">{children}</div>
-        <div className="r-dialog__foot">{foot}</div>
+    <div className={`${PFX}-backdrop`}>
+      <div className={`${PFX}-dialog${size ? ` ${PFX}-dialog--${size}` : ""}`} style={width ? ({ "--w": `${width}px` } as React.CSSProperties) : undefined} role="dialog" aria-modal="true" aria-label={title} ref={box}>
+        <div className={`${PFX}-header`}>{title}</div>
+        <div className={`${PFX}-dialog__body`}>{children}</div>
+        <div className={`${PFX}-dialog__foot`}>{foot}</div>
       </div>
     </div>
   );

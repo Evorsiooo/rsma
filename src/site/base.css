@@ -1,0 +1,294 @@
+/* RSMA website: base parts. Copy of the Flagman kit rules the website uses, renamed s-* / --sk-* so the two looks cannot affect each other.
+   Loaded only on website pages (see main.tsx). Generated once from src/kit; edit freely, it is the website's own file now. */
+/* ---- from kit/tokens.css ---- */
+/* RSMA UI: tokens. One value per role. Change here to restyle everything. */
+body.is-site{
+  /* colour roles */
+  --sk-chrome:#313b3f;      /* window / module background */
+  --sk-panel:#0a0b0b;       /* every dark content area */
+  --sk-edge:#0c1112;        /* hairline around dark wells */
+  --sk-text:#f0f0e8;
+  --sk-text-dim:#8d9396;
+  --sk-yellow:#e8d44d; --sk-green:#3ee05a; --sk-red:#e63a2e; --sk-magenta:#d060e0; --sk-teal:#3fd0b0;
+  --sk-selected:#4d3513;    /* selected table row */
+  --sk-key:#1d1f20;         /* flat action cell */
+  --sk-key-hover:#2a2d2e;
+  --sk-key-disabled:#65696b;
+  --sk-lcd-bg:#010302; --sk-lcd-on:#3ee05a; --sk-lcd-off:#071a0a; --sk-lcd-ghost:#171a18;
+  --sk-ink:#2c3033;         /* dark text on grey bevel parts */
+  /* bevel (raised grey parts: header, button) */
+  --sk-bevel-hi:#e4e6e8; --sk-bevel-lo:#55595d; --sk-bevel-line:#1c1f21;
+  --sk-btn-hi:#cfcfd0; --sk-btn-lo:#55585a; --sk-btn-top:#a9a9aa; --sk-btn-bot:#8d8d8e; --sk-btn-down:#858586;
+  /* type */
+  --sk-font-pixel:'PerfectDOSVGA','Lucida Console',monospace; /* design size 16px, use 16 only */
+  --sk-font-label:Arial,Helvetica,sans-serif;
+  --sk-size-pixel:16px; --sk-line-pixel:18px; --sk-size-label:10px;
+  /* size */
+  --sk-gap:4px; --sk-header-h:22px; --sk-btn-h:30px; --sk-btn-adv-h:42px; --sk-toggle:38px;
+  /* motion: pixel feel = few discrete steps, short */
+  --sk-t-press:0ms; --sk-t-release:80ms; --sk-t-flip:120ms;
+}
+
+/* ---- from kit/base.css ---- */
+/* RSMA UI: layout primitives. Compose these; do not write per-screen CSS. */
+.s-stack{display:flex;flex-direction:column;gap:var(--sk-gap);min-width:0}
+.s-row{display:flex;gap:var(--sk-gap);min-width:0}
+.s-grid{display:grid;gap:var(--sk-gap);grid-template-columns:repeat(var(--cols,2),minmax(0,1fr))}   /* --cols: 2,3,4 */
+.s-fill{flex:1 1 0;min-width:0}          /* take remaining space */
+.s-grow{flex:1 0 auto;min-width:0}         /* grow but never shrink below content */
+.s-fixed{flex:0 0 auto}                   /* keep own width */
+.s-pad{padding:var(--sk-gap)}
+.s-window{background:var(--sk-chrome);color:var(--sk-text);box-sizing:border-box}
+
+/* ---- from kit/components.css ---- */
+/* RSMA UI: components. Naming: r-<part>, r-<part>__<slot>, r-<part>--<variant>, state classes is-*. */
+
+/* ---- r-header: the grey raised title strip. One per panel/module. ---- */
+.s-header{flex-shrink:0;height:var(--sk-header-h);box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding-top:4px;
+  font:400 var(--sk-size-pixel)/1 var(--sk-font-pixel);letter-spacing:0;text-transform:uppercase;white-space:nowrap;overflow:hidden;color:var(--sk-ink);
+  border:1px solid var(--sk-bevel-line);box-shadow:inset 3px 3px 0 var(--sk-bevel-hi),inset -3px -3px 0 var(--sk-bevel-lo);
+  background:linear-gradient(#9a9da2 0,#999ca1 3px,#8c8f94 4px,#adb0b5 5px,#b6babb 9px,#b4b8b9 14px,#a9aaac 15px,#97989a 19px,#9c9d9f 21px)}
+
+/* ---- r-panel: header + dark body. Slots: r-header, then any body part (r-log, r-table, r-grid of r-cell...) ---- */
+.s-panel{display:flex;flex-direction:column;background:var(--sk-panel);overflow:hidden;box-sizing:border-box;min-width:0}
+
+/* ---- r-module: header + chrome well (for clocks/lamps/toggles). Slots: r-header, r-module__well ---- */
+.s-module{position:relative;display:flex;flex-direction:column;min-width:0;flex-shrink:0}
+.s-module__well{flex-grow:1;background:var(--sk-chrome);padding:5px 6px;display:flex;box-sizing:border-box}
+.s-module__well>*{flex-grow:1}
+.s-module__well--bare{padding:0 4px;align-items:center;gap:6px}  /* controls directly in the well */
+.s-module__well--bare>*{flex-grow:0}
+
+/* ---- r-lcd: black display for seven-segment digits (see rsma-ui.js RSMA.lcd) ---- */
+.s-lcd{background:var(--sk-lcd-bg);border:1px solid var(--sk-edge);box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.s-lcd--stack{flex-direction:column;justify-content:space-evenly}
+.s-blank{background:var(--sk-panel);border:1px solid var(--sk-edge);box-sizing:border-box}   /* empty display slot */
+
+/* ---- r-btn: bevelled grey push button. Variants: --advance (tall, inner frame). States: :active, is-on (latched). ---- */
+.s-btn{font:400 var(--sk-size-pixel)/1 var(--sk-font-pixel);letter-spacing:.14em;text-transform:uppercase;color:#3d3f40;
+  background:linear-gradient(var(--sk-btn-top),var(--sk-btn-bot));border:2px solid;border-color:var(--sk-btn-hi) var(--sk-btn-lo) var(--sk-btn-lo) var(--sk-btn-hi);
+  height:var(--sk-btn-h);padding:3px 4px 0;border-radius:0;cursor:pointer;box-sizing:border-box;text-shadow:0 1px 0 #bdbdbd;white-space:nowrap;overflow:hidden}
+.s-btn--advance{height:var(--sk-btn-adv-h);padding:0;letter-spacing:.1em}
+.s-btn--advance>span{display:block;border:1px solid #7d7f80;margin:2px;line-height:34px;height:34px;box-sizing:border-box;overflow:hidden;white-space:nowrap}
+
+/* ---- r-cell: flat dark action key (steward actions). States: :hover, :active, is-disabled ---- */
+.s-cell{font:700 var(--sk-size-label) var(--sk-font-label);color:var(--sk-text);background:var(--sk-key);border:0;height:var(--sk-btn-h);cursor:pointer;letter-spacing:.02em;text-transform:uppercase;border-radius:0}
+.s-cell:hover{background:var(--sk-key-hover)}
+.s-cell.is-disabled{color:var(--sk-key-disabled);cursor:default}
+.s-cell.is-disabled:hover{background:var(--sk-key)}
+
+/* ---- r-toggle: round silver switch with red half-dome. State: aria-pressed true/false. Variant: --grille ---- */
+.s-toggle{width:var(--sk-toggle);height:var(--sk-toggle);border-radius:50%;border:2px solid #3b3f41;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;
+  background:radial-gradient(circle at 50% 30%,#e4e4e4,#9a9a9a 60%,#6d6d6d)}
+.s-toggle>i{display:block;width:22px;height:22px;border-radius:50%;border:1px solid #444;box-sizing:content-box;
+  background:linear-gradient(#a8a8a8 0 25%,#7d1d30 25% 75%,#a8a8a8 75%);background-size:100% 200%;background-position:0 0}
+.s-toggle[aria-pressed="false"]>i{background-position:0 100%}
+.s-toggle--grille>i{background:repeating-linear-gradient(#7d7f80 0 2px,#b0b0b0 2px 4px);border-radius:2px}
+.s-toggle__label{font:700 var(--sk-size-label)/11px var(--sk-font-label);color:var(--sk-text);text-transform:uppercase;letter-spacing:.02em;text-align:center;white-space:nowrap}
+.s-toggle-group{display:flex;flex-direction:column;align-items:center}   /* label / r-toggle / label */
+
+/* ---- r-lamp: flat status lamp. Variants none. States: is-on (default), is-off. No glow. ---- */
+.s-lamp{height:20px;background:var(--sk-green);color:var(--sk-panel);border:1px solid var(--sk-edge);font:700 var(--sk-size-label) var(--sk-font-label);display:flex;align-items:center;justify-content:center;letter-spacing:.02em;box-sizing:border-box}
+.s-lamp.is-off{background:#12301a;color:#12301a}
+
+/* ---- r-plate: big status word on black ("RUNNING") ---- */
+.s-plate{background:#1b1b1b;border:1px solid #0a0a0a;color:var(--sk-text);font:700 24px Verdana,Arial,Helvetica,sans-serif;letter-spacing:.02em;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+
+/* ---- r-section: caption with outer-tick bracket line ("FLAGS") ---- */
+.s-section{display:flex;align-items:flex-end;gap:4px;color:var(--sk-text);font:700 var(--sk-size-label) var(--sk-font-label);letter-spacing:.04em;text-transform:uppercase;margin:6px 0 3px}
+.s-section::before,.s-section::after{content:'';flex:1;height:5px;border-top:1px solid var(--sk-text-dim);margin-bottom:5px}
+.s-section::before{border-left:1px solid var(--sk-text-dim)} .s-section::after{border-right:1px solid var(--sk-text-dim)}
+.s-section>span{line-height:12px}
+
+/* ---- r-field: text input ---- */
+.s-field{background:var(--sk-panel);color:var(--sk-text);border:2px solid;border-color:#000 #4f585b #4f585b #000;height:24px;font:400 var(--sk-size-pixel) var(--sk-font-pixel);padding:0 6px;box-sizing:border-box;border-radius:0}
+
+/* ---- r-log: scrolling pixel-text list. Slot: r-log__line. Colour a line with is-yellow / is-green / is-red / is-magenta ---- */
+.s-log{flex-grow:1;overflow:hidden;padding:2px 6px;font:400 var(--sk-size-pixel)/var(--sk-line-pixel) var(--sk-font-pixel);background:var(--sk-panel);color:var(--sk-text);white-space:nowrap}
+.s-log__line.is-yellow,.s-log.is-yellow{color:var(--sk-yellow)} .is-green{color:var(--sk-green)} .is-red{color:var(--sk-red)} .is-magenta{color:var(--sk-magenta)}
+.s-log--title{flex-grow:0;text-align:center;height:24px;line-height:18px}
+
+/* ---- r-table: timing table, fixed layout. th/td right-aligned; .is-left for text columns; tr.is-selected ---- */
+.s-table{border-collapse:collapse;width:100%;table-layout:fixed;font:400 var(--sk-size-pixel) var(--sk-font-pixel);color:var(--sk-text)}
+.s-table th,.s-table td{box-sizing:border-box;padding:0 6px;text-align:right;white-space:nowrap}
+.s-table th{height:20px;font-weight:400}
+.s-table td{height:19px}
+.s-table .is-left{text-align:left}
+.s-table tr.is-selected{background:var(--sk-selected)}
+
+/* ---- r-text: any other pixel-font text (status line, map labels) ---- */
+.s-text{font:400 var(--sk-size-pixel)/var(--sk-line-pixel) var(--sk-font-pixel);color:var(--sk-text)}
+.s-text--dim{color:var(--sk-text-dim)}
+.s-menubar{height:24px;background:#f6f6f6;color:#111;font:12px Arial,Helvetica,sans-serif;display:flex;align-items:center;gap:18px;padding:0 10px;border-bottom:1px solid #c9c9c9}
+
+/* focus ring (keyboard only) */
+.s-btn:focus-visible,.s-cell:focus-visible,.s-toggle:focus-visible,.s-field:focus-visible{outline:2px solid var(--sk-teal);outline-offset:1px}
+
+/* ---- from kit/parts.css ---- */
+/* RSMA UI: parts added later (radio, forms, auth, loading, steward, team, admin).
+   Built only from the original tokens, the r-header bevel, r-btn / r-cell keys and dark wells. Nothing here changes an original part. */
+
+/* tokens for the added parts (the original tokens.css is unchanged) */
+:root{--sk-well-lo:#4f585b; --sk-backdrop:rgba(0,0,0,.7); --sk-field-h:24px;}
+
+/* shared: sunken dark well edge (same edge as r-field) */
+.s-well{background:var(--sk-panel);border:2px solid;border-color:#000 var(--sk-well-lo) var(--sk-well-lo) #000;box-sizing:border-box}
+
+/* ---- variants of existing parts ---- */
+.s-lamp--fixed{width:25px;flex:none}   /* the original lamp size: 25 x 20 */
+.s-lamp--red{background:var(--sk-red)} .s-lamp--yellow{background:var(--sk-yellow)}
+.s-lamp--red.is-off,.s-lamp--yellow.is-off{background:#2a1a18;color:#2a1a18}
+.s-plate.is-green{color:var(--sk-green)} .s-plate.is-yellow{color:var(--sk-yellow)} .s-plate.is-red{color:var(--sk-red)} .s-plate.is-magenta{color:var(--sk-magenta)}
+.s-plate--xl{font-size:48px;height:80px}
+.s-log--wrap{white-space:normal;overflow:auto;word-break:break-word}
+.s-log__line.is-dim{color:var(--sk-text-dim)}
+.s-log__line.is-ok::before{content:'OK   ';color:var(--sk-green)} .s-log__line.is-wait::before{content:'...  ';color:var(--sk-yellow)} .s-log__line.is-fail::before{content:'ERR  ';color:var(--sk-red)}
+.s-btn--ptt{height:56px;letter-spacing:.14em;font-size:calc(var(--sk-size-pixel)*2);padding-top:6px}
+.s-btn.is-tx{color:var(--sk-red)}
+.s-btn.is-disabled,.s-btn:disabled{color:var(--sk-key-disabled);cursor:default;text-shadow:none}
+.s-cell:disabled{color:var(--sk-key-disabled);cursor:default}
+.s-cell--red{color:var(--sk-red)}
+.s-cell--wide{padding:0 8px}
+
+/* ---- r-readout: black value box (stepper values, pit times, counts) ---- */
+.s-readout{min-width:56px;height:var(--sk-btn-h);padding:3px 6px 0;display:flex;align-items:center;justify-content:center;font:400 var(--sk-size-pixel)/1 var(--sk-font-pixel);color:var(--sk-text);background:var(--sk-panel);border:1px solid var(--sk-edge);box-sizing:border-box;white-space:nowrap}
+.s-readout.is-red{color:var(--sk-red)} .s-readout.is-yellow{color:var(--sk-yellow)} .s-readout.is-green{color:var(--sk-green)}
+.s-stepper{display:flex;gap:var(--sk-gap);align-items:stretch}
+.s-stepper .s-cell{width:30px;padding:0;font-size:16px;font-family:var(--sk-font-pixel);font-weight:400}
+
+/* ---- r-label / r-form-field: Arial 10px caption above a field ---- */
+.s-label{font:700 var(--sk-size-label)/12px var(--sk-font-label);color:var(--sk-text);text-transform:uppercase;letter-spacing:.04em}
+.s-form-field{display:flex;flex-direction:column;gap:var(--sk-gap);min-width:0}
+.s-form-field>.s-label.is-req::after{content:' *';color:var(--sk-red)}
+.s-form-field__hint{font:700 var(--sk-size-label)/12px var(--sk-font-label);letter-spacing:.04em;text-transform:uppercase;color:var(--sk-text-dim)}
+.s-form-field__error{font:700 var(--sk-size-label)/12px var(--sk-font-label);letter-spacing:.04em;text-transform:uppercase;color:var(--sk-red)}
+.s-form-field__error::before{content:'! '}
+.s-field{width:100%}
+.s-field::placeholder{color:var(--sk-text-dim)}
+.s-field.is-invalid{border-color:#000 var(--sk-red) var(--sk-red) #000}
+.s-field:disabled{color:var(--sk-key-disabled)}
+.s-select{display:block;position:relative}
+.s-select>select{appearance:none;-webkit-appearance:none;width:100%;height:var(--sk-field-h);padding:3px 24px 0 6px;font:400 var(--sk-size-pixel) var(--sk-font-pixel);color:var(--sk-text);background:var(--sk-panel);border:2px solid;border-color:#000 var(--sk-well-lo) var(--sk-well-lo) #000;border-radius:0;box-sizing:border-box}
+.s-select::after{content:'';position:absolute;right:8px;top:9px;border:4px solid transparent;border-top:6px solid var(--sk-text)}
+.s-select>select:focus-visible{outline:2px solid var(--sk-teal);outline-offset:1px}
+.s-check{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font:400 var(--sk-size-pixel)/1 var(--sk-font-pixel);color:var(--sk-text);padding-top:2px}
+.s-check>input{appearance:none;-webkit-appearance:none;flex:none;width:16px;height:16px;margin:-2px 0 0;background:var(--sk-panel);border:2px solid;border-color:#000 var(--sk-well-lo) var(--sk-well-lo) #000;border-radius:0;position:relative;box-sizing:border-box}
+.s-check>input:checked::after{content:'';position:absolute;left:3px;top:0;width:4px;height:8px;border:solid var(--sk-green);border-width:0 2px 2px 0;transform:rotate(40deg)}
+.s-check>input:focus-visible{outline:2px solid var(--sk-teal);outline-offset:1px}
+.s-check>input:disabled{opacity:.4}
+.s-slider{appearance:none;-webkit-appearance:none;width:100%;height:24px;margin:0;background:transparent;cursor:pointer}
+.s-slider::-webkit-slider-runnable-track{height:8px;background:var(--sk-panel);border:2px solid;border-color:#000 var(--sk-well-lo) var(--sk-well-lo) #000}
+.s-slider::-moz-range-track{height:8px;background:var(--sk-panel);border:2px solid;border-color:#000 var(--sk-well-lo) var(--sk-well-lo) #000}
+.s-slider::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:20px;margin-top:-8px;border:2px solid;border-color:var(--sk-btn-hi) var(--sk-btn-lo) var(--sk-btn-lo) var(--sk-btn-hi);background:linear-gradient(var(--sk-btn-top),var(--sk-btn-bot));border-radius:0}
+.s-slider::-moz-range-thumb{width:8px;height:16px;border:2px solid;border-color:var(--sk-btn-hi) var(--sk-btn-lo) var(--sk-btn-lo) var(--sk-btn-hi);background:linear-gradient(var(--sk-btn-top),var(--sk-btn-bot));border-radius:0}
+.s-slider:focus-visible{outline:2px solid var(--sk-teal);outline-offset:1px}
+
+/* ---- r-meter / r-progress: LCD segments in a black well. --level or --value 0..1 ---- */
+.s-meter,.s-progress{--level:0;position:relative;height:18px;min-width:80px;flex:1;background:var(--sk-panel);border:1px solid var(--sk-edge);box-sizing:border-box}
+.s-meter::before,.s-progress::before{content:'';position:absolute;inset:2px;background:repeating-linear-gradient(90deg,var(--sk-lcd-off) 0 6px,transparent 6px 8px)}
+.s-meter::after,.s-progress::after{content:'';position:absolute;top:2px;bottom:2px;left:2px;right:2px;clip-path:inset(0 calc(100% - var(--level)*100%) 0 0);
+  background:repeating-linear-gradient(90deg,transparent 0 6px,var(--sk-panel) 6px 8px),linear-gradient(90deg,var(--sk-green) 0 70%,var(--sk-yellow) 70% 90%,var(--sk-red) 90%)}
+.s-progress{--level:var(--value,0);flex:none;width:100%}
+.s-progress::after{background:repeating-linear-gradient(90deg,transparent 0 6px,var(--sk-panel) 6px 8px),var(--sk-green)}
+.s-progress.is-wait::after{animation:r-bar 900ms steps(8,end) infinite;clip-path:inset(0 70% 0 0)}
+@keyframes r-bar{from{transform:translateX(0)}to{transform:translateX(calc(100% + 2px))}}
+
+/* ---- r-banner: dark strip with a coloured left edge (notices, track state, errors) ---- */
+.s-banner{--tone:var(--sk-yellow);display:flex;align-items:center;gap:8px;padding:6px 8px 3px;font:400 var(--sk-size-pixel)/var(--sk-line-pixel) var(--sk-font-pixel);color:var(--sk-text);background:var(--sk-panel);border:1px solid var(--sk-edge);border-left:4px solid var(--tone);box-sizing:border-box}
+.s-banner.is-green{--tone:var(--sk-green)} .s-banner.is-red{--tone:var(--sk-red)} .s-banner.is-teal{--tone:var(--sk-teal)}
+.s-banner>.s-cell,.s-banner>.s-btn{margin:-3px 0 0 auto;flex:none}
+.s-banner .s-tone{color:var(--tone)}
+
+/* ---- r-tag / r-count / r-avatar / r-user ---- */
+.s-tag{--tag:var(--sk-text-dim);display:inline-flex;align-items:center;height:16px;padding:1px 5px 0;font:700 var(--sk-size-label)/1 var(--sk-font-label);letter-spacing:.04em;text-transform:uppercase;color:var(--tag);background:var(--sk-key);border:1px solid var(--tag);box-sizing:border-box;white-space:nowrap}
+.s-tag.is-green{--tag:var(--sk-green)} .s-tag.is-yellow{--tag:var(--sk-yellow)} .s-tag.is-red{--tag:var(--sk-red)} .s-tag.is-magenta{--tag:var(--sk-magenta)} .s-tag.is-teal{--tag:var(--sk-teal)} .s-tag.is-white{--tag:var(--sk-text)}
+.s-count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:16px;padding:2px 4px 0;font:400 var(--sk-size-pixel)/1 var(--sk-font-pixel);color:var(--sk-panel);background:var(--sk-yellow);box-sizing:border-box}
+.s-avatar{flex:none;width:22px;height:22px;display:flex;align-items:center;justify-content:center;padding-top:3px;font:400 var(--sk-size-pixel)/1 var(--sk-font-pixel);color:var(--sk-text);background:var(--sk-panel);border:1px solid var(--sk-edge);box-sizing:border-box}
+.s-user{display:inline-flex;align-items:center;gap:var(--sk-gap);font:400 var(--sk-size-pixel)/1 var(--sk-font-pixel);color:var(--sk-text);padding-top:2px}
+
+/* ---- r-dialog: bevelled window for dialogs, sign-in, confirmations. Slots: r-header, r-dialog__body, r-dialog__foot ---- */
+.s-dialog{width:var(--w,380px);max-width:100%;display:flex;flex-direction:column;background:var(--sk-chrome);color:var(--sk-text);border:2px solid;border-color:var(--sk-bevel-hi) var(--sk-bevel-lo) var(--sk-bevel-lo) var(--sk-bevel-hi);box-shadow:0 0 0 1px #000,4px 4px 0 #000;box-sizing:border-box}
+.s-dialog__body{display:flex;flex-direction:column;gap:var(--sk-gap);padding:8px;background:var(--sk-panel);margin:var(--sk-gap) var(--sk-gap) 0;font:400 var(--sk-size-pixel)/var(--sk-line-pixel) var(--sk-font-pixel);min-height:0;overflow:auto}
+.s-dialog__body--center{align-items:center;text-align:center}
+.s-dialog__foot{display:flex;gap:var(--sk-gap);justify-content:flex-end;padding:var(--sk-gap)}
+.s-dialog__foot>*{min-width:96px}
+.s-dialog--s{--w:320px} .s-dialog--l{--w:640px}
+.s-backdrop{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--sk-backdrop)}
+.s-screen{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sk-gap);padding:16px;background:var(--sk-chrome);box-sizing:border-box}
+.s-toasts{position:fixed;right:8px;bottom:8px;z-index:300;display:flex;flex-direction:column;gap:var(--sk-gap);width:300px}
+.s-toasts .s-banner{box-shadow:3px 3px 0 #000}
+
+/* ---- r-boot: loading screen. plate, console lines, segment bar, version ---- */
+.s-boot{width:100%;max-width:420px;display:flex;flex-direction:column;gap:var(--sk-gap)}
+.s-boot .s-plate{height:56px;font-size:32px;letter-spacing:.2em}
+.s-boot__lines{min-height:84px}
+.s-boot__foot{display:flex;justify-content:space-between}
+.s-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sk-gap);padding:16px;text-align:center;font:400 var(--sk-size-pixel)/var(--sk-line-pixel) var(--sk-font-pixel);color:var(--sk-text-dim)}
+
+/* ---- r-topbar / r-statusbar: app frame ---- */
+.s-topbar{display:flex;align-items:center;gap:8px;height:30px;padding:0 var(--sk-gap);background:var(--sk-chrome);border-bottom:1px solid var(--sk-edge)}
+.s-topbar__end{margin-left:auto;display:flex;align-items:center;gap:var(--sk-gap)}
+.s-topbar .s-btn{height:24px;padding-top:2px}
+.s-statusbar{display:flex;align-items:center;gap:8px;height:20px;padding:2px 6px 0;background:var(--sk-panel);font:400 var(--sk-size-pixel)/1 var(--sk-font-pixel);color:var(--sk-text-dim)}
+.s-statusbar__end{margin-left:auto}
+
+/* ---- radio ---- */
+.s-transcript .s-log__line{padding:1px 0}
+.s-radiobar{display:flex;align-items:center;gap:8px}
+.s-radiobar .s-slider{width:110px;flex:none}
+
+/* ---- steward / team ---- */
+.s-queue{width:100%}
+.s-queue td .s-cell{height:19px;width:auto;padding:0 6px}
+.s-table td.is-wrap{white-space:normal}
+.s-table tr.is-out{color:var(--sk-text-dim)}
+.s-timeline{position:relative;height:24px}
+.s-timeline__window{position:absolute;top:2px;bottom:2px;left:var(--from,0%);width:var(--len,0%);background:repeating-linear-gradient(135deg,var(--sk-yellow) 0 4px,var(--sk-panel) 4px 8px)}
+.s-timeline__now{position:absolute;top:0;bottom:0;left:var(--at,0%);width:2px;background:var(--sk-green)}
+/* r-timeline__driver: endurance pit plan, one block per driver stint on the lane (with r-timeline--drivers) */
+.s-timeline--drivers{height:32px}
+.s-timeline__driver{--tone:var(--sk-green);position:absolute;top:0;bottom:0;left:var(--from,0%);width:var(--len,0%);box-sizing:border-box;border:1px solid var(--tone);color:var(--tone);background:var(--sk-panel);display:flex;align-items:flex-end;padding:0 4px 3px;overflow:hidden;white-space:nowrap;text-transform:uppercase;font:400 var(--sk-size-pixel)/1 var(--sk-font-pixel)}
+.s-timeline__driver.is-yellow{--tone:var(--sk-yellow)} .s-timeline__driver.is-teal{--tone:var(--sk-teal)} .s-timeline__driver.is-magenta{--tone:var(--sk-magenta)}
+.s-timeline--drivers .s-timeline__window{top:0;bottom:auto;height:10px;z-index:1}
+.s-timeline--drivers .s-timeline__now{z-index:2}
+.s-legend{display:flex;justify-content:space-between;font:700 var(--sk-size-label) var(--sk-font-label);text-transform:uppercase;letter-spacing:.04em;color:var(--sk-text-dim)}
+.s-popout{width:300px}
+
+/* ---- keyboard focus for new keys ---- */
+.s-cell:focus-visible,.s-btn--ptt:focus-visible{outline:2px solid var(--sk-teal);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){.s-progress.is-wait::after{animation:none}}
+
+/* ---- from kit/motion.css ---- */
+/* RSMA UI: motion. Pixel feel = instant press, short stepped release. No glow, no easing curves, no fades. */
+
+/* r-btn: pressed-in. Bevel inverts, face goes flat/darker, label drops 1px right+down. Latched with .is-on / aria-pressed="true" */
+.s-btn{transition:border-color var(--sk-t-release) steps(2,end),background-color var(--sk-t-release) steps(2,end),padding var(--sk-t-release) steps(2,end)}
+.s-btn:active,.s-btn.is-on,.s-btn[aria-pressed="true"]{
+  border-color:var(--sk-btn-lo) var(--sk-btn-hi) var(--sk-btn-hi) var(--sk-btn-lo);background:var(--sk-btn-down);padding:4px 3px 0 5px;text-shadow:none;transition-duration:var(--sk-t-press)}
+.s-btn--advance:active,.s-btn--advance.is-on,.s-btn--advance[aria-pressed="true"]{padding:0}
+.s-btn--advance:active>span,.s-btn--advance.is-on>span,.s-btn--advance[aria-pressed="true"]>span{border-color:#a4a6a7;margin:3px 1px 1px 3px}
+.s-btn--advance>span{transition:margin var(--sk-t-release) steps(2,end),border-color var(--sk-t-release) steps(2,end)}
+
+/* r-cell: flat key sinks to black with a 1px inset edge, label drops 1px */
+.s-cell{transition:background-color var(--sk-t-release) steps(2,end),box-shadow var(--sk-t-release) steps(2,end),padding var(--sk-t-release) steps(2,end)}
+.s-cell:active:not(.is-disabled),.s-cell.is-on{background:var(--sk-panel);box-shadow:inset 1px 1px 0 #000,inset -1px -1px 0 #4f585b;padding:2px 0 0 2px;transition-duration:var(--sk-t-press)}
+
+/* r-toggle: dome flips mechanically in 3 steps; ring presses in on :active */
+.s-toggle>i{transition:background-position var(--sk-t-flip) steps(3,end),transform var(--sk-t-release) steps(2,end)}
+.s-toggle:active{border-color:#1c1f21 #6d7174 #6d7174 #1c1f21}
+.s-toggle:active>i{transform:translate(1px,1px)}
+
+/* r-log: a freshly added line flashes once (apply .is-new to the newest line) */
+@keyframes r-new-line{0%,66%{background:#1d2a20}100%{background:transparent}}
+.s-log__line.is-new{animation:r-new-line 450ms steps(1,end) 1}
+
+/* r-lamp: state changes are instant. Optional alarm blink, hard on/off, 1Hz */
+@keyframes r-blink{0%,49%{opacity:1}50%,100%{opacity:.25}}
+.s-lamp.is-blink{animation:r-blink 1s steps(1,end) infinite}
+
+/* Everything else is deliberately NOT animated: header, panel, module, plate, section, field, table (incl. selected row), LCD digits, text. */
+
+@media (prefers-reduced-motion:reduce){
+  .s-btn,.s-btn--advance>span,.s-cell,.s-toggle>i{transition:none}
+  .s-log__line.is-new,.s-lamp.is-blink{animation:none}
+}

@@ -96,7 +96,7 @@ export function StewardPage() {
             <div>You are not a steward of this race.</div>
           </div>
           <div className="r-dialog__foot">
-            <button className="r-btn" onClick={() => nav("/")}>Home</button>
+            <button className="r-btn" onClick={() => location.assign("/")}>Home</button>
             <button
               className="r-btn"
               onClick={async () => {

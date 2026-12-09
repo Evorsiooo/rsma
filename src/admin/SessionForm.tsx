@@ -50,14 +50,14 @@ export function SessionForm({ race, session, onDone, onClose }: { race: AdminRac
       onClose={onClose}
       foot={
         <>
-          <button className="r-btn" onClick={onClose}>Cancel</button>
-          <button className="r-btn pri" disabled={!ok} onClick={save}>Save</button>
+          <button className="s-btn" onClick={onClose}>Cancel</button>
+          <button className="s-btn pri" disabled={!ok} onClick={save}>Save</button>
         </>
       }
     >
-      <div className="r-form-field">
-        <span className="r-label">Type</span>
-        <div className="r-select">
+      <div className="s-form-field">
+        <span className="s-label">Type</span>
+        <div className="s-select">
           <select aria-label="Type" value={type} onChange={(e) => setType(e.target.value as SessionType)}>
             <option value="practice">Practice</option>
             <option value="timed">Time trial</option>
@@ -66,29 +66,29 @@ export function SessionForm({ race, session, onDone, onClose }: { race: AdminRac
         </div>
       </div>
       {type === "practice" && teamsAllowed === true && (
-        <label className="r-check">
+        <label className="s-check">
           <input type="checkbox" checked={selfTimed} onChange={(e) => setSelfTimed(e.target.checked)} />
           <span>Self-timed by teams</span>
         </label>
       )}
-      <div className="r-form-field">
-        <span className="r-label">Name</span>
-        <input className="r-field" aria-label="Name" maxLength={60} placeholder={session ? session.name : "Automatic"} value={name} onChange={(e) => setName(e.target.value)} />
+      <div className="s-form-field">
+        <span className="s-label">Name</span>
+        <input className="s-field" aria-label="Name" maxLength={60} placeholder={session ? session.name : "Automatic"} value={name} onChange={(e) => setName(e.target.value)} />
       </div>
-      <div className="r-row">
-        <div className="r-form-field r-fill">
-          <span className="r-label">Start</span>
-          <input className="r-field" style={{ colorScheme: "dark" }} type="datetime-local" aria-label="Start" value={start} onChange={(e) => setStart(e.target.value)} />
+      <div className="s-row">
+        <div className="s-form-field s-fill">
+          <span className="s-label">Start</span>
+          <input className="s-field" style={{ colorScheme: "dark" }} type="datetime-local" aria-label="Start" value={start} onChange={(e) => setStart(e.target.value)} />
         </div>
-        <div className="r-form-field r-fill">
-          <span className="r-label">End</span>
-          <input className="r-field" style={{ colorScheme: "dark" }} type="datetime-local" aria-label="End" value={end} onChange={(e) => setEnd(e.target.value)} />
+        <div className="s-form-field s-fill">
+          <span className="s-label">End</span>
+          <input className="s-field" style={{ colorScheme: "dark" }} type="datetime-local" aria-label="End" value={end} onChange={(e) => setEnd(e.target.value)} />
         </div>
       </div>
       {type === "race" && session && (
-        <div className="r-form-field">
-          <span className="r-label">Starting grid from</span>
-          <div className="r-select">
+        <div className="s-form-field">
+          <span className="s-label">Starting grid from</span>
+          <div className="s-select">
             <select aria-label="Starting grid from" value={grid} onChange={(e) => setGrid(e.target.value)}>
               <option value="auto">Automatic (latest time trial before this race)</option>
               <option value="none">No starting grid</option>
@@ -99,15 +99,15 @@ export function SessionForm({ race, session, onDone, onClose }: { race: AdminRac
       )}
       {type !== "practice" && (
         <>
-          <label className="r-check">
+          <label className="s-check">
             <input type="checkbox" checked={champ} onChange={(e) => setChamp(e.target.checked)} />
             <span>Championship event</span>
           </label>
           {champ && (
-            <div className="r-row">
-              <div className="r-form-field r-fill">
-                <span className="r-label">Points by</span>
-                <div className="r-select">
+            <div className="s-row">
+              <div className="s-form-field s-fill">
+                <span className="s-label">Points by</span>
+                <div className="s-select">
                   <select aria-label="Points by" value={scoring} onChange={(e) => setScoring(e.target.value as "position" | "window")}>
                     <option value="position">Finishing order</option>
                     <option value="window">Time windows</option>
@@ -115,12 +115,12 @@ export function SessionForm({ race, session, onDone, onClose }: { race: AdminRac
                 </div>
               </div>
               {scoring === "window" && (
-                <div className="r-form-field" style={{ width: 130 }}>
-                  <span className="r-label">Window (s)</span>
-                  <input className="r-field" inputMode="decimal" aria-label="Window in seconds" placeholder="Default" value={win} onChange={(e) => setWin(e.target.value)} />
+                <div className="s-form-field" style={{ width: 130 }}>
+                  <span className="s-label">Window (s)</span>
+                  <input className="s-field" inputMode="decimal" aria-label="Window in seconds" placeholder="Default" value={win} onChange={(e) => setWin(e.target.value)} />
                 </div>
               )}
-              <label className="r-check" style={{ alignSelf: "flex-end", minHeight: 24 }}>
+              <label className="s-check" style={{ alignSelf: "flex-end", minHeight: 24 }}>
                 <input type="checkbox" checked={half} onChange={(e) => setHalf(e.target.checked)} />
                 <span>Half points</span>
               </label>
