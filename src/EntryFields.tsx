@@ -14,8 +14,6 @@ export interface CarForm {
   insured: boolean;
   drives: boolean;
   drivers: string[];
-  /** Registered entries only: which co-drivers have paid the owner (by lower-case username). */
-  paid?: Record<string, boolean>;
 }
 export const EMPTY_FORM: CarForm = { car: "", other: false, otherName: "", insured: false, drives: true, drivers: [] };
 
@@ -122,7 +120,6 @@ export function EntryFields({ v, f, set }: { v: OwnersView; f: CarForm; set: (f:
         {f.drivers.map((d) => (
           <div key={d} className="bar">
             <span>{d}</span>
-            {f.paid && <label className="plain"><input type="checkbox" checked={!!f.paid[d.toLowerCase()]} onChange={(e) => set({ ...f, paid: { ...f.paid, [d.toLowerCase()]: e.target.checked } })} /> Paid</label>}
             <button className="btn sm red" onClick={() => set({ ...f, drivers: f.drivers.filter((x) => x !== d) })}>Remove</button>
           </div>
         ))}
@@ -151,7 +148,6 @@ export function formOfCar(c: OwnerCarView): CarForm {
     insured: c.insured,
     drives: c.drives,
     drivers: c.drivers.map((d) => d.username),
-    paid: Object.fromEntries(c.drivers.map((d) => [d.username.toLowerCase(), d.paid])),
   };
 }
 
@@ -162,8 +158,7 @@ export function formChanged(v: OwnersView, c: OwnerCarView, f: CarForm): boolean
   const e = formToEntry(v, f).entry;
   return (
     e.car !== c.car || e.other === c.counts || e.insured !== c.insured || e.drives !== c.drives ||
-    f.drivers.length !== c.drivers.length || f.drivers.some((d) => !c.drivers.some((x) => same(x.username, d))) ||
-    c.drivers.some((d) => !!f.paid?.[d.username.toLowerCase()] !== d.paid)
+    f.drivers.length !== c.drivers.length || f.drivers.some((d) => !c.drivers.some((x) => same(x.username, d)))
   );
 }
 
@@ -186,13 +181,6 @@ export async function saveEntry(v: OwnersView, c: OwnerCarView, f: CarForm): Pro
   if (Object.keys(p).length > 0) {
     const r = await ownersApi.patch(c.id, p);
     if (!r.ok) return fail(r.error);
-  }
-  for (const d of c.drivers) {
-    const now = f.drivers.some((n) => same(n, d.username)) ? !!f.paid?.[d.username.toLowerCase()] : d.paid;
-    if (now !== d.paid) {
-      const r = await ownersApi.paid(c.id, d.id, now);
-      if (!r.ok) return fail(r.error);
-    }
   }
   window.dispatchEvent(new Event("entries-changed"));
   return true;

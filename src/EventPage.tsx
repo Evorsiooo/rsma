@@ -162,6 +162,11 @@ export function EventPage() {
 /** Registration windows, choice deadlines and the sessions with what each needs from the viewer, all in one table. */
 function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots: string[]; mine: { sessionId: string; root: string }[]; views: Record<string, RegistrationView> }) {
   const nameOf = (sid: string) => race.sessions.find((s) => s.id === sid)?.name ?? "";
+  // Where cars outside the classes are taken, cars in a class are seated first.
+  const [otherCars, setOtherCars] = useState(false);
+  useEffect(() => {
+    if (race.carsAsked) ownersApi.get(race.id).then((x) => setOtherCars(x.settings.otherCars), () => {});
+  }, [race.id, race.carsAsked]);
   const rows: { key: string; item: ReactNode; what: ReactNode; at: string }[] = [];
   for (const root of roots) {
     const rv = views[root];
@@ -228,7 +233,7 @@ function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots
         const rv = views[root];
         const s = rv.settings!;
         if (rv.phase === "upcoming") return null;
-        const full = rv.phase === "open" ? fullNotice(rv.counts.driver, s.endurance ? "car" : "driver", { ownReserved: rv.teams.some((t) => t.factory), team: rv.teams.length > 0 }) : null;
+        const full = rv.phase === "open" ? fullNotice(rv.counts.driver, s.endurance ? "car" : "driver", { ownReserved: rv.teams.some((t) => t.factory), team: rv.teams.length > 0, classFirst: otherCars }) : null;
         const lines = REG_KINDS.filter((k) => rv.counts[k].spots > 0 && rv.counts[k].spots < UNLIMITED_SPOTS && (k === "driver" || groupTeams(rv)));
         if (lines.length === 0 && !full && !(s.factoryReserved > 0 && groupTeams(rv))) return null;
         return (
