@@ -56,7 +56,15 @@ export interface AudioSettingsDialogProps {
   onTestBeeps?: () => void;
 }
 
-export function AudioSettingsDialog({
+export function AudioSettingsDialog(props: AudioSettingsDialogProps) {
+  return (
+    <Dialog title="Audio" size="s" onClose={props.onClose} foot={<button className="r-btn" onClick={props.onClose}>Close</button>}>
+      <AudioSettingsBody {...props} />
+    </Dialog>
+  );
+}
+
+export function AudioSettingsBody({
   aiAllowed = true,
   onClose,
   audioOn,
@@ -77,7 +85,6 @@ export function AudioSettingsDialog({
   onTestBeeps,
 }: AudioSettingsDialogProps) {
   return (
-    <Dialog title="Audio" size="s" onClose={onClose} foot={<button className="r-btn" onClick={onClose}>Close</button>}>
       <div className="r-stack" style={{ padding: 4 }}>
         <div className="r-form-field">
           <span className="r-label">Status</span>
@@ -202,7 +209,6 @@ export function AudioSettingsDialog({
           </button>
         </div>
       </div>
-    </Dialog>
   );
 }
 

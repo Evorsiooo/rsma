@@ -190,7 +190,7 @@ app.post("/api/sessions/:id/cmd", async (c) => {
   const cmd = await c.req.json().catch(() => null);
   if (!cmd || typeof cmd.type !== "string") return c.json({ error: "invalid" }, 400);
   // Team commands only come through the team routes; self-timed sessions have no steward Go or Stop.
-  if (["teamGo", "teamFinish", "teamMove", "teamNote", "teamNoteDel", "syncReg", "ask", "answer", "driverRadio", "planAdd", "planDel", "zoneReport", "zoneWithdraw"].includes(cmd.type)) return c.json({ error: "invalid" }, 400);
+  if (["teamGo", "teamFinish", "teamMove", "teamNote", "teamNoteDel", "syncReg", "ask", "answer", "driverRadio", "driverDnf", "planAdd", "planDel", "zoneReport", "zoneWithdraw"].includes(cmd.type)) return c.json({ error: "invalid" }, 400);
   if (info.session.selfTimed && (cmd.type === "go" || cmd.type === "finish" || cmd.type === "queueAgain")) return c.json({ error: "self_timed" }, 409);
   // Races are run differently for now: no live timing.
   if (info.session.type === "race" && RACE_TIMING_CMDS.includes(cmd.type)) return c.json({ error: "race_timing_off" }, 409);
@@ -346,7 +346,7 @@ async function driverSession(c: Context<{ Bindings: Env }>) {
   const info = await loadSession(c.env.DB, id);
   if (!info) return { error: c.json({ error: "not_found" }, 404) };
   if (info.race.ended) return { error: c.json({ error: "race_ended" }, 409) };
-  return { me, id };
+  return { me, id, info };
 }
 
 app.post("/api/sessions/:id/driver/answer", async (c) => {
@@ -363,6 +363,13 @@ app.post("/api/sessions/:id/driver/radio", async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as { text?: unknown };
   const cmd = { type: "driverRadio", text: typeof body.text === "string" ? body.text : "" };
   return doOf(c.env, r.id).fetch("http://do/cmd", { method: "POST", body: JSON.stringify({ cmd, actor: r.me.username }) });
+});
+
+app.post("/api/sessions/:id/driver/dnf", async (c) => {
+  const r = await driverSession(c);
+  if ("error" in r) return r.error;
+  if (r.info.session.type === "race") return c.json({ error: "race_timing_off" }, 409);
+  return doOf(c.env, r.id).fetch("http://do/cmd", { method: "POST", body: JSON.stringify({ cmd: { type: "driverDnf" }, actor: r.me.username }) });
 });
 
 // Self-timed practice: a team fixes the times of its own cars (DNF, attribute or remove a time, enter a time) and sets their numbers.
