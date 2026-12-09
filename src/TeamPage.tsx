@@ -16,7 +16,9 @@ import { Dialog, sessionCountdown, toast, useClock, useNow } from "./ui";
 import { useRaceLive } from "./useRaceLive";
 import { TeamYellows, useTrack } from "./YellowFlags";
 import { AttributeDialog, ConfirmDnf, EditInfoDialog, NotesDialog, SetTimeDialog } from "./steward/Dialogs";
-import { AudioSettingsDialog, useRadioTTS } from "./AudioSettings";
+import { FinishWatch } from "./FinishWatch";
+import { useRadioTTS } from "./AudioSettings";
+import { SettingsButton, SettingsDialog } from "./SettingsDialog";
 import { startBeeps } from "./audio";
 import type { Command } from "../shared/commands";
 
@@ -289,7 +291,7 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
 
   return (
     <div className="page">
-      <Topbar>
+      <Topbar end={<SettingsButton onClick={() => audio.setSettingsOpen(true)} />}>
         <span className="r-text">{team.name}</span>
         <span className="r-text r-text--dim">{race.name}{race.championship ? ` · ${race.championship}` : ""}</span>
         <SessionSelect sessions={race.sessions} current={session.id} suffix={`/team/${team.id}`} width={180} />
@@ -434,13 +436,6 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
               <button className="r-btn" aria-pressed={sort === "fastest"} onClick={() => setSort("fastest")}>Fastest</button>
               <button className="r-btn" aria-pressed={sort === "last"} onClick={() => setSort("last")}>Last run</button>
             </div>
-            <div className="r-section"><span>Audio</span></div>
-            <div className="r-grid" style={{ ["--cols" as string]: 2 }}>
-              <button className="r-btn" aria-pressed={audio.audioOn} onClick={audio.audioOn ? audio.disable : audio.enable}>
-                {audio.audioOn ? "Audio On" : "Enable"}
-              </button>
-              <button className="r-btn" onClick={() => audio.setSettingsOpen(true)}>Settings</button>
-            </div>
           </div>
         <div className="r-stack r-fill" style={{ minHeight: 0, gap: 4 }}>
         {race.ended && <div className="r-banner is-red" style={{ flex: "none" }}>Race ended.</div>}
@@ -469,6 +464,7 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
             <div className="r-header">Queued</div>
             <div className="r-module__well"><Lcd value={String(mineQueued)} h={32} ghost={1} label="Team cars queued" /></div>
           </div>
+          <FinishWatch rows={rows} now={now} mine={(r) => r.team === team.id} />
         </div>
 
         <div className="r-row" style={{ height: 42, flex: "none" }}>
@@ -501,6 +497,7 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
                 mine={(r) => r.team === team.id}
                 modeLabel={session.selfTimed ? modeText : undefined}
                 onRadio={state?.onRadio}
+                nextId={state ? releasable(state.runs, team.id)?.id : undefined}
               />
             </div>
 
@@ -589,7 +586,7 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
                       </button>
                     )}
                     <button className="r-cell" onClick={() => setDialog({ kind: "setTime", runId: sel.id })}>Set time</button>
-                    {!sel.entry && <button className="r-cell" onClick={() => setDialog({ kind: "editInfo", runId: sel.id })}>Edit number</button>}
+                    {!sel.entry && <button className="r-cell" onClick={() => setDialog({ kind: "editInfo", runId: sel.id })}>Edit info</button>}
                   </div>
                 )}
               </div>
@@ -605,7 +602,7 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
       {dialog?.kind === "setTime" && dialogRun && <SetTimeDialog run={dialogRun} team={team.id} onClose={() => setDialog(null)} send={send} />}
       {asking && <AskDialog sessionId={sessionId} teamId={team.id} drivers={drivers} onClose={() => setAsking(false)} />}
       {audio.settingsOpen && (
-        <AudioSettingsDialog
+        <SettingsDialog
           aiAllowed={audio.aiAllowed}
           onClose={() => audio.setSettingsOpen(false)}
           audioOn={audio.audioOn}

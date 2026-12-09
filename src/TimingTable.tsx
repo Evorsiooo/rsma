@@ -23,6 +23,8 @@ interface Props {
   modeLabel?: (r: Row) => string;
   /** Usernames of active driver radio listeners. */
   onRadio?: string[];
+  /** The first queued run that can be released next: its row is highlighted. */
+  nextId?: string;
   /** The classes of the event's championship; adds a Class column when there are some. */
   classes?: ChampClass[];
   /** The event takes no teams: no Team column. */
@@ -30,7 +32,7 @@ interface Props {
 }
 
 /** Timing table shared by the steward and team panels. */
-export function TimingTable({ rows: all, now, selId, onSelect, bestFinal, mine, modeLabel, onRadio, classes, noTeams }: Props) {
+export function TimingTable({ rows: all, now, selId, onSelect, bestFinal, mine, modeLabel, onRadio, nextId, classes, noTeams }: Props) {
   // Endurance: the car comes first (team and car), then the person driving it.
   const endurance = all.some((r) => r.entry);
   // The other drivers' times of a car are folded under the car's row until its tag is pressed.
@@ -69,7 +71,7 @@ export function TimingTable({ rows: all, now, selId, onSelect, bestFinal, mine, 
         {rows.map((r) => (
           <tr
             key={r.id}
-            className={r.id === selId ? "is-selected" : ""}
+            className={`${r.id === selId ? "is-selected" : ""}${r.id === nextId ? " is-next" : ""}`.trim()}
             style={onSelect ? { cursor: "pointer" } : undefined}
             tabIndex={onSelect ? 0 : undefined}
             aria-selected={onSelect ? r.id === selId : undefined}
@@ -127,7 +129,7 @@ export function TimingTable({ rows: all, now, selId, onSelect, bestFinal, mine, 
                 {classes?.length ? <td className="is-left" style={{ color: "var(--r-text-dim)" }}>{classOf(classes, r.car) ?? ""}</td> : null}
               </>
             )}
-            <td className="is-left" style={{ color: STATUS_COLOR[r.status] }}>{STATUS_TEXT[r.status]}</td>
+            <td className="is-left" style={{ color: r.id === nextId ? "var(--r-teal)" : STATUS_COLOR[r.status] }}>{r.id === nextId ? "Next" : STATUS_TEXT[r.status]}</td>
             {modeLabel && <td className="is-left" style={{ color: "var(--r-text-dim)" }}>{modeLabel(r)}</td>}
             <td style={{ color: "var(--r-yellow)" }}>
               {r.status === "onstage" ? (r.startedAt! > now ? "" : fmtLive(now - r.startedAt!)) : r.rawMs != null ? fmtTime(r.rawMs) : ""}

@@ -3,13 +3,13 @@ import { startSignIn } from "./access";
 import { useParams } from "react-router-dom";
 import { classify, fmtPenalty, fmtTime, type Flag, type Run } from "../shared/race";
 import type { SessionInfo } from "../shared/types";
-import { answerAsk, api, driverRadio, ownersApi } from "./api";
+import { answerAsk, api, driverDnf, driverRadio, ownersApi } from "./api";
 import { copyNumber } from "./OwnersBox";
 import { enableAudio, setVolume, speak, startBeeps } from "./audio";
 import { NotFound } from "./NotFound";
 import { AI_VOICES, aiStatus, DEFAULT_AI_VOICE, loadAi, onAiStatus, preloadVoice, speakAi, type AiStatus } from "./tts";
 import { useMe } from "./me";
-import { sessionCountdown, toast, useClock } from "./ui";
+import { Dialog, sessionCountdown, toast, useClock } from "./ui";
 import { useRaceLive } from "./useRaceLive";
 import { AudioSettingsDialog, audioStore as store, useAiVoiceAllowed } from "./AudioSettings";
 import { DriverTrackMap } from "./TrackPanel";
@@ -64,6 +64,7 @@ export function DriverPage() {
   const [aiVoice, setAiVoice] = useState(() => store.get("aivoice") ?? DEFAULT_AI_VOICE);
   const [ai, setAi] = useState<AiStatus>(aiStatus());
   const [rx, setRx] = useState(false);
+  const [confirmDnf, setConfirmDnf] = useState(false);
   const [settings, setSettings] = useState(false);
   const [chat, setChat] = useState("");
 
@@ -273,6 +274,7 @@ export function DriverPage() {
             <button className="r-btn r-fill" onClick={() => startSignIn()}>Sign in as a driver</button>
           </div>
         ) : me ? (
+          <>
           <table className="r-table">
             <tbody>
               <tr><td className="is-left">Status</td><td>{status}</td></tr>
@@ -287,6 +289,12 @@ export function DriverPage() {
               )}
             </tbody>
           </table>
+          {me.status === "onstage" && info?.session.type !== "race" && (
+            <div className="r-row" style={{ padding: 4, background: "var(--r-chrome)" }}>
+              <button className="r-btn r-fill" onClick={() => setConfirmDnf(true)}>DNF</button>
+            </div>
+          )}
+          </>
         ) : (
           <div className="r-empty">No run staged for {user.username}.</div>
         )}
@@ -337,6 +345,31 @@ export function DriverPage() {
           </div>
         )}
       </div>
+
+      {confirmDnf && (
+        <Dialog
+          title="DNF"
+          size="s"
+          onClose={() => setConfirmDnf(false)}
+          foot={
+            <>
+              <button className="r-btn" onClick={() => setConfirmDnf(false)}>Cancel</button>
+              <button
+                className="r-btn"
+                onClick={async () => {
+                  const err = await driverDnf(id);
+                  if (err) toast(err === "not_running" ? "You are not on stage." : "DNF not sent.");
+                  setConfirmDnf(false);
+                }}
+              >
+                DNF
+              </button>
+            </>
+          }
+        >
+          <div>Mark yourself as did not finish? A steward can withdraw it.</div>
+        </Dialog>
+      )}
 
       {settingsModal}
     </div>

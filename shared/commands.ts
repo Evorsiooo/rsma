@@ -19,6 +19,7 @@ export type Command =
   | { type: "ask"; team: string; teamName: string; driver: string; text: string; options?: string[] }
   | { type: "answer"; msgId: string; index: number }
   | { type: "driverRadio"; text: string }
+  | { type: "driverDnf" }
   | { type: "radioTeams"; teams: { id: string; name: string }[]; text: string }
   | { type: "note"; runId: string; text: string }
   | { type: "noteDel"; id: string }
@@ -272,6 +273,15 @@ export function applyCommand(prev: RaceState, cmd: Command, ctx: Ctx): Result {
         note(`To stewards: ${text}`, "teal");
       }
       if (s.radio.length > MAX_RADIO) s.radio.splice(0, s.radio.length - MAX_RADIO);
+      break;
+    }
+    case "driverDnf": {
+      // A driver retires from their own run on stage, without a radio message or a steward step.
+      const mine = s.runs.filter((r) => r.name.toLowerCase() === ctx.actor.toLowerCase() && r.status === "onstage");
+      const r = mine.find((x) => x.team) ?? mine[0];
+      if (!r) return { error: "not_running" };
+      r.status = "dnf";
+      note(`DNF: ${r.name} (driver)`, "red");
       break;
     }
     case "teamMove": {
