@@ -275,7 +275,7 @@ function Overview({ race, ev, go, reload }: { race: AdminRace; ev: EventView | n
                 </tr>,
                 <tr key={`${root}:drivers`}>
                   <td className="is-left">{s.endurance ? "Cars" : "Drivers"}</td>
-                  <td className="is-left">{d.taken} of {d.spots} accepted{d.waiting > 0 ? ` · ${d.waiting} waiting` : ""}</td>
+                  <td className="is-left">{d.taken} accepted of {d.spots} spots{d.waiting > 0 ? ` · ${d.waiting} waiting` : ""}</td>
                   <td style={{ padding: 2 }}><div className="r-grid" style={cell(1)}><button className="r-cell" onClick={() => go("entries")}>Entries</button></div></td>
                 </tr>,
               ];
