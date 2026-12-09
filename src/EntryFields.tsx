@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { dollars } from "../shared/championships";
 import { isClean } from "../shared/moderation";
 import { ownersApi, type EntryForm, type OwnerCarView, type OwnersView } from "./api";
+import { useMe } from "./me";
 import { toast } from "./ui";
 
 /** What the person has typed into the car part of the registration form. */
@@ -99,6 +100,7 @@ function CoDriverInput({ max, count, total, onAdd }: { max: number; count: numbe
 export function EntryFields({ v, f, set }: { v: OwnersView; f: CarForm; set: (f: CarForm) => void }) {
   const price = !f.other && f.car ? priceFor(v, f.car) : "";
   const room = v.settings.maxDrivers - (f.drives ? 1 : 0);
+  const myName = useMe().me?.username ?? "";
   const offered = !!v.settings.partner || Object.keys(v.settings.prices).length > 0;
   return (
     <>
@@ -114,15 +116,11 @@ export function EntryFields({ v, f, set }: { v: OwnersView; f: CarForm; set: (f:
       )}
       <label>Drivers</label>
       <div style={{ display: "grid", gap: 4 }}>
-        {f.drives ? (
-          <div className="bar"><span>You</span><button className="btn sm red" onClick={() => set({ ...f, drives: false })}>Don't drive</button></div>
-        ) : (
-          <div><button className="btn sm" onClick={() => set({ ...f, drives: true })}>Add myself as a driver</button></div>
-        )}
+        {f.drives && <div className="bar"><span>{myName}</span><button className="btn sm red" onClick={() => set({ ...f, drives: false })}>Remove</button></div>}
         {f.drivers.map((d) => (
           <div key={d} className="bar"><span>{d}</span><button className="btn sm red" onClick={() => set({ ...f, drivers: f.drivers.filter((x) => x !== d) })}>Remove</button></div>
         ))}
-        {room > f.drivers.length && <CoDriverInput max={room} count={f.drivers.length} total={v.settings.maxDrivers} onAdd={(n) => (f.drivers.some((x) => x.toLowerCase() === n.toLowerCase()) || (set({ ...f, drivers: [...f.drivers, n] }), true))} />}
+        {room > f.drivers.length && <CoDriverInput max={room} count={f.drivers.length} total={v.settings.maxDrivers} onAdd={(n) => (n.toLowerCase() === myName.toLowerCase() ? (set({ ...f, drives: true }), true) : f.drivers.some((x) => x.toLowerCase() === n.toLowerCase()) || (set({ ...f, drivers: [...f.drivers, n] }), true))} />}
       </div>
       {offered && (
         <>
@@ -191,10 +189,13 @@ export function EntryRows({ v, setV, reload, meId, locked, championship }: { v: 
                 <table className="t" style={{ maxWidth: 520 }}>
                   <thead><tr><th>Driver</th><th style={{ width: 110 }}>Paid you</th><th style={{ width: 90 }} /></tr></thead>
                   <tbody>
-                    <tr>
-                      <td><b>{c.ownerName}</b> <span className="mute">you</span></td>
-                      <td colSpan={2}><label className="plain"><input type="checkbox" checked={c.drives} disabled={locked || (c.drives && c.drivers.length === 0)} onChange={(e) => { edit(c.id, (x) => ({ ...x, drives: e.target.checked })); run(ownersApi.patch(c.id, { drives: e.target.checked })); }} /> Drives</label></td>
-                    </tr>
+                    {c.drives && (
+                      <tr>
+                        <td>{c.ownerName}</td>
+                        <td />
+                        <td className="n"><button className="btn sm red" disabled={locked || c.drivers.length === 0} onClick={() => { edit(c.id, (x) => ({ ...x, drives: false })); run(ownersApi.patch(c.id, { drives: false })); }}>Remove</button></td>
+                      </tr>
+                    )}
                     {c.drivers.map((d) => (
                       <tr key={d.id}>
                         <td>{d.username}</td>
@@ -206,7 +207,7 @@ export function EntryRows({ v, setV, reload, meId, locked, championship }: { v: 
                 </table>
                 {!locked && (c.drivers.length + (c.drives ? 1 : 0)) < v.settings.maxDrivers && (
                   <div style={{ marginTop: 4 }}>
-                    <CoDriverInput max={v.settings.maxDrivers - (c.drives ? 1 : 0)} count={c.drivers.length} total={v.settings.maxDrivers} onAdd={async (n) => { const ok = await run(ownersApi.addDriver(c.id, n)); if (ok) await reload(); return ok; }} />
+                    <CoDriverInput max={v.settings.maxDrivers - (c.drives ? 1 : 0)} count={c.drivers.length} total={v.settings.maxDrivers} onAdd={async (n) => { if (n.toLowerCase() === c.ownerName.toLowerCase()) { edit(c.id, (x) => ({ ...x, drives: true })); return run(ownersApi.patch(c.id, { drives: true })); } const ok = await run(ownersApi.addDriver(c.id, n)); if (ok) await reload(); return ok; }} />
                   </div>
                 )}
               </td>
