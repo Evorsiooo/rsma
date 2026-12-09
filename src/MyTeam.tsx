@@ -131,6 +131,9 @@ export function MyTeamPage() {
       <Box title="Championships">
         <Bd flush>
           <table className="t">
+            <thead>
+              <tr><th>Championship</th><th>Status</th><th /></tr>
+            </thead>
             <tbody>
               {team.championships.map((c) => (
                 <tr key={c.id}><td>{c.name}</td><td className="mute">Taking part</td><td className="n" /></tr>

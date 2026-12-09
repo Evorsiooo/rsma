@@ -100,7 +100,7 @@ export function StandingsTab() {
                   <td />
                   <td style={{ padding: 2 }}>
                     <div className="r-grid" style={{ ["--cols" as string]: 1 }}>
-                      <button className="r-cell" onClick={() => nav(`/admin/event/${r.id}`)}>Open event</button>
+                      <button className="r-cell" onClick={() => nav(`/admin/event/${r.id}`)}>Open</button>
                     </div>
                   </td>
                 </tr>

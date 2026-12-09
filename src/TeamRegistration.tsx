@@ -34,7 +34,7 @@ export function TeamRegistration() {
           </table>
         </Bd>
       </Box>
-      <Box title="Team Registration">
+      <Box title="Team registration">
         <Bd>
           <p style={{ marginBottom: 8 }}>To register a team, open a ticket in #contact-us on the RSMA Discord.</p>
           <a className="btn pri" href={DISCORD_URL} target="_blank" rel="noreferrer">RSMA Discord</a>

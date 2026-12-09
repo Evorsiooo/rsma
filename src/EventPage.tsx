@@ -227,6 +227,7 @@ function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots
         const full = rv.phase === "open" ? fullNotice(rv.counts.driver, s.endurance ? "car" : "driver", { ownReserved: rv.teams.some((t) => t.factory), team: rv.teams.length > 0 }) : null;
         return (
           <Bd top key={root}>
+            {roots.length > 1 && <div className="mute">{race.sessions.filter((x) => mine.some((g) => g.sessionId === x.id && g.root === root)).map((x) => x.name).join(", ")}</div>}
             {REG_KINDS.filter((k) => rv.counts[k].spots > 0 && (k === "driver" || groupTeams(rv))).map((k) => (
               <div key={k}>
                 <b>{k === "driver" && s.endurance ? "Cars" : REG_KIND_PLURAL[k]}:</b> {spotsLine(rv.counts[k])}

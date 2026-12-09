@@ -58,16 +58,16 @@ function About() {
           {owned.length > 0 ? (
             <Link className="btn pri" to={owned.length === 1 ? `/my-team/${owned[0].id}` : "/my-team"}>{owned.length === 1 ? "Team page" : "My Teams"}</Link>
           ) : (
-            <Link className="btn pri" to="/team-registration">Register a Team</Link>
+            <Link className="btn pri" to="/team-registration">Register a team</Link>
           )}
-          <Link className="btn" to="/driver-registration">Take part in an Event</Link>
+          <Link className="btn" to="/driver-registration">Take part in an event</Link>
         </div>
       </Bd>
     </Box>
   );
 }
 
-const dateOnly = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const dateOnly = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const when = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
 const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });

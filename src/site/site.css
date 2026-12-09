@@ -322,6 +322,8 @@ body.is-site td .r-grid { flex-wrap: nowrap; }
   body.is-site .tabs a { margin-bottom: 3px; }
   body.is-site .tabs a.on { margin-bottom: -3px; }
   body.is-site .tabs .sp { display: none; }
+  body.is-site .sub { flex-wrap: wrap; overflow: visible; border-bottom: 0; }
+  body.is-site .sub a { margin-bottom: 3px; border-bottom: 1px solid var(--s-line); }
   body.is-site .t td[data-l]::before { content: attr(data-l); color: var(--s-mute); }
 }
 @media (max-width: 560px) {
