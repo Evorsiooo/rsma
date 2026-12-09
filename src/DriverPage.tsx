@@ -36,10 +36,9 @@ export function DriverPage() {
   const { me: user } = useMe();
   // Events that use driver numbers: the button copies the driver's number to paste in the chat.
   const [numbers, setNumbers] = useState(false);
-  const [myNumber, setMyNumber] = useState<number | null>(null);
   const raceId = info?.race.id;
   useEffect(() => {
-    if (user && raceId) ownersApi.get(raceId).then((v) => { setNumbers(v.settings.numbers); setMyNumber(v.number ?? null); }, () => setNumbers(false));
+    if (user && raceId) ownersApi.get(raceId).then((v) => setNumbers(v.settings.numbers), () => setNumbers(false));
   }, [user, raceId]);
   const giveNumber = async () => {
     if (!raceId) return;
@@ -50,7 +49,6 @@ export function DriverPage() {
       if (!r.ok) return toast("Could not get a number.");
       n = (r.data as { number: number }).number;
     }
-    setMyNumber(n);
     copyNumber(n);
   };
   const [audioOn, setAudioOn] = useState(false);
@@ -284,6 +282,7 @@ export function DriverPage() {
             <tbody>
               <tr><td className="is-left">Status</td><td>{status}</td></tr>
               <tr><td className="is-left">Plate</td><td>{me.plate}</td></tr>
+              {me.teamName && <tr><td className="is-left">Team</td><td>{me.teamName}</td></tr>}
               {me.status === "finished" && me.rawMs != null && (
                 <>
                   <tr><td className="is-left">Time</td><td style={{ color: "var(--r-yellow)" }}>{fmtTime(me.rawMs)}</td></tr>
@@ -293,11 +292,6 @@ export function DriverPage() {
               )}
             </tbody>
           </table>
-          {numbers && info && !info.race.ended && (
-            <div className="r-row" style={{ padding: 4, background: "var(--r-chrome)" }}>
-              <button className="r-btn r-btn--touch r-fill" onClick={giveNumber}>{myNumber != null ? `Copy number ${myNumber}` : "Get my number"}</button>
-            </div>
-          )}
           {me.status === "onstage" && info?.session.type !== "race" && (
             <div className="r-row" style={{ padding: 4, background: "var(--r-chrome)" }}>
               <button className="r-btn r-btn--touch is-danger r-fill" onClick={() => setConfirmDnf(true)}>DNF</button>
@@ -309,11 +303,17 @@ export function DriverPage() {
         )}
       </div>
 
+      {user && numbers && info && !info.race.ended && (
+        <div className="r-row" style={{ padding: "0 0 4px" }}>
+          <button className="r-btn r-btn--touch r-fill" onClick={giveNumber}>Copy my number</button>
+        </div>
+      )}
+
       {info && !info.race.ended && <DriverTrackMap trackId={info.race.trackId} />}
 
       {questions.map((m) => (
         <div className="r-panel" key={m.id}>
-          <div className="r-header">Question</div>
+          <div className="r-header">{m.teamName ? `Question, ${m.teamName}` : "Question"}</div>
           <div className="r-stack" style={{ padding: 4, background: "var(--r-chrome)" }}>
             <div className="r-text">{m.text}</div>
             <div className="r-grid" style={{ ["--cols" as string]: m.ask!.yesNo ? 2 : 1 }}>

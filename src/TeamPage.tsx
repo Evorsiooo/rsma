@@ -301,7 +301,7 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
       </Topbar>
       <div className={`r-shell${track ? " r-shell--map" : ""}`}>
           {track && <div className="r-shell__corner">
-              <TeamYellows
+              <TeamYellows part="map"
                 track={track}
                 state={state}
                 team={team.id}
@@ -356,9 +356,6 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
         </div>
                       <div className="r-popanchor" style={{ flex: "none" }}>
               <div className="r-actionbar">
-                <button className="r-cell r-cell--sm" style={{ width: 28 }} aria-label={sort === "fastest" ? "Sorted by fastest time. Sort by last run" : "Sorted by last run. Sort by fastest time"} title={sort === "fastest" ? "Sorted by fastest time. Click to sort by last run" : "Sorted by last run. Click to sort by fastest time"} onClick={() => setSort(sort === "fastest" ? "last" : "fastest")}>
-                  <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" style={{ display: "block", margin: "auto" }}>{sort === "fastest" ? <path d="M5 0h2v9h3L6 12 2 9h3z" /> : <path d="M5 12h2V3h3L6 0 2 3h3z" />}</svg>
-                </button>
                 {sel && sel.team === team.id && !race.ended ? (
                   <>
                     {sel.entry && session.selfTimed && (
@@ -403,6 +400,22 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
             </div>
           </div>
           <div className="r-shell__side">
+            {track && (
+              <TeamYellows part="list"
+                track={track}
+                state={state}
+                team={team.id}
+                disabled={race.ended}
+                report={async (seg, clear) => {
+                  const err = await reportYellow(sessionId, team.id, seg, sel ? (sel.number ? `#${sel.number}` : sel.name) : undefined, clear);
+                  if (err) toast(ERRORS[err] ?? "Report not sent.");
+                }}
+                withdraw={async (rid) => {
+                  const err = await withdrawYellow(sessionId, team.id, rid);
+                  if (err) toast(ERRORS[err] ?? "Report not withdrawn.");
+                }}
+              />
+            )}
             {session.selfTimed && (
               <>
                 <div className="r-section"><span>Release every</span></div>
@@ -520,20 +533,11 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
             )}
               </>
             )}
-              <div className="r-panel r-shell__fill">
-                <div className="r-header">Race log</div>
-                <div className="r-log r-log--wrap" ref={logRef} style={{ flex: "1 1 0", minHeight: 0 }}>
-                  {teamRadio.map(line)}
-                </div>
-                <div className="r-header">Team message</div>
-                <input className="r-field" style={{ width: "100%" }} aria-label="Team message" maxLength={200} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && transmit()} />
-                <div className="r-grid" style={{ ["--cols" as string]: 4 }}>
-                  <button className={`r-cell${!toStewards ? " is-on" : ""}`} aria-pressed={!toStewards} onClick={() => setToStewards(false)}>Team</button>
-                  <button className={`r-cell${toStewards ? " is-on" : ""}`} aria-pressed={toStewards} onClick={() => setToStewards(true)}>Stewards</button>
-                  <button className="r-cell" disabled={race.ended || drivers.length === 0} onClick={() => setAsking(true)}>Driver</button>
-                  <button className="r-cell" disabled={!text.trim() || race.ended} onClick={transmit}>Transmit</button>
-                </div>
-              </div>
+            <div className="r-section"><span>Sort</span></div>
+            <div className="r-grid" style={{ ["--cols" as string]: 2 }}>
+              <button className="r-btn r-btn--sm" aria-pressed={sort === "fastest"} onClick={() => setSort("fastest")}>Fastest</button>
+              <button className="r-btn r-btn--sm" aria-pressed={sort === "last"} onClick={() => setSort("last")}>Last run</button>
+            </div>
           </div>
         <div className="r-shell__main">
         {race.ended && <div className="r-banner is-red" style={{ flex: "none" }}>Race ended.</div>}
@@ -555,8 +559,21 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
               />
             </div>
 
-            <div className="r-row" style={{ height: 120, flex: "none" }}>
-
+            <div className="r-row" style={{ height: endurance ? "clamp(190px, 30vh, 340px)" : "clamp(200px, 36vh, 300px)", flex: "none" }}>
+              <div className="r-panel r-fill">
+                <div className="r-header">Race log</div>
+                <div className="r-log r-log--wrap" ref={logRef} style={{ flex: "1 1 0", minHeight: 0 }}>
+                  {teamRadio.map(line)}
+                </div>
+                <div className="r-header">Team message</div>
+                <input className="r-field" style={{ width: "100%" }} aria-label="Team message" maxLength={200} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && transmit()} />
+                <div className="r-grid" style={{ ["--cols" as string]: 4 }}>
+                  <button className={`r-cell${!toStewards ? " is-on" : ""}`} aria-pressed={!toStewards} onClick={() => setToStewards(false)}>Team</button>
+                  <button className={`r-cell${toStewards ? " is-on" : ""}`} aria-pressed={toStewards} onClick={() => setToStewards(true)}>Stewards</button>
+                  <button className="r-cell" disabled={race.ended || drivers.length === 0} onClick={() => setAsking(true)}>Driver</button>
+                  <button className="r-cell" disabled={!text.trim() || race.ended} onClick={transmit}>Transmit</button>
+                </div>
+              </div>
 
               {sel && (sel.entry || sel.laps?.length || selNotes.length) ? (
               <div className="r-panel" style={{ width: 300 }}>
