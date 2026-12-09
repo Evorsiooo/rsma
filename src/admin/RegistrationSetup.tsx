@@ -240,7 +240,7 @@ function GroupEditor({ race, ev, root, used, reload, several, onCancel }: { race
       <div className="r-panel">
         <div className="r-header">Spots</div>
         <div style={{ padding: 8, display: "grid", gap: 6 }}>
-          <Row label={race.entryType === "owners" ? "Cars" : d.endurance ? "Car spots (all teams together)" : "Driver spots"}><input className="r-field r-fill" inputMode="numeric" aria-label={d.endurance ? "Car spots" : "Driver spots"} value={d.drivers} onChange={(e) => set({ drivers: e.target.value })} /></Row>
+          <Row label={d.endurance ? "Car spots (all teams together)" : "Driver spots"}><input className="r-field r-fill" inputMode="numeric" aria-label={d.endurance ? "Car spots" : "Driver spots"} value={d.drivers} onChange={(e) => set({ drivers: e.target.value })} /></Row>
           {anyTeams && <Row label="Reserved per factory team"><input className="r-field r-fill" inputMode="numeric" aria-label="Reserved per factory team" value={d.reserved} onChange={(e) => set({ reserved: e.target.value })} /></Row>}
           {anyTeams && !d.endurance && <Row label="Most drivers all teams together (blank: none)"><input className="r-field r-fill" inputMode="numeric" aria-label="Most drivers all teams together" value={d.teamCap} onChange={(e) => set({ teamCap: e.target.value })} /></Row>}
           {anyTeams && <Row label="Team staff spots"><input className="r-field r-fill" inputMode="numeric" aria-label="Team staff spots" value={d.employees} onChange={(e) => set({ employees: e.target.value })} /></Row>}

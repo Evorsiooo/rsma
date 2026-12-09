@@ -6,7 +6,6 @@ import { getCookie } from "hono/cookie";
 import { SESSION_COOKIE } from "./auth/session";
 import { admin } from "./admin";
 import { myTeams } from "./my-team";
-import { myCar } from "./my-car";
 import { attendance } from "./attendance";
 import { registration } from "./registration";
 import { segmentLabelOf, tracks } from "./tracks";
@@ -18,6 +17,7 @@ import { gridView } from "./grid";
 import { loadRaces, loadSession } from "./sessions";
 import { notifyStewardMessage } from "./discord";
 import { timedDb, waitedMs, type DbStats } from "./db-timing";
+import { bodyIsClean } from "../shared/moderation";
 import { DEFAULT_EMBED, embedTags, raceEmbed, routeOf, sessionEmbed, type Embed } from "../shared/embed";
 
 export { RaceDO } from "./race-do";
@@ -29,6 +29,14 @@ interface Env extends AuthEnv {
 
 const app = new Hono<{ Bindings: Env }>();
 // Every API call reports how many database calls it made and how long it waited on them (Server-Timing).
+// No text with offensive words is saved anywhere: every JSON body is checked before its route sees it.
+app.use("/api/*", async (c, next) => {
+  if (["POST", "PUT", "PATCH"].includes(c.req.method) && !c.req.path.startsWith("/api/auth/") && (c.req.header("content-type") ?? "").includes("json")) {
+    const body = await c.req.raw.clone().json().catch(() => null);
+    if (body && !bodyIsClean(body)) return c.json({ error: "inappropriate" }, 400);
+  }
+  await next();
+});
 app.use("/api/*", async (c, next) => {
   const stats: DbStats = { calls: 0, spans: [] };
   const t0 = performance.now();
@@ -52,13 +60,12 @@ app.use("/api/*", async (c, next) => {
 app.route("/api/auth", auth);
 app.route("/api/admin", admin);
 app.route("/api/my-teams", myTeams);
-app.route("/api/my-car", myCar);
 app.route("/api/registration", registration);
 app.route("/api/attendance", attendance);
 app.route("/api/tracks", tracks);
 app.get("/api/owner-entries/:raceId", async (c) => {
   const cars = await ownerCarsOf(c.env.DB, c.req.param("raceId"));
-  return c.json(cars.map((x) => ({ id: x.id, car: x.car, class: x.class, owner: x.ownerName, drivers: x.drivers.map((d) => d.username) })));
+  return c.json(cars.map((x) => ({ id: x.id, car: x.car, class: x.class, owner: x.ownerName, counts: x.counts, drivers: [...(x.drives ? [x.ownerName] : []), ...x.drivers.map((d) => d.username)] })));
 });
 app.route("/api/owners", owners);
 

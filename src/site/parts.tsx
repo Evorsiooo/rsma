@@ -120,7 +120,7 @@ const STATUS: Record<Row["status"], { text: string; cls: string }> = {
 };
 
 /** Classification table of the live timing page: finished runs ranked, then on stage, queued, DNF. */
-export function ResultsTable({ rows: all, mine, points, classes }: { rows: Row[]; mine?: (r: Row) => boolean; points?: Map<string, number>; classes?: ChampClass[] }) {
+export function ResultsTable({ rows: all, mine, points, classes, guests }: { rows: Row[]; mine?: (r: Row) => boolean; points?: Map<string, number>; classes?: ChampClass[]; guests?: ReadonlySet<string> }) {
   // Endurance: other drivers' times of a car are folded under the car's row until it is opened.
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const { rows, hidden } = foldCars(all, open);
@@ -188,7 +188,7 @@ export function ResultsTable({ rows: all, mine, points, classes }: { rows: Row[]
                 <td>{r.plate}</td>
                 {teams && <td>{r.teamName ?? ""}</td>}
                 {cars && <td>{r.car ?? ""}</td>}
-                {classes?.length ? <td>{classOf(classes, r.car) ?? ""}</td> : null}
+                {classes?.length ? (guests?.has(r.name.toLowerCase()) ? <td className="mute">Not in a class</td> : <td>{classOf(classes, r.car) ?? ""}</td>) : null}
               </>
             )}
             <td><span className={`st ${STATUS[r.status].cls}`}>{STATUS[r.status].text}</span></td>

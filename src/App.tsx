@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useState } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import type { Me } from "../shared/types";
 import { MeContext } from "./me";
 import { SignInHost } from "./access";
@@ -18,7 +18,6 @@ import { EventPage, EventRedirect, RegisterRedirect } from "./EventPage";
 import { Attend } from "./Attend";
 import { NotFound } from "./NotFound";
 import { RaceRedirect } from "./RaceRedirect";
-import { MyCarEventPage, MyCarPage } from "./MyCar";
 
 // Pages most visitors never open are separate downloads. The one this address needs starts downloading at once.
 const load = {
@@ -68,8 +67,7 @@ export function App() {
           <Route path="/driver-registration" element={<DriverRegistration />} />
           <Route path="/team-registration" element={<TeamRegistration />} />
           <Route path="/work-at-rsma" element={<WorkAtRSMA />} />
-          <Route path="/my-car" element={<MyCarPage />} />
-          <Route path="/my-car/event/:raceId" element={<MyCarEventPage />} />
+          <Route path="/my-car/*" element={<Navigate to="/driver-registration" replace />} />
           <Route path="/my-team" element={<MyTeamPicker />} />
           <Route path="/my-team/:teamId" element={<MyTeamPage />} />
           <Route path="/admin" element={<Suspense fallback={<div className="note">Loading...</div>}><AdminPage /></Suspense>} />

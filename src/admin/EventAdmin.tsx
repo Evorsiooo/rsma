@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { eventStatus } from "../../shared/event-status";
-import type { EventView } from "../../shared/registration";
+import { UNLIMITED_SPOTS, type EventView } from "../../shared/registration";
 import { currentSession } from "../../shared/sessions";
 import type { Championship } from "../../shared/championships";
 import type { AdminRace, EntryType, SessionSummary } from "../../shared/types";
-import { admin, registrationApi } from "../api";
+import { admin, registrationApi, type OwnersView } from "../api";
 import { NotFound } from "../NotFound";
 import { Title, Tone } from "../site/parts";
 import { Dialog, toast } from "../ui";
@@ -216,7 +216,7 @@ export function EventDetail({ raceId, tab }: { raceId: string; tab: string }) {
       )}
       {active === "entries" && (
         <>
-          {race.entryType !== "owners" && <EntriesTab race={race} />}
+          <EntriesTab race={race} />
           <OwnerEntries race={race} />
         </>
       )}
@@ -276,7 +276,7 @@ function Overview({ race, ev, go, reload }: { race: AdminRace; ev: EventView | n
                 </tr>,
                 <tr key={`${root}:drivers`}>
                   <td className="is-left">{s.endurance ? "Cars" : "Drivers"}{covers && <span style={dim}> · {covers}</span>}</td>
-                  <td className="is-left">{d.taken} accepted of {d.spots} spots{d.waiting > 0 ? ` · ${d.waiting} waiting` : ""}</td>
+                  <td className="is-left">{d.taken} accepted{d.spots >= UNLIMITED_SPOTS ? "" : ` of ${d.spots} spots`}{d.waiting > 0 ? ` · ${d.waiting} waiting` : ""}</td>
                   <td style={{ padding: 2 }}><div className="r-grid" style={cell(1)}><button className="r-cell" onClick={() => go("entries")}>Entries</button></div></td>
                 </tr>,
               ];
@@ -421,12 +421,11 @@ function ResultsTab({ race }: { race: AdminRace }) {
   );
 }
 
-type OwnSettings = { partner: string; instructions: string; numbers: boolean; prices: Record<string, string> };
+type OwnSettings = OwnersView["settings"];
 const WHO: [EntryType, string, string][] = [
   ["teams", "Teams and independent drivers", "Teams register their drivers; drivers without a team register themselves."],
   ["teams_only", "Teams only", "Teams register their drivers. No independent drivers."],
   ["independents", "Independent drivers only", "No teams. Everyone registers themselves."],
-  ["owners", "Owner cars", "No teams. An owner enters a car from the championship's classes and adds co-drivers."],
   ["custom", "Custom", "Choose who enters for each session, on the Registration tab."],
 ];
 
@@ -459,7 +458,7 @@ function SettingsTab({ race, ev, reload }: { race: AdminRace; ev: EventView | nu
   const fmtSaved = { endurance: !!fmtOf?.endurance, cars: String(fmtOf?.endurance ? fmtOf.carsPerTeam : 2), seats: String(fmtOf?.endurance ? fmtOf.seatsPerCar : 3), lock: fmtOf?.endurance && fmtOf.pickCutoff != null ? toInput(fmtOf.pickCutoff) : "" };
   useEffect(() => {
     admin.championships().then(setChamps, () => setChamps([]));
-    admin.owners(race.id).then((o) => { const v = { partner: o.settings.partner, instructions: o.settings.instructions, numbers: o.settings.numbers, prices: o.settings.prices }; setOwn(v); setOwnSaved(v); }, () => {});
+    admin.owners(race.id).then((o) => { setOwn(o.settings); setOwnSaved(o.settings); }, () => {});
   }, [race.id]);
   const patch = async (p: Parameters<typeof admin.patchRace>[1]) => {
     const r = await admin.patchRace(race.id, p);
@@ -492,8 +491,8 @@ function SettingsTab({ race, ev, reload }: { race: AdminRace; ev: EventView | nu
       const r = await admin.patchRace(race.id, p);
       if (!r.ok) return say(r.error);
     }
-    if (own && (ownDirty || type !== race.entryType)) {
-      const r = await admin.setOwners(race.id, { enabled: type === "owners", ...own });
+    if (own && ownDirty) {
+      const r = await admin.setOwners(race.id, own);
       if (!r.ok) return say(r.error);
     }
     if (ev && fmtDirty) {
@@ -533,27 +532,57 @@ function SettingsTab({ race, ev, reload }: { race: AdminRace; ev: EventView | nu
               <span><b>{label}</b> <span className="mute">{text}</span></span>
             </label>
           ))}
-          {type === "owners" && own && (
-            <>
-              <Row label="Insurance partner"><input className="r-field r-fill" aria-label="Insurance partner" maxLength={120} value={own.partner} onChange={(e) => setOwn({ ...own, partner: e.target.value })} /></Row>
-              <Row label="How to pay the insurer"><textarea className="r-field r-fill" rows={2} maxLength={1000} aria-label="Payment instructions" value={own.instructions} onChange={(e) => setOwn({ ...own, instructions: e.target.value })} /></Row>
-              <b>Insurance price per car</b>
-              <table className="r-table">
-                <thead><tr><th className="is-left">Car</th><th className="is-left" style={{ width: 200 }}>Insurance price</th></tr></thead>
-                <tbody>
-                  {(champs.find((c) => c.id === champId)?.classes ?? []).flatMap((k) => k.cars).map((c) => (
-                    <tr key={c.name}>
-                      <td className="is-left">{c.name}</td>
-                      <td style={{ padding: 2 }}><input className="r-field r-fill" aria-label={`Insurance price for ${c.name}`} maxLength={30} placeholder="None" value={own.prices[c.name] ?? ""} onChange={(e) => setOwn({ ...own, prices: { ...own.prices, [c.name]: e.target.value } })} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <span className="mute">Cars and classes are set under Championships.</span>
-            </>
-          )}
         </div>
       </div>
+      {own && (
+        <div className="r-panel">
+          <div className="r-header">Cars</div>
+          <div style={{ padding: 8, display: "grid", gap: 6 }}>
+            <label className="r-check" style={{ alignItems: "flex-start" }}>
+              <input type="radio" name="cars" checked={!own.enabled} onChange={() => setOwn({ ...own, enabled: false })} />
+              <span><b>Cars are not asked</b> <span className="mute">Teams race their own car.</span></span>
+            </label>
+            <label className="r-check" style={{ alignItems: "flex-start" }}>
+              <input type="radio" name="cars" checked={own.enabled} onChange={() => setOwn({ ...own, enabled: true })} />
+              <span><b>Entrants choose their car</b> <span className="mute">From the championship's car list. Cars are set under Championships.</span></span>
+            </label>
+            {own.enabled && (
+              <>
+                <Row label="Cars not in a class">
+                  <div className="r-select r-fill">
+                    <select aria-label="Cars not in a class" value={own.otherCars ? "yes" : "no"} onChange={(e) => setOwn({ ...own, otherCars: e.target.value === "yes" })}>
+                      <option value="yes">Allowed: timed, no championship points</option>
+                      <option value="no">Not allowed</option>
+                    </select>
+                  </div>
+                </Row>
+                {!endurance && <Row label="Most drivers per car"><input className="r-field r-fill" inputMode="numeric" aria-label="Most drivers per car" value={String(own.maxDrivers)} onChange={(e) => setOwn({ ...own, maxDrivers: Math.min(10, Math.max(1, Number(e.target.value.replace(/\D/g, "")) || 1)) })} /></Row>}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+      {own?.enabled && (
+        <div className="r-panel">
+          <div className="r-header">Insurance</div>
+          <div style={{ padding: 8, display: "grid", gap: 6 }}>
+            <Row label="Insurance partner"><input className="r-field r-fill" aria-label="Insurance partner" maxLength={120} value={own.partner} onChange={(e) => setOwn({ ...own, partner: e.target.value })} /></Row>
+            <Row label="How to pay the insurer"><textarea className="r-field r-fill" rows={2} maxLength={1000} aria-label="Payment instructions" value={own.instructions} onChange={(e) => setOwn({ ...own, instructions: e.target.value })} /></Row>
+            <table className="r-table">
+              <thead><tr><th className="is-left">Car</th><th className="is-left">Class</th><th className="is-left" style={{ width: 200 }}>Insurance price</th></tr></thead>
+              <tbody>
+                {(champs.find((c) => c.id === champId)?.classes ?? []).flatMap((k) => k.cars.map((c) => ({ ...c, class: k.name }))).map((c) => (
+                  <tr key={c.name}>
+                    <td className="is-left">{c.name}</td>
+                    <td className="is-left">{c.class}</td>
+                    <td style={{ padding: 2 }}><input className="r-field r-fill" aria-label={`Insurance price for ${c.name}`} maxLength={30} placeholder="None" value={own.prices[c.name] ?? ""} onChange={(e) => setOwn({ ...own, prices: { ...own.prices, [c.name]: e.target.value } })} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
       <div className="r-panel">
         <div className="r-header">Format</div>
         <div style={{ padding: 8, display: "grid", gap: 6 }}>

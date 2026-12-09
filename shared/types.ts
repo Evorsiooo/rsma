@@ -41,6 +41,8 @@ export interface RaceSummary {
   championship?: string;
   /** Who enters: teams and independents, independents only, or owners entering cars. */
   entryType?: EntryType;
+  /** The event asks each entrant for a car. */
+  carsAsked?: boolean;
   /** The event has registration and no session of it takes teams: no team controls are shown. */
   teamsOff?: boolean;
   classes?: ChampClass[];
@@ -106,13 +108,14 @@ export interface AdminRace {
   championshipId: string;
   championship: string;
   entryType: EntryType;
+  carsAsked: boolean;
   teamsOff: boolean;
   sessions: SessionSummary[];
   stewards: { id: string; username: string }[];
 }
 
-export type EntryType = "teams" | "teams_only" | "independents" | "owners" | "custom";
-export const ENTRY_TYPES: EntryType[] = ["teams", "teams_only", "independents", "owners", "custom"];
+export type EntryType = "teams" | "teams_only" | "independents" | "custom";
+export const ENTRY_TYPES: EntryType[] = ["teams", "teams_only", "independents", "custom"];
 /** What a session of an event takes by default: teams only for "teams" events, independents always. */
 /** The flags a session starts with: custom events start as teams and independents, and each session is then set on its own. */
 export const entryDefaults = (t: EntryType) => ({ teams: t === "teams" || t === "teams_only" || t === "custom", independents: t !== "teams_only" });

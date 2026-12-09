@@ -6,6 +6,9 @@ export const REG_KIND_PLURAL: Record<RegKind, string> = { driver: "Drivers", emp
 /** Roblox group membership: joined, join request pending, or not yet confirmed. */
 export type GroupStatus = "joined" | "pending" | "unverified";
 export const GROUP_STATUSES: GroupStatus[] = ["joined", "pending", "unverified"];
+/** A spot count this large means the event has no cap: nothing about spots is shown. */
+export const UNLIMITED_SPOTS = 999;
+
 /** Staff only care that the person joined or has a request pending. */
 export const inGroup = (g: GroupStatus) => g !== "unverified";
 export const GROUP_URL = "https://www.roblox.com/communities/33125027/Ro-State-Motorsport-Association#!/about";

@@ -1,5 +1,5 @@
 import type { Command } from "../shared/commands";
-import { numbersOf, ownerDriversOf, ownerSettings } from "./owners";
+import { nonDrivingOwnersOf, numbersOf, ownerDriversOf, ownerSettings } from "./owners";
 import type { AdminEnv } from "./admin";
 import { whoIsPresent } from "../shared/attendance";
 import { raceDrivers } from "../shared/registration";
@@ -44,17 +44,26 @@ async function syncOne(env: AdminEnv, d: EventData, sid: string, present0: Set<s
   // time trials every driver is a car of their own.
   const sharedCar = settings.endurance && d.race?.sessions.find((x) => x.id === sid)?.type === "race";
   const raceId = d.race?.id;
-  const [owner, nums] = raceId ? await Promise.all([ownerDriversOf(env.DB, raceId), numbersOf(env.DB, raceId)]) : [[], new Map<string, number>()];
+  const [owner, nums, idle] = raceId ? await Promise.all([ownerDriversOf(env.DB, raceId), numbersOf(env.DB, raceId), nonDrivingOwnersOf(env.DB, raceId)]) : [[], new Map<string, number>(), new Set<string>()];
   const numberOf = (userId: string) => (nums.has(userId) ? String(nums.get(userId)) : undefined);
   const drivers: SyncDriver[] = staged
     .filter((r) => !(settings.endurance && r.carId) || seated.has(r.userId))
+    // Someone who entered a car for others to drive is registered but does not race.
+    .filter((r) => !idle.has(r.userId))
     .map((r) => {
       const c = r.carId ? cars.get(r.carId) : undefined;
       return { name: r.username, number: numberOf(r.userId), team: r.teamId ? team(r.teamId) : undefined, entry: sharedCar && c ? { id: c.id, number: c.number ?? undefined, plate: c.plate ?? undefined } : undefined };
     });
-  // Owner-entered cars: the owner and the co-drivers, each with the car model. Practice has none of them.
+  // Entered cars: each driver gets the car model. An entry whose entrant is waiting or denied is not staged. Practice has no cars.
   const own = d.race?.sessions.find((x) => x.id === sid)?.type === "practice" ? [] : owner;
-  for (const o of own) if (!drivers.some((x) => x.name.toLowerCase() === o.name.toLowerCase())) drivers.push({ name: o.name, number: numberOf(o.userId), car: o.car, team: undefined, entry: undefined });
+  const stagedIds = new Set(staged.map((r) => r.userId));
+  for (const o of own) {
+    const reg = d.regs.find((r) => r.sessionId === group.root && r.userId === o.ownerId && !r.teamId && r.kind === "driver");
+    if (reg && !stagedIds.has(o.ownerId)) continue;
+    const at = drivers.findIndex((x) => x.name.toLowerCase() === o.name.toLowerCase());
+    if (at >= 0) drivers[at] = { ...drivers[at], car: o.car };
+    else drivers.push({ name: o.name, number: numberOf(o.userId), car: o.car, team: undefined, entry: undefined });
+  }
   await pushSync(env, sid, drivers);
 }
 

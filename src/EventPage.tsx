@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { eventStatus } from "../shared/event-status";
-import { carName, groupTakesTeams, CUT_LABEL, driverUnit, fullNotice, GROUP_URL, inGroup, lineupLine, moveRank, REG_KIND_LABEL, REG_KIND_PLURAL, REG_KINDS, sessionStatusText, spotsLine, statusText, statusTone, type Car, type EventView, type RegistrationView, type RegTeam } from "../shared/registration";
+import { UNLIMITED_SPOTS, carName, groupTakesTeams, CUT_LABEL, driverUnit, fullNotice, GROUP_URL, inGroup, lineupLine, moveRank, REG_KIND_LABEL, REG_KIND_PLURAL, REG_KINDS, sessionStatusText, spotsLine, statusText, statusTone, type Car, type EventView, type RegistrationView, type RegTeam } from "../shared/registration";
 import { PANEL_ROLES, hasAny } from "../shared/teams";
 import type { SessionSummary } from "../shared/types";
 import { startSignIn, useTokenMode } from "./access";
-import { api, myCarApi, ownersApi, registrationApi, type OwnerEntry } from "./api";
+import { api, ownersApi, registrationApi, type OwnerEntry } from "./api";
+import { CoDriverRows, EntryFields, EntryRows, formToEntry, useEntries } from "./EntryFields";
 import { useMe } from "./me";
 import { NotFound } from "./NotFound";
 import { Bd, Box, Title, Tone } from "./site/parts";
@@ -33,7 +34,13 @@ const ERRORS: Record<string, string> = {
   group_required: "Tick the box to confirm you are in the group or have sent a join request.",
   independents_closed: "Independent drivers cannot register for this event.",
   teams_closed: "Teams cannot register for this event.",
-  owners_only: "Owners enter cars from My Car for this event.",
+  car_required: "Choose your car to register for this event.",
+  invalid_car: "Choose a car.",
+  other_cars_off: "This event only takes cars from the list.",
+  too_many_drivers: "That is more drivers than one car can have.",
+  already_driver: "That person already drives a car in this event.",
+  is_owner_elsewhere: "That person has entered another car in this event.",
+  inappropriate: "That text is not allowed.",
   forbidden: "Not allowed.",
   unauthorized: "You are signed out. Sign in again.",
   network: "Could not reach the server. Check your connection.",
@@ -137,17 +144,16 @@ export function EventPage() {
   const byId = (sid: string) => race.sessions.find((s) => s.id === sid) as SessionSummary;
   const now = Date.now();
   const status = eventStatus(race, roots.map((r) => views[r].settings!), now);
-  const owners = race.entryType === "owners";
   return (
     <>
       <Title end={<>{race.championship && <span className="mute">{race.championship} &middot; </span>}<Tone tone={status.tone}>{status.text}</Tone></>}>{race.name}</Title>
       <KeyTimes race={race} roots={roots} mine={mine} views={views} />
-      {owners && <OwnerCars raceId={race.id} />}
-      {!owners && roots.map((root) => {
+      {!!race.carsAsked && <EnteredCars raceId={race.id} />}
+      {roots.map((root) => {
         // A session that is over is not registered for any more.
         const sessions = race.sessions.filter((s) => s.endsAt > now && mine.some((g) => g.sessionId === s.id && g.root === root)).sort((a, b) => a.startsAt - b.startsAt);
         if (sessions.length === 0) return null;
-        return <Group key={root} root={root} sessions={sessions.map((s) => byId(s.id))} views={views} opt={opt} ord={ord} act={act} reload={reload} many={roots.length > 1} />;
+        return <Group key={root} race={race} root={root} sessions={sessions.map((s) => byId(s.id))} views={views} opt={opt} ord={ord} act={act} reload={reload} many={roots.length > 1} />;
       })}
     </>
   );
@@ -156,7 +162,6 @@ export function EventPage() {
 /** Registration windows, choice deadlines and the sessions with what each needs from the viewer, all in one table. */
 function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots: string[]; mine: { sessionId: string; root: string }[]; views: Record<string, RegistrationView> }) {
   const nameOf = (sid: string) => race.sessions.find((s) => s.id === sid)?.name ?? "";
-  const owners = race.entryType === "owners";
   const rows: { key: string; item: ReactNode; what: ReactNode; at: string }[] = [];
   for (const root of roots) {
     const rv = views[root];
@@ -165,7 +170,7 @@ function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots
     rows.push({
       key: `reg:${root}`,
       item: <b>Registration</b>,
-      what: owners ? "Owners enter cars from My Car" : roots.length > 1 ? names : !groupTeams(rv) ? "Independent drivers register themselves" : s.endurance ? "Teams enter cars, staff and guests" : "Teams register drivers, staff and guests",
+      what: roots.length > 1 ? names : !groupTeams(rv) ? "Independent drivers register themselves" : s.endurance ? "Teams enter cars, staff and guests" : "Teams register drivers, staff and guests",
       at: rv.phase === "upcoming" ? `Opens ${fmt.format(s.opensAt)}` : rv.phase === "open" ? `Closes ${fmt.format(s.deadline)}` : `Closed ${fmt.format(s.deadline)}`,
     });
     if (rv.lineupLock !== null) rows.push({ key: `lock:${root}`, item: <b>Lineups lock</b>, what: "Teams change car lineups until", at: fmt.format(rv.lineupLock) });
@@ -202,10 +207,10 @@ function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots
               const link = mine.find((g) => g.sessionId === x.id);
               const v = views[x.id];
               const bits = [
-                !link ? "No registration needed" : owners ? "Entered cars only" : link.root !== x.id ? `Same entries as ${nameOf(link.root)}` : "Registration required",
-                !owners && link && v?.group.find((g) => g.id === x.id)?.teamsOnly ? "Teams only" : "",
-                !owners && link && (v?.group.find((g) => g.id === x.id)?.independentsOnly || (v?.group.length === 1 && v?.settings?.teams === false)) ? "No teams" : "",
-                !owners && v?.settings?.teams !== false && v?.settings?.teamLimit != null ? `${v.settings.teamLimit} drivers per team` : "",
+                !link ? "No registration needed" : link.root !== x.id ? `Same entries as ${nameOf(link.root)}` : "Registration required",
+                link && v?.group.find((g) => g.id === x.id)?.teamsOnly ? "Teams only" : "",
+                link && (v?.group.find((g) => g.id === x.id)?.independentsOnly || (v?.group.length === 1 && v?.settings?.teams === false)) ? "No teams" : "",
+                v?.settings?.teams !== false && v?.settings?.teamLimit != null ? `${v.settings.teamLimit} drivers per team` : "",
                 v?.settings?.attendance ? `Confirm attendance from ${clockFmt.format(x.startsAt - v.settings.attendanceOpens * 60000)}` : "",
               ].filter(Boolean);
               return (
@@ -220,15 +225,17 @@ function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots
           </tbody>
         </table>
       </Bd>
-      {!owners && roots.map((root) => {
+      {roots.map((root) => {
         const rv = views[root];
         const s = rv.settings!;
         if (rv.phase === "upcoming") return null;
         const full = rv.phase === "open" ? fullNotice(rv.counts.driver, s.endurance ? "car" : "driver", { ownReserved: rv.teams.some((t) => t.factory), team: rv.teams.length > 0 }) : null;
+        const lines = REG_KINDS.filter((k) => rv.counts[k].spots > 0 && rv.counts[k].spots < UNLIMITED_SPOTS && (k === "driver" || groupTeams(rv)));
+        if (lines.length === 0 && !full && !(s.factoryReserved > 0 && groupTeams(rv))) return null;
         return (
           <Bd top key={root}>
             {roots.length > 1 && <div className="mute">{race.sessions.filter((x) => mine.some((g) => g.sessionId === x.id && g.root === root)).map((x) => x.name).join(", ")}</div>}
-            {REG_KINDS.filter((k) => rv.counts[k].spots > 0 && (k === "driver" || groupTeams(rv))).map((k) => (
+            {REG_KINDS.filter((k) => rv.counts[k].spots > 0 && rv.counts[k].spots < UNLIMITED_SPOTS && (k === "driver" || groupTeams(rv))).map((k) => (
               <div key={k}>
                 <b>{k === "driver" && s.endurance ? "Cars" : REG_KIND_PLURAL[k]}:</b> {spotsLine(rv.counts[k])}
               </div>
@@ -242,49 +249,44 @@ function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots
   );
 }
 
-/** An Owner cars event takes no direct registration: the cars owners have entered, with their drivers. */
-function OwnerCars({ raceId }: { raceId: string }) {
+/** The cars entered in an event, with their drivers. Cars outside the classes are listed too, marked as not scoring. */
+function EnteredCars({ raceId }: { raceId: string }) {
   const [cars, setCars] = useState<OwnerEntry[] | null>(null);
-  const [mineCar, setMineCar] = useState(false);
-  const { me } = useMe();
   useEffect(() => {
-    ownersApi.entries(raceId).then(setCars, () => setCars([]));
+    const load = () => ownersApi.entries(raceId).then(setCars, () => setCars([]));
+    load();
+    // The registration box below changes entries; this list follows.
+    window.addEventListener("entries-changed", load);
+    return () => window.removeEventListener("entries-changed", load);
   }, [raceId]);
-  useEffect(() => {
-    if (me?.via === "roblox") myCarApi.access().then((a) => setMineCar(a.owner), () => setMineCar(false));
-  }, [me?.id]);
+  if (!cars || cars.length === 0) return null;
   return (
     <Box title="Entered cars">
-      <Bd>{mineCar ? <>Owners enter their cars and co-drivers from <Link to={`/my-car/event/${raceId}`}>My Car</Link>.</> : "Owners enter their cars and co-drivers"}</Bd>
-      {cars && cars.length > 0 && (
-        <Bd flush top>
-          <table className="t">
-            <thead>
-              <tr><th>Car</th><th>Class</th><th>Owner</th><th>Co-drivers</th></tr>
-            </thead>
-            <tbody>
-              {cars.map((c) => (
-                <tr key={c.id}>
-                  <td>{c.car}</td>
-                  <td className="mute">{c.class ?? ""}</td>
-                  <td>{c.owner}</td>
-                  <td className="mute">{c.drivers.join(", ")}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Bd>
-      )}
-      {cars && cars.length === 0 && <Bd top><span className="mute">No cars entered yet.</span></Bd>}
+      <Bd flush>
+        <table className="t">
+          <thead>
+            <tr><th>Car</th><th>Class</th><th>Drivers</th></tr>
+          </thead>
+          <tbody>
+            {cars.map((c) => (
+              <tr key={c.id}>
+                <td>{c.car}</td>
+                <td className="mute">{c.class ?? "Not in a class"}</td>
+                <td className="mute">{c.drivers.join(", ")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Bd>
     </Box>
   );
 }
 
-function Group({ root, sessions, views, opt, ord, act, reload, many }: { root: string; sessions: SessionSummary[]; views: Record<string, RegistrationView>; opt: Record<string, boolean>; ord: Record<string, string[]>; act: Act; reload: () => Promise<unknown>; many: boolean }) {
+function Group({ race, root, sessions, views, opt, ord, act, reload, many }: { root: string; sessions: SessionSummary[]; views: Record<string, RegistrationView>; opt: Record<string, boolean>; ord: Record<string, string[]>; race: EventView["race"]; act: Act; reload: () => Promise<unknown>; many: boolean }) {
   const rv = views[root];
   return (
     <>
-      <MyRegistration root={root} sessions={sessions} views={views} act={act} reload={reload} title={many ? `My registration · ${sessions.map((x) => x.name).join(", ")}` : "My registration"} />
+      <MyRegistration race={race} root={root} sessions={sessions} views={views} act={act} reload={reload} title={many ? `My registration · ${sessions.map((x) => x.name).join(", ")}` : "My registration"} />
       {rv.phase !== "upcoming" && groupTeams(rv) && rv.teams.map((t) => <TeamBox key={t.id} team={t} root={root} sessions={sessions} views={views} opt={opt} ord={ord} act={act} />)}
     </>
   );
@@ -296,8 +298,11 @@ const groupTeams = (rv: RegistrationView) => groupTakesTeams(rv.group);
 const groupCheckText = <>I have joined the <a href={GROUP_URL} target="_blank" rel="noreferrer">RSMA Roblox group</a> or my request is pending</>;
 
 /** The viewer's own registration for one registration group: independents register here, everyone else sees where they stand. */
-function MyRegistration({ root, sessions, views, act, reload, title }: { root: string; sessions: SessionSummary[]; views: Record<string, RegistrationView>; act: Act; reload: () => Promise<unknown>; title: string }) {
+function MyRegistration({ race, root, sessions, views, act, reload, title }: { race: EventView["race"]; root: string; sessions: SessionSummary[]; views: Record<string, RegistrationView>; act: Act; reload: () => Promise<unknown>; title: string }) {
   const { me } = useMe();
+  // An event that asks for a car adds the car, its drivers and insurance to this same form.
+  const carsOn = !!race.carsAsked;
+  const ent = useEntries(race.id, carsOn && !!me);
   const tokens = useTokenMode();
   const rv = views[root];
   const s = rv.settings!;
@@ -327,6 +332,15 @@ function MyRegistration({ root, sessions, views, act, reload, title }: { root: s
       <input type="checkbox" checked={joined} onChange={(e) => setJoined(e.target.checked)} /> {groupCheckText}
     </label>
   );
+  const entryOk = !carsOn || (!!ent.v && formToEntry(ent.v, ent.form).ok);
+  const submit = (): Promise<boolean> => {
+    if (!carsOn) return run(() => registrationApi.independent(root, discord.trim()));
+    return run(async () => {
+      const r = await ownersApi.enter(race.id, { ...formToEntry(ent.v!, ent.form).entry, discord: discord.trim(), group: "pending" });
+      if (r.ok) await ent.reload();
+      return r;
+    });
+  };
   const car = self?.carId ? rv.cars.find((c) => c.id === self.carId) : null;
   const carText = self && s.endurance ? (car ? `${carName(car)} · ${self.rank! <= car.seats ? `Race ${self.rank}` : `Reserve ${self.rank! - car.seats}`}` : self.cut === "denied" ? "Denied" : "No car") : null;
   return (
@@ -354,7 +368,7 @@ function MyRegistration({ root, sessions, views, act, reload, title }: { root: s
                       <td>{carText}</td>
                     </tr>
                   )}
-                  {self.kind === "driver" && !s.endurance && sessions.map((x) => (
+                  {self.kind === "driver" && !s.endurance && !carsOn && sessions.map((x) => (
                     <tr key={x.id}>
                       <td>{x.name}</td>
                       <td>{sessionStatusText(views[x.id]?.self ?? null)}</td>
@@ -372,6 +386,7 @@ function MyRegistration({ root, sessions, views, act, reload, title }: { root: s
                       </tr>
                     );
                   })}
+                  {carsOn && ent.v && me && <EntryRows v={ent.v} setV={(x) => ent.setV(x)} reload={ent.reload} meId={me.id} locked={!open} championship={race.championship ?? ""} />}
                   {self.kind === "driver" && (
                     <tr>
                       <td>Roblox group</td>
@@ -393,8 +408,14 @@ function MyRegistration({ root, sessions, views, act, reload, title }: { root: s
               </Bd>
             )}
           </>
+        ) : carsOn && me && ent.v && ent.v.mine.some((c) => c.ownerId !== me.id) ? (
+          <Bd flush>
+            <table className="t">
+              <CoDriverRows v={ent.v} reload={ent.reload} meId={me.id} locked={!open} />
+            </table>
+          </Bd>
         ) : !me ? (
-          open && indep && tokens ? (
+          open && indep && tokens && !carsOn ? (
             sent ? (
               <Bd>Registered. Staff will contact you on Discord with an access code to sign in.</Bd>
             ) : (
@@ -431,13 +452,14 @@ function MyRegistration({ root, sessions, views, act, reload, title }: { root: s
             <div className="frm">
               <label>Status</label>
               <span>Not registered{teams.length > 0 && !teamsOn ? ". Teams do not take part in this event, so you register yourself." : ""}</span>
+              {carsOn && ent.v && <EntryFields v={ent.v} f={ent.form} set={ent.setForm} />}
               <label htmlFor="dn">Discord username</label>
               <input id="dn" type="text" style={{ maxWidth: 260 }} maxLength={32} value={discord} onChange={(e) => setDiscord(e.target.value)} />
               <span />
               {groupCheck}
               <span />
-              <button className="btn pri" style={{ justifySelf: "start" }} disabled={!discord.trim() || !joined} onClick={() => (teams.length > 0 && teamsOn ? setConfirm(true) : run(() => registrationApi.independent(root, discord.trim())))}>
-                Register as independent
+              <button className="btn pri" style={{ justifySelf: "start" }} disabled={!discord.trim() || !joined || !entryOk} onClick={() => (teams.length > 0 && teamsOn ? setConfirm(true) : submit())}>
+                {carsOn ? "Register" : "Register as independent"}
               </button>
             </div>
           </Bd>
@@ -469,7 +491,7 @@ function MyRegistration({ root, sessions, views, act, reload, title }: { root: s
                 className="btn pri"
                 onClick={async () => {
                   setConfirm(false);
-                  await run(() => registrationApi.independent(root, discord.trim()));
+                  await submit();
                 }}
               >
                 Register as independent
