@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { computeStandings, eventPoints, fmtPoints, fmtWindow, type Line, type Standings as Table, type StandingsData } from "../shared/standings";
+import { computeStandings, eventPoints, forClass, fmtPoints, fmtWindow, type Line, type Standings as Table, type StandingsData } from "../shared/standings";
 import { api } from "./api";
 import { Bd, Box } from "./site/parts";
 import { EnteredResults } from "./EnteredResults";
@@ -31,14 +31,14 @@ function Cells({ line, rounds }: { line: Line; rounds: Table["rounds"] }) {
   );
 }
 
-function Grid({ lines, rounds, teams }: { lines: Line[]; rounds: Table["rounds"]; teams: boolean }) {
+function Grid({ lines, rounds, teams, hasTeams }: { lines: Line[]; rounds: Table["rounds"]; teams: boolean; hasTeams: boolean }) {
   return (
     <table className="t rank">
       <thead>
         <tr>
           <th className="pos">Pos</th>
           <th>{teams ? "Team" : "Driver"}</th>
-          {!teams && <th>Team</th>}
+          {!teams && hasTeams && <th>Team</th>}
           {rounds.map((r, i) => (
             <th key={r.id} className="n" title={r.name}><Link to={roundPath(r)}>R{i + 1}</Link></th>
           ))}
@@ -51,7 +51,7 @@ function Grid({ lines, rounds, teams }: { lines: Line[]; rounds: Table["rounds"]
           <tr key={l.key}>
             <td className="pos">{i + 1}</td>
             <td><b>{l.name}</b></td>
-            {!teams && <td>{l.team ?? <span className="mute">–</span>}</td>}
+            {!teams && hasTeams && <td>{l.team ?? <span className="mute">–</span>}</td>}
             <Cells line={l} rounds={rounds} />
             <td className="n">{l.wins || <span className="mute">–</span>}</td>
             <td className="n fin">{fmtPoints(l.points)}</td>
@@ -67,27 +67,53 @@ export function Standings() {
   const [data, setData] = useState<StandingsData | null>(null);
   const [failed, setFailed] = useState(false);
   const [view, setView] = useState<"drivers" | "teams">("drivers");
+  const [champ, setChamp] = useState<string | undefined>(undefined);
+  const [cls, setCls] = useState("");
   useEffect(() => {
-    api.standings().then(setData, () => setFailed(true));
-  }, []);
+    api.standings(champ).then(setData, () => setFailed(true));
+  }, [champ]);
   if (failed) return <Box title="Standings"><Bd><div className="note">Could not load the standings.</div></Bd></Box>;
   if (!data) return <Box title="Standings"><Bd><div className="note">Loading...</div></Bd></Box>;
-  const s = computeStandings(data.events, data.config);
-  if (s.rounds.length === 0) return <Box title="Standings"><Bd><div className="note">No results yet.</div></Bd></Box>;
-  const lines = view === "drivers" ? s.drivers : s.teams;
+  const current = data.championships.find((c) => c.id === data.championship);
+  const classes = current?.classes ?? [];
+  const activeClass = classes.some((c) => c.name === cls) ? cls : "";
+  const s = computeStandings(activeClass ? forClass(data.events, activeClass) : data.events, data.config);
+  const picker = (
+    <>
+      {data.championships.length > 1 && (
+        <div className="bar">
+          {data.championships.map((c) => (
+            <button key={c.id} className={`btn sm${c.id === data.championship ? " pri" : ""}`} onClick={() => { setChamp(c.id); setCls(""); }}>{c.name}</button>
+          ))}
+        </div>
+      )}
+      {classes.length > 0 && (
+        <div className="bar">
+          {["", ...classes.map((c) => c.name)].map((n) => (
+            <button key={n} className={`btn sm${n === activeClass ? " pri" : ""}`} onClick={() => setCls(n)}>{n || "All classes"}</button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+  if (s.rounds.length === 0) return <>{picker}<Box title="Standings"><Bd><div className="note">No results yet.</div></Bd></Box></>;
+  // Without a single team result there is no teams table and no team column.
+  const anyTeam = data.events.some((e) => e.results.some((r) => r.teamName));
+  const lines = view === "drivers" || !anyTeam ? s.drivers : s.teams;
   return (
     <>
+      {picker}
       <Box
-        title={view === "drivers" ? "Drivers' championship" : "Teams' championship"}
+        title={`${current?.name ?? "Championship"} · ${view === "drivers" ? "Drivers" : "Teams"}${activeClass ? ` · ${activeClass}` : ""}`}
         right={
           <>
             <button className={`btn sm${view === "drivers" ? " pri" : ""}`} onClick={() => setView("drivers")}>Drivers</button>{" "}
-            <button className={`btn sm${view === "teams" ? " pri" : ""}`} onClick={() => setView("teams")}>Teams</button>
+            {anyTeam && <button className={`btn sm${view === "teams" ? " pri" : ""}`} onClick={() => setView("teams")}>Teams</button>}
           </>
         }
       >
         <Bd flush>
-          {lines.length === 0 ? <div className="note" style={{ padding: 8 }}>No teams have scored yet.</div> : <Grid lines={lines} rounds={s.rounds} teams={view === "teams"} />}
+          {lines.length === 0 ? <div className="note" style={{ padding: 8 }}>No teams have scored yet.</div> : <Grid lines={lines} rounds={s.rounds} teams={view === "teams" && anyTeam} hasTeams={anyTeam} />}
         </Bd>
       </Box>
       <Box title="Rounds">

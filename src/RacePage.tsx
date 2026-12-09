@@ -74,14 +74,14 @@ export function RacePage() {
   const results = (
     <>
       {entered && (
-        <Box title={race?.name ?? "\u00A0"} right="Results">
+        <Box title={race ? `${race.name}${race.championship ? ` · ${race.championship}` : ""}` : "\u00A0"} right="Results">
           <Bd flush><EnteredResults results={entered.results} points={entered.points} /></Bd>
         </Box>
       )}
       {(!entered || finished > 0) && (
-        <Box title={race?.name ?? "\u00A0"} right={rows.length ? `${finished} finished` : undefined}>
+        <Box title={race ? `${race.name}${race.championship ? ` · ${race.championship}` : ""}` : "\u00A0"} right={rows.length ? `${finished} finished` : undefined}>
           <Bd flush>
-            {rows.length === 0 ? <div className="bd note">{state ? "No runs recorded." : "Loading timing data..."}</div> : <ResultsTable rows={rows} points={points} />}
+            {rows.length === 0 ? <div className="bd note">{state ? "No runs recorded." : "Loading timing data..."}</div> : <ResultsTable rows={rows} points={points} classes={race?.classes} />}
           </Bd>
         </Box>
       )}

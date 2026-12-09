@@ -1,7 +1,9 @@
 import type { Hono, MiddlewareHandler } from "hono";
+import type { ChampClass } from "../shared/championships";
 import type { Me } from "../shared/types";
 import type { AdminEnv } from "./admin";
 import { groupResults, resultQueries } from "./session-results";
+import { classOf, loadChampionships, DEFAULT_CHAMPIONSHIP } from "./championships";
 import { classify, type RaceState } from "../shared/race";
 import { cleanUsername, configProblem, DEFAULT_CONFIG, eventProblem, MAX_ROWS, type ChampEvent, type PointsConfig, type ResultRow, type StandingsData } from "../shared/standings";
 
@@ -42,19 +44,23 @@ export async function loadConfig(db: D1Database): Promise<PointsConfig> {
 }
 
 /** Settings, hand-entered events, and the sessions marked for the championship, scored from their finished runs. */
-export async function loadStandings(env: { DB: D1Database; RACE: DurableObjectNamespace }): Promise<StandingsData> {
+export async function loadStandings(env: { DB: D1Database; RACE: DurableObjectNamespace }, wanted?: string | null): Promise<StandingsData> {
   const db = env.DB;
+  const championships = await loadChampionships(db);
+  const champ = championships.find((c) => c.id === wanted) ?? championships.find((c) => c.id === DEFAULT_CHAMPIONSHIP) ?? championships[0];
+  const classes = champ?.classes ?? [];
+  const cid = champ?.id ?? DEFAULT_CHAMPIONSHIP;
   const [cfg, events, results, sessions, enteredRows, enteredStints] = await db.batch([
     db.prepare("SELECT value FROM settings WHERE key = ?").bind(KEY),
-    db.prepare("SELECT id, name, held_at AS heldAt, half, mode, window_ms AS windowMs FROM championship_events ORDER BY held_at, name"),
+    db.prepare("SELECT id, name, held_at AS heldAt, half, mode, window_ms AS windowMs FROM championship_events WHERE championship_id = ? ORDER BY held_at, name").bind(cid),
     db.prepare(
       `SELECT r.event_id AS eventId, r.position, r.username, r.team_id AS teamId, COALESCE(t.name, r.team_name) AS teamName, r.time_ms AS timeMs, r.gap_ms AS gapMs
-       FROM championship_results r LEFT JOIN teams t ON t.id = r.team_id ORDER BY r.event_id, r.position`,
-    ),
+       FROM championship_results r LEFT JOIN teams t ON t.id = r.team_id WHERE r.event_id IN (SELECT id FROM championship_events WHERE championship_id = ?) ORDER BY r.event_id, r.position`,
+    ).bind(cid),
     db.prepare(
       `SELECT s.id, s.name, r.name AS raceName, s.starts_at AS startsAt, s.half_points AS halfPoints, s.scoring, s.window_ms AS windowMs
-       FROM sessions s JOIN races r ON r.id = s.race_id WHERE s.championship = 1 AND s.starts_at <= ?`,
-    ).bind(Date.now()),
+       FROM sessions s JOIN races r ON r.id = s.race_id WHERE s.championship = 1 AND r.championship_id = ? AND s.starts_at <= ?`,
+    ).bind(cid, Date.now()),
     ...resultQueries(db),
   ]);
   let config: PointsConfig = DEFAULT_CONFIG;
@@ -72,14 +78,14 @@ export async function loadStandings(env: { DB: D1Database; RACE: DurableObjectNa
   }
   const manual: ChampEvent[] = (events.results as unknown as EventRow[]).map((e) => ({ ...e, half: !!e.half, results: byEvent.get(e.id) ?? [] }));
   const entered = groupResults(enteredRows.results as never, enteredStints.results as never);
-  const live = await Promise.all((sessions.results as unknown as SessionEv[]).map((s) => sessionEvent(env, s, entered.get(s.id))));
-  return { config, events: [...manual, ...live.filter((e): e is ChampEvent => e != null)] };
+  const live = await Promise.all((sessions.results as unknown as SessionEv[]).map((s) => sessionEvent(env, s, entered.get(s.id), classes)));
+  return { config, championships, championship: cid, events: [...manual, ...live.filter((e): e is ChampEvent => e != null)] };
 }
 
 /** One session as a scored event: the results typed in, or else its best finished run per driver, in order of final time. Null while there are none. */
-async function sessionEvent(env: { RACE: DurableObjectNamespace }, s: SessionEv, typed: ResultRow[] | undefined): Promise<ChampEvent | null> {
+async function sessionEvent(env: { RACE: DurableObjectNamespace }, s: SessionEv, typed: ResultRow[] | undefined, classes: ChampClass[]): Promise<ChampEvent | null> {
   // Results typed in against the session win over its timing.
-  if (typed && typed.length > 0) return { id: s.id, sessionId: s.id, entered: true, name: `${s.raceName} · ${s.name}`, heldAt: s.startsAt, half: !!s.halfPoints, mode: s.scoring, windowMs: s.windowMs, results: typed };
+  if (typed && typed.length > 0) return { id: s.id, sessionId: s.id, entered: true, name: `${s.raceName} · ${s.name}`, heldAt: s.startsAt, half: !!s.halfPoints, mode: s.scoring, windowMs: s.windowMs, results: typed.map((r) => ({ ...r, class: r.class ?? classOf(classes, r.car) })) };
   try {
     const res = await env.RACE.get(env.RACE.idFromName(s.id)).fetch("http://do/state");
     const { state } = (await res.json()) as { state: RaceState };
@@ -93,7 +99,7 @@ async function sessionEvent(env: { RACE: DurableObjectNamespace }, s: SessionEv,
       half: !!s.halfPoints,
       mode: s.scoring,
       windowMs: s.windowMs,
-      results: rows.map((r, i) => ({ position: i + 1, username: r.name, teamId: r.team ?? null, teamName: r.teamName ?? null, timeMs: r.finalMs!, gapMs: null })),
+      results: rows.map((r, i) => ({ position: i + 1, username: r.name, class: classOf(classes, r.car), teamId: r.team ?? null, teamName: r.teamName ?? null, timeMs: r.finalMs!, gapMs: null })),
     };
   } catch {
     return null;
@@ -130,9 +136,9 @@ async function parseEvent(db: D1Database, id: string, b: Body): Promise<ChampEve
   return eventProblem(ev) ? "invalid" : ev;
 }
 
-const saveEvent = (db: D1Database, ev: ChampEvent, create: boolean) => [
+const saveEvent = (db: D1Database, ev: ChampEvent, create: boolean, cid = DEFAULT_CHAMPIONSHIP) => [
   create
-    ? db.prepare("INSERT INTO championship_events (id, name, held_at, half, mode, window_ms, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(ev.id, ev.name, ev.heldAt, ev.half ? 1 : 0, ev.mode, ev.windowMs, Date.now())
+    ? db.prepare("INSERT INTO championship_events (id, name, held_at, half, mode, window_ms, created_at, championship_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(ev.id, ev.name, ev.heldAt, ev.half ? 1 : 0, ev.mode, ev.windowMs, Date.now(), cid)
     : db.prepare("UPDATE championship_events SET name = ?, held_at = ?, half = ?, mode = ?, window_ms = ? WHERE id = ?").bind(ev.name, ev.heldAt, ev.half ? 1 : 0, ev.mode, ev.windowMs, ev.id),
   ...(create ? [] : [db.prepare("DELETE FROM championship_results WHERE event_id = ?").bind(ev.id)]),
   ...ev.results.map((r) =>
@@ -143,7 +149,7 @@ const saveEvent = (db: D1Database, ev: ChampEvent, create: boolean) => [
 /** Admin routes under /api/admin/standings, behind the races role. */
 export function mountStandingsAdmin(app: Hono<{ Bindings: AdminEnv; Variables: { me: Me } }>, g: MiddlewareHandler) {
   app.get("/standings", g, async (c) => {
-    const [data, teams] = await Promise.all([loadStandings(c.env), c.env.DB.prepare("SELECT name FROM teams ORDER BY lower(name)").all<{ name: string }>()]);
+    const [data, teams] = await Promise.all([loadStandings(c.env, c.req.query("championship")), c.env.DB.prepare("SELECT name FROM teams ORDER BY lower(name)").all<{ name: string }>()]);
     return c.json({ ...data, teams: teams.results.map((t) => t.name) });
   });
 
@@ -159,7 +165,9 @@ export function mountStandingsAdmin(app: Hono<{ Bindings: AdminEnv; Variables: {
     const id = `ch_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
     const ev = await parseEvent(c.env.DB, id, (await c.req.json().catch(() => ({}))) as Body);
     if (typeof ev === "string") return c.json({ error: ev }, 400);
-    await c.env.DB.batch(saveEvent(c.env.DB, ev, true));
+    const body = (await c.req.json().catch(() => ({}))) as { championshipId?: unknown };
+    const cid = typeof body.championshipId === "string" && (await c.env.DB.prepare("SELECT 1 FROM championships WHERE id = ?").bind(body.championshipId).first()) ? body.championshipId : DEFAULT_CHAMPIONSHIP;
+    await c.env.DB.batch(saveEvent(c.env.DB, ev, true, cid));
     return c.json({ id });
   });
 

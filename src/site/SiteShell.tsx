@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { startSignIn } from "../access";
-import { api } from "../api";
+import { api, myCarApi } from "../api";
 import { useMe } from "../me";
 import { ownedTeams } from "../regUi";
 import { DISCORD_URL } from "../Shell";
@@ -15,10 +15,16 @@ export function SiteShell({ children }: { children: ReactNode }) {
   const staff = !!me && me.roles.some((r) => r !== "steward");
   const team = !!me && me.memberships.length > 0;
   const owner = ownedTeams(me).length > 0;
+  // Car owners (added by an admin) have a My Car tab.
+  const [carOwner, setCarOwner] = useState(false);
+  useEffect(() => {
+    if (!me || me.via !== "roblox") return setCarOwner(false);
+    myCarApi.access().then((a) => setCarOwner(a.owner), () => setCarOwner(false));
+  }, [me?.id]);
   // The tab carries the team's name; several teams share "My Teams". A long name is cut short, the full name is its tooltip.
   const teamLabel = me && me.memberships.length === 1 ? me.memberships[0].name : "My Teams";
   // Team session registration belongs to the My Team tab; timing pages to Home.
-  const onTeam = pathname.startsWith("/my-team") || /^\/(session|race)\/[^/]+\/register$/.test(pathname);
+  const onTeam = pathname.startsWith("/my-team");
   const tab = (to: string, label: ReactNode, on?: boolean, cls?: string, title?: string) => (
     <NavLink to={to} end title={title} className={({ isActive }) => `${cls ?? ""}${(on ?? isActive) ? " on" : ""}`}>
       {label}
@@ -56,12 +62,13 @@ export function SiteShell({ children }: { children: ReactNode }) {
         <div className="chk" />
         <nav className="tabs">
           {tab("/", "Home", pathname === "/" || pathname.startsWith("/race/") || (pathname.startsWith("/session/") && !onTeam))}
-          {tab("/schedule", "Schedule")}
+          {tab("/schedule", "Schedule", pathname === "/schedule")}
           {tab("/standings", "Standings", pathname.startsWith("/standings"))}
-          {tab("/driver-registration", "Become a Driver")}
+          {tab("/driver-registration", "Take part in an Event", pathname === "/driver-registration" || pathname.startsWith("/event/"))}
           {!owner && tab("/team-registration", "Team Registration")}
           {tab("/work-at-rsma", "Work at the RSMA")}
           <span className="sp" />
+          {carOwner && tab("/my-car", "My Car", pathname.startsWith("/my-car"))}
           {team && tab("/my-team", <span style={{ display: "inline-block", maxWidth: "16ch", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", verticalAlign: "bottom" }}>{teamLabel}</span>, onTeam, undefined, teamLabel)}
           {staff && tab("/admin", "Admin", pathname.startsWith("/admin"), "staff")}
         </nav>

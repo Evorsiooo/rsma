@@ -36,7 +36,16 @@ async function load(c: C, teamId: string): Promise<MyTeam | null> {
   const members = results.map((m) => ({ id: m.id, username: m.username, roles: parseRoles(m.roles) }));
   const mine = members.find((m) => m.id === c.get("me").id);
   if (!mine) return null;
-  return { ...t, roles: mine.roles, members };
+  const [inC, reqC, allC] = await c.env.DB.batch([
+    c.env.DB.prepare("SELECT c.id, c.name FROM team_championships x JOIN championships c ON c.id = x.championship_id WHERE x.team_id = ? ORDER BY c.created_at").bind(teamId),
+    c.env.DB.prepare("SELECT c.id, c.name FROM team_join_requests x JOIN championships c ON c.id = x.championship_id WHERE x.team_id = ? ORDER BY c.created_at").bind(teamId),
+    c.env.DB.prepare("SELECT id, name FROM championships ORDER BY created_at, lower(name)"),
+  ]);
+  const championships = inC.results as { id: string; name: string }[];
+  const requested = reqC.results as { id: string; name: string }[];
+  const taken = new Set([...championships, ...requested].map((x) => x.id));
+  const available = (allC.results as { id: string; name: string }[]).filter((x) => !taken.has(x.id));
+  return { ...t, roles: mine.roles, members, championships, requested, available };
 }
 
 myTeams.get("/", async (c) => c.json(c.get("me").memberships));
@@ -53,6 +62,24 @@ async function manager(c: C): Promise<MyTeam | Response> {
   if (!hasAny(team.roles, MANAGER_ROLES)) return c.json({ error: "forbidden" }, 403);
   return team;
 }
+
+/** A manager asks for the team to join another championship; an admin approves it. */
+myTeams.post("/:teamId/championships", async (c) => {
+  const team = await manager(c);
+  if (team instanceof Response) return team;
+  const body = (await c.req.json().catch(() => ({}))) as { championshipId?: unknown };
+  const id = typeof body.championshipId === "string" ? body.championshipId : "";
+  if (!team.available.some((x) => x.id === id)) return c.json({ error: "invalid" }, 400);
+  await c.env.DB.prepare("INSERT OR IGNORE INTO team_join_requests (team_id, championship_id, requested_by, created_at) VALUES (?, ?, ?, ?)").bind(team.id, id, c.get("me").id, Date.now()).run();
+  return c.json({ ok: true });
+});
+
+myTeams.delete("/:teamId/championships/:cid", async (c) => {
+  const team = await manager(c);
+  if (team instanceof Response) return team;
+  await c.env.DB.prepare("DELETE FROM team_join_requests WHERE team_id = ? AND championship_id = ?").bind(team.id, c.req.param("cid")).run();
+  return c.json({ ok: true });
+});
 
 myTeams.post("/:teamId/members", async (c) => {
   const team = await manager(c);

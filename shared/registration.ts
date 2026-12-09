@@ -1,6 +1,7 @@
 export type RegKind = "driver" | "employee" | "spectator";
 export const REG_KINDS: RegKind[] = ["driver", "employee", "spectator"];
-export const REG_KIND_LABEL: Record<RegKind, string> = { driver: "Driver", employee: "Employee", spectator: "Spectator" };
+export const REG_KIND_LABEL: Record<RegKind, string> = { driver: "Driver", employee: "Team staff", spectator: "Guest" };
+export const REG_KIND_PLURAL: Record<RegKind, string> = { driver: "Drivers", employee: "Team staff", spectator: "Guests" };
 
 /** Roblox group membership: joined, join request pending, or not yet confirmed. */
 export type GroupStatus = "joined" | "pending" | "unverified";
@@ -18,6 +19,8 @@ export interface RegSettings {
   /** Driver slots held for each factory team. */
   factoryReserved: number;
   independents: boolean;
+  /** Teams can register drivers, staff and guests; off when the event is for independent drivers and car owners only. */
+  teams: boolean;
   /** Most driver spots all teams together can take; null for no cap. */
   teamCap: number | null;
   /** Most drivers each team fields in this session, chosen by the team; null for no limit. Not shared with the group. */
@@ -50,6 +53,10 @@ export interface RegSummary {
   root: string;
   /** This session does not take independent drivers, even though the group registration does. */
   teamsOnly: boolean;
+  /** Teams can register for this session or one linked to it. */
+  teams: boolean;
+  /** This session does not take teams, even though the group registration does. */
+  independentsOnly: boolean;
   /** Most drivers each team fields in this session; null for no limit. */
   teamLimit: number | null;
   /** Teams choose their drivers until this time; null with no limit. */
@@ -61,7 +68,12 @@ export interface RegGroupMember {
   id: string;
   name: string;
   teamsOnly: boolean;
+  teams: boolean;
+  independentsOnly: boolean;
 }
+
+/** Teams can register for this registration: any session of its group takes them. */
+export const groupTakesTeams = (group: RegGroupMember[]): boolean => group.length === 0 || group.some((m) => m.teams);
 
 export interface SpotCount {
   spots: number;
@@ -78,7 +90,16 @@ export const regPhase = (s: Pick<RegSettings, "opensAt" | "deadline">, now: numb
 /** "out": registered with the group but not fielded by their team in this session. */
 export type Cut = "in" | "waitlist" | "denied" | "out";
 
-export const CUT_LABEL: Record<Cut, string> = { in: "In", waitlist: "Waiting", denied: "Denied", out: "Not in this session" };
+/** Entry status: Accepted, Waiting, Denied. "out" is accepted by the event but not fielded by the team in one session. */
+export const CUT_LABEL: Record<Cut, string> = { in: "Accepted", waitlist: "Waiting", denied: "Denied", out: "Not racing" };
+
+/** Status of an entry in one session: "Racing" or "Not racing" when the entry is accepted, else the entry status. */
+export function sessionStatusText(r: Pick<Registration, "cut" | "waitPos"> | null): string {
+  return !r || r.cut === "out" ? "Not racing" : r.cut === "in" ? "Racing" : statusText(r);
+}
+
+/** Tone of a status, for the text colour: the kit's green, yellow and red. */
+export const statusTone = (cut: Cut | null): "green" | "yellow" | "red" | undefined => (cut === "in" || cut === "out" ? "green" : cut === "waitlist" ? "yellow" : cut === "denied" ? "red" : undefined);
 
 export interface Registration {
   userId: string;
@@ -141,6 +162,8 @@ export interface RegistrationView {
   staff: boolean;
   /** Teams the viewer registers for. */
   teams: RegTeam[];
+  /** Teams the viewer manages that are not in this event's championship, so cannot register here. */
+  outsideTeams: string[];
   /** Staff see everyone, team managers their teams, an independent their own. */
   registrations: Registration[];
   /** Endurance events only: the cars entered, for staff all of them, for team managers their teams' cars. */
@@ -156,8 +179,9 @@ export interface RegistrationView {
  * is in which session. Teams are always eligible; a linked session that does not take
  * independents leaves independent drivers out. A session on its own keeps everyone staff entered by hand.
  */
-export function eligibleFor<T extends { kind: RegKind; teamId: string | null }>(regs: T[], s: Pick<RegSettings, "independents">, linked: boolean): T[] {
-  return linked && !s.independents ? regs.filter((r) => r.kind !== "driver" || r.teamId) : regs;
+export function eligibleFor<T extends { kind: RegKind; teamId: string | null }>(regs: T[], s: Pick<RegSettings, "independents" | "teams">, linked: boolean): T[] {
+  if (!linked) return regs;
+  return regs.filter((r) => r.kind !== "driver" || (r.teamId ? s.teams !== false : s.independents));
 }
 
 interface CutInput {
@@ -316,9 +340,9 @@ export function waitPositions(regs: { userId: string; kind: RegKind; at: number;
 
 // ---- Wording, shared so every screen says the same thing -------------------------------------
 
-/** "In", "Waiting, position 2", "Denied". */
+/** "Accepted", "Waiting #2", "Denied". */
 export function statusText(r: Pick<Registration, "cut" | "waitPos">): string {
-  return r.cut === "waitlist" && r.waitPos ? `Waiting, position ${r.waitPos}` : CUT_LABEL[r.cut];
+  return r.cut === "waitlist" && r.waitPos ? `Waiting #${r.waitPos}` : r.cut === "out" ? CUT_LABEL.in : CUT_LABEL[r.cut];
 }
 
 /** The one sentence that says how spots are given out. */

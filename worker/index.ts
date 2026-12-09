@@ -6,9 +6,11 @@ import { getCookie } from "hono/cookie";
 import { SESSION_COOKIE } from "./auth/session";
 import { admin } from "./admin";
 import { myTeams } from "./my-team";
+import { myCar } from "./my-car";
 import { attendance } from "./attendance";
 import { registration } from "./registration";
 import { segmentLabelOf, tracks } from "./tracks";
+import { owners, ownerCarsOf } from "./owners";
 import { syncRegistered, teamWithCar } from "./stage";
 import { loadConfig, loadStandings } from "./standings";
 import { publicResults } from "./session-results";
@@ -50,9 +52,15 @@ app.use("/api/*", async (c, next) => {
 app.route("/api/auth", auth);
 app.route("/api/admin", admin);
 app.route("/api/my-teams", myTeams);
+app.route("/api/my-car", myCar);
 app.route("/api/registration", registration);
 app.route("/api/attendance", attendance);
 app.route("/api/tracks", tracks);
+app.get("/api/owner-entries/:raceId", async (c) => {
+  const cars = await ownerCarsOf(c.env.DB, c.req.param("raceId"));
+  return c.json(cars.map((x) => ({ id: x.id, car: x.car, class: x.class, owner: x.ownerName, drivers: x.drivers.map((d) => d.username) })));
+});
+app.route("/api/owners", owners);
 
 app.get("/api/config", async (c) => {
   const [token, aiVoice] = await Promise.all([tokenMode(c.env.DB), aiVoiceOn(c.env.DB)]);
@@ -67,7 +75,8 @@ app.get("/api/health", async (c) => {
 });
 
 // Public: races that are active and not expired.
-app.get("/api/races", async (c) => c.json(await loadRaces(c.env.DB, "WHERE status = 'active' AND expires_at > ?1 ORDER BY expires_at ASC")));
+// An event without sessions is a draft: staff see it in the admin, the public does not.
+app.get("/api/races", async (c) => c.json((await loadRaces(c.env.DB, "WHERE status = 'active' AND expires_at > ?1 ORDER BY expires_at ASC")).filter((r) => r.sessions.length > 0)));
 
 // Public: archived or expired races, newest first. Their results stay readable.
 app.get("/api/races/past", async (c) =>
@@ -75,7 +84,7 @@ app.get("/api/races/past", async (c) =>
 );
 
 // Public: championship points table inputs (settings and every scored event).
-app.get("/api/standings", async (c) => c.json(await loadStandings(c.env)));
+app.get("/api/standings", async (c) => c.json(await loadStandings(c.env, c.req.query("championship"))));
 
 app.get("/api/races/:id", async (c) => {
   const [race] = await loadRaces(c.env.DB, "WHERE id = ?2", c.req.param("id"));
@@ -235,7 +244,11 @@ app.post("/api/sessions/:id/cmd", async (c) => {
 app.get("/api/teams", async (c) => {
   const me = await getMe(c.env, getCookie(c, SESSION_COOKIE));
   if (!me) return c.json({ error: "unauthorized" }, 401);
-  const { results } = await c.env.DB.prepare("SELECT id, name FROM teams ORDER BY lower(name)").all<{ id: string; name: string }>();
+  // With ?session=: only the teams of that event's championship.
+  const sid = c.req.query("session");
+  const { results } = sid
+    ? await c.env.DB.prepare("SELECT id, name FROM teams WHERE id IN (SELECT team_id FROM team_championships WHERE championship_id = (SELECT championship_id FROM races WHERE id = (SELECT race_id FROM sessions WHERE id = ?))) ORDER BY lower(name)").bind(sid).all<{ id: string; name: string }>()
+    : await c.env.DB.prepare("SELECT id, name FROM teams ORDER BY lower(name)").all<{ id: string; name: string }>();
   return c.json(results);
 });
 
@@ -277,6 +290,18 @@ app.post("/api/sessions/:id/team/:teamId/pit", async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as { fromMs?: unknown; toMs?: unknown; entry?: unknown };
   const cmd = { type: "pitAdd", team: r.team.id, teamName: r.team.name, entry: typeof body.entry === "string" ? body.entry : undefined, fromMs: Number(body.fromMs), toMs: Number(body.toMs), lengthMs: r.info.session.endsAt - r.info.session.startsAt };
   return doOf(c.env, r.id).fetch("http://do/cmd", { method: "POST", body: JSON.stringify({ cmd, actor: r.me.username }) });
+});
+
+// Stewards: who holds a driver number at this event.
+app.get("/api/sessions/:id/number/:n", async (c) => {
+  const me = await getMe(c.env, getCookie(c, SESSION_COOKIE));
+  if (!me) return c.json({ error: "unauthorized" }, 401);
+  const info = await loadSession(c.env.DB, c.req.param("id"));
+  if (!info) return c.json({ error: "not_found" }, 404);
+  if (!(await isRaceSteward(c.env, me, info.race.id))) return c.json({ error: "forbidden" }, 403);
+  const n = Number(c.req.param("n"));
+  const row = Number.isInteger(n) ? await c.env.DB.prepare("SELECT u.username FROM driver_numbers d JOIN users u ON u.roblox_id = d.roblox_id WHERE d.race_id = ? AND d.number = ?").bind(info.race.id, n).first<{ username: string }>() : null;
+  return row ? c.json({ username: row.username }) : c.json({ error: "not_found" }, 404);
 });
 
 // Yellow flags: a team reports a segment (only stewards see it, and the team its own report) or withdraws its report.

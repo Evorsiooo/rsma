@@ -1,3 +1,4 @@
+@font-face { font-family: "Archivo"; font-style: italic; font-weight: 800; font-stretch: 125%; font-display: swap; src: url(/fonts/archivo-italic-800-125.ttf) format("truetype"); }
 /* RSMA website look: white and blue, early-2000s sports-site styling.
    Applies only while <body class="is-site"> (the website). Flagman (steward, team and driver pages) keeps the kit look.
    The kit primitives (r-*) used by the admin pages and dialogs are re-skinned at the bottom of this file. */
@@ -69,8 +70,6 @@ body.is-site .tabs a {
 body.is-site .tabs a:hover { background: linear-gradient(#fff, #fff4b8); color: var(--s-blue-d); }
 body.is-site .tabs a.on { background: linear-gradient(#4a74dc, #0031a7); color: #fff; border-color: var(--s-blue-dd); margin-bottom: -3px; padding-top: 6px; padding-bottom: 5px; }
 body.is-site .tabs .sp { flex: 1; min-width: 8px; }
-body.is-site .tabs a.staff { background: linear-gradient(#fff, #cfd6e6); border-color: #7a869f; color: #2b3550; }
-body.is-site .tabs a.staff.on { background: linear-gradient(#4a74dc, #0031a7); color: #fff; border-color: var(--s-blue-dd); }
 body.is-site .main { flex: 1; }
 body.is-site .foot {
   border-top: 3px solid var(--s-blue); background: var(--s-pale); padding: 8px 12px; font-size: 11px; color: var(--s-mute);
@@ -118,6 +117,13 @@ body.is-site .frm .full { grid-column: 2; }
 @media (max-width: 560px) { body.is-site .frm { grid-template-columns: 1fr; } body.is-site .frm .full { grid-column: 1; } }
 body.is-site .lead { background: var(--s-pale); padding: 12px; }
 body.is-site .lead p { margin-bottom: 10px; }
+/* Page title: the one strip on a page that names it (an event), built from the lead block. */
+body.is-site .title { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: var(--s-pale); border: 1px solid var(--s-line); border-left: 4px solid var(--s-blue); padding: 8px 12px; margin-bottom: 10px; }
+body.is-site .title h1 { font-size: 20px; color: var(--s-blue); }
+body.is-site .title .end { display: flex; align-items: center; gap: 8px; }
+body.is-site .tone-green { color: #14662b; }
+body.is-site .tone-yellow { color: #8a6d00; }
+body.is-site .tone-red { color: #9e0b23; }
 body.is-site .sep { border: 0; border-top: 1px dotted var(--s-line); margin: 8px 0; }
 
 /* ---- sub tabs (admin) ---- */

@@ -1,3 +1,5 @@
+import type { Command } from "../shared/commands";
+import { numbersOf, ownerDriversOf, ownerSettings } from "./owners";
 import type { AdminEnv } from "./admin";
 import { whoIsPresent } from "../shared/attendance";
 import { raceDrivers } from "../shared/registration";
@@ -41,20 +43,40 @@ async function syncOne(env: AdminEnv, d: EventData, sid: string, present0: Set<s
   // Only a race shares one car between a team car's drivers (one number, one timing row, driver swaps). In practice and
   // time trials every driver is a car of their own.
   const sharedCar = settings.endurance && d.race?.sessions.find((x) => x.id === sid)?.type === "race";
-  const drivers = staged
+  const raceId = d.race?.id;
+  const [owner, nums] = raceId ? await Promise.all([ownerDriversOf(env.DB, raceId), numbersOf(env.DB, raceId)]) : [[], new Map<string, number>()];
+  const numberOf = (userId: string) => (nums.has(userId) ? String(nums.get(userId)) : undefined);
+  const drivers: SyncDriver[] = staged
     .filter((r) => !(settings.endurance && r.carId) || seated.has(r.userId))
     .map((r) => {
       const c = r.carId ? cars.get(r.carId) : undefined;
-      return { name: r.username, team: r.teamId ? team(r.teamId) : undefined, entry: sharedCar && c ? { id: c.id, number: c.number ?? undefined, plate: c.plate ?? undefined } : undefined };
+      return { name: r.username, number: numberOf(r.userId), team: r.teamId ? team(r.teamId) : undefined, entry: sharedCar && c ? { id: c.id, number: c.number ?? undefined, plate: c.plate ?? undefined } : undefined };
     });
+  // Owner-entered cars: the owner and the co-drivers, each with the car model. Practice has none of them.
+  const own = d.race?.sessions.find((x) => x.id === sid)?.type === "practice" ? [] : owner;
+  for (const o of own) if (!drivers.some((x) => x.name.toLowerCase() === o.name.toLowerCase())) drivers.push({ name: o.name, number: numberOf(o.userId), car: o.car, team: undefined, entry: undefined });
+  await pushSync(env, sid, drivers);
+}
+
+type SyncDriver = Extract<Command, { type: "syncReg" }>["drivers"][number];
+
+async function pushSync(env: AdminEnv, sid: string, drivers: object[]) {
   const stub = env.RACE.get(env.RACE.idFromName(sid));
   await stub.fetch("http://do/cmd", { method: "POST", body: JSON.stringify({ cmd: { type: "syncReg", drivers }, actor: "Registration" }) });
+}
+
+/** A session with no registration of its own but an owner entry list: stage just those cars. */
+async function syncOwnersOnly(env: AdminEnv, sid: string): Promise<void> {
+  const s = await env.DB.prepare("SELECT race_id AS raceId, type, ends_at AS endsAt FROM sessions WHERE id = ?").bind(sid).first<{ raceId: string; type: string; endsAt: number }>();
+  if (!s || s.endsAt <= Date.now() || s.type === "practice" || !(await ownerSettings(env.DB, s.raceId)).enabled) return;
+  const [owner, nums] = await Promise.all([ownerDriversOf(env.DB, s.raceId), numbersOf(env.DB, s.raceId)]);
+  await pushSync(env, sid, owner.map((o) => ({ name: o.name, car: o.car, number: nums.has(o.userId) ? String(nums.get(o.userId)) : undefined })));
 }
 
 /** Sync every session the registration of `sid` covers, each with its own spots and eligibility. One database read for all of them. */
 export async function syncRegistered(env: AdminEnv, sid: string): Promise<void> {
   const d = await loadEventData(env, null, { sessionId: sid }, true);
-  if (!d.settings.has(sid)) return;
+  if (!d.settings.has(sid)) return syncOwnersOnly(env, sid);
   // A session that is already over keeps the queue it ended with: registrations added later must not put queued rows into its results.
   const now = Date.now();
   const over = new Set((d.race?.sessions ?? []).filter((x) => x.endsAt <= now).map((x) => x.id));

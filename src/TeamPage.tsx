@@ -293,7 +293,7 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
     <div className="page">
       <Topbar end={<SettingsButton onClick={() => audio.setSettingsOpen(true)} />}>
         <span className="r-text">{team.name}</span>
-        <span className="r-text r-text--dim">{race.name}</span>
+        <span className="r-text r-text--dim">{race.name}{race.championship ? ` · ${race.championship}` : ""}</span>
         <SessionSelect sessions={race.sessions} current={session.id} suffix={`/team/${team.id}`} width={180} />
       </Topbar>
       <div className="r-row" style={{ flex: "1 1 0", minHeight: 0, padding: 4, gap: 4 }}>
@@ -493,6 +493,7 @@ function Panel({ sessionId, info, team }: { sessionId: string; info: SessionInfo
                 selId={selId}
                 onSelect={setSelId}
                 bestFinal={bestFinal}
+                classes={race.classes}
                 mine={(r) => r.team === team.id}
                 modeLabel={session.selfTimed ? modeText : undefined}
                 onRadio={state?.onRadio}

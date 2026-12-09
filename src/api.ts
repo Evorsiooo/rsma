@@ -1,8 +1,9 @@
 import type { AttendanceStatus, AttendanceView } from "../shared/attendance";
 import type { EventView, GroupStatus, RegKind, RegSettings, RegSummary, RegistrationView } from "../shared/registration";
 import type { TeamRole } from "../shared/teams";
-import type { AdminRace, AdminTeam, AdminUser, Me, MyTeam, RaceSummary, Role, SessionInfo, SessionType, SystemInfo, Team } from "../shared/types";
+import type { AdminRace, AdminTeam, EntryType, AdminUser, Me, MyTeam, RaceSummary, Role, SessionInfo, SessionType, SystemInfo, Team } from "../shared/types";
 import type { StandingsData, PointsConfig, ResultRow } from "../shared/standings";
+import type { Championship } from "../shared/championships";
 import type { Command } from "../shared/commands";
 import type { TrackGeometry, TrackInfo, TrackListItem } from "../shared/track";
 import type { RaceState } from "../shared/race";
@@ -27,8 +28,9 @@ export const api = {
   sessionState: (id: string) => get<{ state: RaceState; now: number }>(`/api/sessions/${id}/state`),
   races: () => get<RaceSummary[]>("/api/races"),
   pastRaces: () => get<RaceSummary[]>("/api/races/past"),
-  teams: () => get<Team[]>("/api/teams"),
-  standings: () => get<StandingsData>("/api/standings"),
+  teams: (sessionId?: string) => get<Team[]>(sessionId ? `/api/teams?session=${sessionId}` : "/api/teams"),
+  standings: (championship?: string) => get<StandingsData>(`/api/standings${championship ? `?championship=${encodeURIComponent(championship)}` : ""}`),
+  driverNumber: (sessionId: string, n: number) => get<{ username: string }>(`/api/sessions/${sessionId}/number/${n}`),
   track: (id: string) => get<TrackInfo>(`/api/tracks/${id}`),
 };
 
@@ -88,8 +90,8 @@ export const admin = {
   setRoles: (id: string, roles: Role[]) => send("PUT", `/api/admin/users/${id}/roles`, { roles }),
   races: () => get<AdminRace[]>("/api/admin/races"),
   deleteRace: (id: string) => send("DELETE", `/api/admin/races/${id}`),
-  createRace: (name: string, expiresAt: number) => send("POST", "/api/admin/races", { name, expiresAt }),
-  patchRace: (id: string, patch: { name?: string; expiresAt?: number; status?: "active" | "archived"; trackId?: string | null }) =>
+  createRace: (name: string, expiresAt: number, championshipId?: string, entryType?: EntryType) => send("POST", "/api/admin/races", { name, expiresAt, championshipId, entryType }),
+  patchRace: (id: string, patch: { name?: string; expiresAt?: number; status?: "active" | "archived"; trackId?: string | null; championshipId?: string; entryType?: EntryType }) =>
     send("PATCH", `/api/admin/races/${id}`, patch),
   addSteward: (raceId: string, username: string) => send("POST", `/api/admin/races/${raceId}/stewards`, { username }),
   removeSteward: (raceId: string, userId: string) => send("DELETE", `/api/admin/races/${raceId}/stewards/${userId}`),
@@ -99,7 +101,9 @@ export const admin = {
     send("PATCH", `/api/admin/sessions/${id}`, patch),
   deleteSession: (id: string) => send("DELETE", `/api/admin/sessions/${id}`),
   teams: () => get<AdminTeam[]>("/api/admin/teams"),
-  createTeam: (t: TeamFields & { name: string }) => send("POST", "/api/admin/teams", t),
+  createTeam: (t: TeamFields & { name: string; championshipIds?: string[] }) => send("POST", "/api/admin/teams", t),
+  setTeamChampionships: (id: string, championshipIds: string[]) => send("PUT", `/api/admin/teams/${id}/championships`, { championshipIds }),
+  answerRequest: (id: string, championshipId: string, approve: boolean) => send(approve ? "POST" : "DELETE", `/api/admin/teams/${id}/requests/${championshipId}`),
   patchTeam: (id: string, t: TeamFields & { name: string }) => send("PATCH", `/api/admin/teams/${id}`, t),
   deleteTeam: (id: string) => send("DELETE", `/api/admin/teams/${id}`),
   addMember: (teamId: string, username: string, roles: TeamRole[]) => send("POST", `/api/admin/teams/${teamId}/members`, { username, roles }),
@@ -107,7 +111,20 @@ export const admin = {
   removeMember: (teamId: string, userId: string) => send("DELETE", `/api/admin/teams/${teamId}/members/${userId}`),
   setRegistration: (sessionId: string, s: RegSettings) => send("PUT", `/api/admin/sessions/${sessionId}/registration`, s),
   clearRegistration: (sessionId: string) => send("DELETE", `/api/admin/sessions/${sessionId}/registration`),
-  standings: () => get<StandingsData & { teams: string[] }>("/api/admin/standings"),
+  moveRegistrationRoot: (sessionId: string, to: string) => send("POST", `/api/admin/sessions/${sessionId}/registration/root`, { to }),
+  standings: (championship?: string) => get<StandingsData & { teams: string[] }>(`/api/admin/standings${championship ? `?championship=${encodeURIComponent(championship)}` : ""}`),
+  owners: (raceId: string) => get<{ settings: OwnersView["settings"]; cars: OwnerCarView[]; numbers: Record<string, number> }>(`/api/admin/races/${raceId}/owners`),
+  setOwners: (raceId: string, s: OwnersView["settings"]) => send("PUT", `/api/admin/races/${raceId}/owners`, s),
+  championships: () => get<Championship[]>("/api/admin/championships"),
+  carOwners: () => get<{ id: string; username: string; cars: string[] }[]>("/api/admin/car-owners"),
+  addCarOwner: (username: string, car?: string) => send("POST", "/api/admin/car-owners", { username, car }),
+  carModels: () => get<{ name: string; class: string; championship: string }[]>("/api/admin/car-owners/models"),
+  removeCarOwner: (id: string) => send("DELETE", `/api/admin/car-owners/${id}`),
+  importCarOwners: (text: string, dryRun: boolean) => send("POST", "/api/admin/car-owners/import", { text, dryRun }),
+  createChampionship: (name: string) => send("POST", "/api/admin/championships", { name }),
+  renameChampionship: (id: string, name: string) => send("PATCH", `/api/admin/championships/${id}`, { name }),
+  deleteChampionship: (id: string) => send("DELETE", `/api/admin/championships/${id}`),
+  saveClasses: (id: string, classes: { id?: string; name: string; cars: { name: string; insurance: string }[] }[], oneCarPerClass: boolean) => send("PUT", `/api/admin/championships/${id}/classes`, { classes, oneCarPerClass }),
   setPoints: (c: PointsConfig) => send("PUT", "/api/admin/standings/config", c),
   createEvent: (e: object) => send("POST", "/api/admin/standings/events", e),
   saveEvent: (id: string, e: object) => send("PUT", `/api/admin/standings/events/${id}`, e),
@@ -178,6 +195,8 @@ export const myTeam = {
   code: (teamId: string, userId: string) => send("POST", `/api/my-teams/${teamId}/members/${userId}/code`),
   revokeCode: (teamId: string, userId: string) => send("DELETE", `/api/my-teams/${teamId}/members/${userId}/code`),
   leave: (teamId: string) => send("POST", `/api/my-teams/${teamId}/leave`),
+  requestChampionship: (teamId: string, championshipId: string) => send("POST", `/api/my-teams/${teamId}/championships`, { championshipId }),
+  cancelRequest: (teamId: string, championshipId: string) => send("DELETE", `/api/my-teams/${teamId}/championships/${championshipId}`),
 };
 
 const reg = (sid: string, path = "") => `/api/registration/${sid}${path}`;
@@ -185,6 +204,53 @@ export const attendanceApi = {
   get: (sid: string) => get<AttendanceView>(`/api/attendance/${sid}`),
   answer: (sid: string, status: AttendanceStatus) => send("PUT", `/api/attendance/${sid}`, { status }),
   staffSet: (sid: string, userId: string, status: AttendanceStatus | null) => send("PUT", `/api/attendance/${sid}/${userId}`, { status }),
+};
+
+export interface OwnersView {
+  settings: { enabled: boolean; partner: string; instructions: string; numbers: boolean; prices: Record<string, string> };
+  classes: { name: string; cars: { name: string; insurance: string }[] }[];
+  mine: OwnerCarView[];
+  number: number | null;
+}
+export interface OwnerCarView {
+  id: string;
+  car: string;
+  class: string | null;
+  ownerId: string;
+  ownerName: string;
+  insured: boolean;
+  price: string;
+  drivers: { id: string; username: string; paid: boolean }[];
+}
+export interface OwnerEntry { id: string; car: string; class: string | null; owner: string; drivers: string[] }
+export const ownersApi = {
+  entries: (raceId: string) => get<OwnerEntry[]>(`/api/owner-entries/${raceId}`),
+  get: (raceId: string) => get<OwnersView>(`/api/owners/${raceId}`),
+  patch: (carId: string, p: { insured?: boolean }) => send("PATCH", `/api/owners/cars/${carId}`, p),
+  withdraw: (carId: string) => send("DELETE", `/api/owners/cars/${carId}`),
+  paid: (carId: string, userId: string, paid: boolean) => send("PATCH", `/api/owners/cars/${carId}/drivers/${userId}`, { paid }),
+  number: (raceId: string) => send("POST", `/api/owners/${raceId}/number`),
+};
+
+export interface MyCarView {
+  cars: { id: string; car: string }[];
+  events: { raceId: string; name: string; championship: string; opens: number | null; closes: number | null; open: boolean; entered: string[] }[];
+  models: { name: string; class: string; championship: string }[];
+}
+export interface MyCarEvent {
+  race: { id: string; name: string; championship: string; ended: boolean; opens: number | null; closes: number | null; open: boolean };
+  settings: { partner: string; instructions: string };
+  cars: { id: string; car: string; class: string | null; price: string; entry: { id: string; insured: boolean; drivers: { id: string; username: string; paid: boolean }[] } | null }[];
+}
+export const myCarApi = {
+  access: () => get<{ owner: boolean }>("/api/my-car/access"),
+  get: () => get<MyCarView>("/api/my-car"),
+  addCar: (car: string) => send("POST", "/api/my-car/cars", { car }),
+  removeCar: (id: string) => send("DELETE", `/api/my-car/cars/${id}`),
+  event: (raceId: string) => get<MyCarEvent>(`/api/my-car/events/${raceId}`),
+  enter: (id: string, raceId: string, insured: boolean) => send("POST", `/api/my-car/cars/${id}/entries`, { raceId, insured }),
+  addDriver: (entryId: string, username: string) => send("POST", `/api/my-car/entries/${entryId}/drivers`, { username }),
+  removeDriver: (entryId: string, userId: string) => send("DELETE", `/api/my-car/entries/${entryId}/drivers/${userId}`),
 };
 
 export const registrationApi = {

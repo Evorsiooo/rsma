@@ -1,5 +1,6 @@
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { getCookie } from "hono/cookie";
+import { ENTRY_TYPES, entryDefaults, type EntryType } from "../shared/types";
 import type { AdminRace, AdminTeam, AdminUser, Me, Role, SessionSummary, SessionType, TeamKind } from "../shared/types";
 import { cleanRoles, parseRoles, type TeamRole } from "../shared/teams";
 import { getMe, hasRole, type AuthEnv } from "./auth";
@@ -12,6 +13,9 @@ import { regSessionsOf, syncRegistered, syncSessions } from "./stage";
 import { aiVoiceOn, issueCode, revokeCode, setAiVoice, setTokenMode, tokenMode } from "./access-codes";
 import { mountTracksAdmin } from "./tracks";
 import { mountStandingsAdmin } from "./standings";
+import { mountChampionshipsAdmin } from "./championships";
+import { mountOwnersAdmin } from "./owners";
+import { mountCarOwnersAdmin } from "./my-car";
 import { formatDiscordStewardMessage, getDiscordWebhook, sendDiscordWebhook, setDiscordWebhook } from "./discord";
 import { pruneStatements } from "./entries";
 import { clearStatements, mountSessionResults } from "./session-results";
@@ -62,6 +66,9 @@ const cleanName = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 60)
 export const cleanUsername = (v: unknown) => (typeof v === "string" && /^[A-Za-z0-9_]{3,20}$/.test(v.trim()) ? v.trim() : "");
 
 mountStandingsAdmin(admin, guard("races") as MiddlewareHandler);
+mountChampionshipsAdmin(admin, guard("races") as MiddlewareHandler);
+mountOwnersAdmin(admin, guard("races") as MiddlewareHandler);
+mountCarOwnersAdmin(admin, guard("users") as MiddlewareHandler);
 mountSessionResults(admin, guard("races") as MiddlewareHandler);
 mountTracksAdmin(admin, guard("races") as MiddlewareHandler);
 
@@ -180,7 +187,7 @@ admin.put("/users/:id/roles", guard("users"), async (c) => {
 
 async function loadRaces(env: AdminEnv): Promise<AdminRace[]> {
   const { results } = await env.DB.prepare(
-    "SELECT id, name, status, expires_at AS expiresAt, track_id AS trackId FROM races ORDER BY status ASC, expires_at DESC",
+    "SELECT id, name, status, expires_at AS expiresAt, track_id AS trackId, championship_id AS championshipId, entry_type AS entryType, (SELECT name FROM championships WHERE id = races.championship_id) AS championship, (EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = races.id) AND NOT EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = races.id AND r.teams = 1)) AS teamsOff FROM races ORDER BY status ASC, expires_at DESC",
   ).all<Omit<AdminRace, "stewards" | "sessions">>();
   const sessions = await sessionsOf(env.DB, results.map((r) => r.id));
   const stew = (
@@ -188,31 +195,34 @@ async function loadRaces(env: AdminEnv): Promise<AdminRace[]> {
       "SELECT s.race_id AS raceId, u.roblox_id AS id, u.username FROM race_stewards s JOIN users u ON u.roblox_id = s.roblox_id ORDER BY lower(u.username)",
     ).all<{ raceId: string; id: string; username: string }>()
   ).results;
-  return results.map((r) => ({ ...r, sessions: sessions.get(r.id) ?? [], stewards: stew.filter((s) => s.raceId === r.id).map(({ id, username }) => ({ id, username })) }));
+  return results.map((r) => ({ ...r, teamsOff: !!r.teamsOff, sessions: sessions.get(r.id) ?? [], stewards: stew.filter((s) => s.raceId === r.id).map(({ id, username }) => ({ id, username })) }));
 }
 
 admin.get("/races", guard("races"), async (c) => c.json(await loadRaces(c.env)));
 
 admin.post("/races", guard("races"), async (c) => {
-  const body = (await c.req.json().catch(() => ({}))) as { name?: unknown; expiresAt?: unknown };
+  const body = (await c.req.json().catch(() => ({}))) as { name?: unknown; expiresAt?: unknown; championshipId?: unknown; entryType?: unknown };
   const name = cleanName(body.name);
   const expiresAt = Number(body.expiresAt);
   const now = Date.now();
   if (!name || !Number.isFinite(expiresAt) || expiresAt <= now) return c.json({ error: "invalid" }, 400);
+  let champ: string | null = null;
+  if (body.championshipId !== undefined) {
+    if (typeof body.championshipId !== "string" || !(await c.env.DB.prepare("SELECT 1 FROM championships WHERE id = ?").bind(body.championshipId).first())) return c.json({ error: "invalid" }, 400);
+    champ = body.championshipId;
+  }
+  const entryType = body.entryType === undefined ? "teams" : body.entryType;
+  if (typeof entryType !== "string" || !ENTRY_TYPES.includes(entryType as EntryType)) return c.json({ error: "invalid" }, 400);
   const id = `race_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
-  // A new event starts with one timed event session running until it expires; edit or add sessions afterwards.
-  await c.env.DB.batch([
-    c.env.DB.prepare("INSERT INTO races (id, name, status, expires_at, created_at) VALUES (?, ?, 'active', ?, ?)").bind(id, name, expiresAt, now),
-    c.env.DB.prepare(
-      "INSERT INTO sessions (id, race_id, name, type, position, starts_at, ends_at, created_at) VALUES (?, ?, 'Timed event', 'timed', 0, ?, ?, ?)",
-    ).bind(newSessionId(), id, now, expiresAt, now),
-  ]);
+  // A new event has no sessions: add them from the event's Sessions tab.
+  await c.env.DB.prepare("INSERT INTO races (id, name, status, expires_at, created_at, championship_id, entry_type) VALUES (?, ?, 'active', ?, ?, COALESCE(?, (SELECT id FROM championships ORDER BY created_at DESC LIMIT 1)), ?)").bind(id, name, expiresAt, now, champ, entryType).run();
+  if (entryType === "owners") await c.env.DB.prepare("INSERT INTO owner_settings (race_id, enabled) VALUES (?, 1) ON CONFLICT(race_id) DO UPDATE SET enabled = 1").bind(id).run();
   return c.json({ id });
 });
 
 admin.patch("/races/:id", guard("races"), async (c) => {
   const id = c.req.param("id");
-  const body = (await c.req.json().catch(() => ({}))) as { name?: unknown; expiresAt?: unknown; status?: unknown; trackId?: unknown };
+  const body = (await c.req.json().catch(() => ({}))) as { name?: unknown; expiresAt?: unknown; status?: unknown; trackId?: unknown; championshipId?: unknown; entryType?: unknown };
   const sets: string[] = [];
   const vals: unknown[] = [];
   if (body.name !== undefined) {
@@ -237,9 +247,37 @@ admin.patch("/races/:id", guard("races"), async (c) => {
     sets.push("track_id = ?");
     vals.push(body.trackId);
   }
+  if (body.championshipId !== undefined) {
+    if (typeof body.championshipId !== "string" || !(await c.env.DB.prepare("SELECT 1 FROM championships WHERE id = ?").bind(body.championshipId).first())) return c.json({ error: "invalid" }, 400);
+    sets.push("championship_id = ?");
+    vals.push(body.championshipId);
+  }
+  let newType: EntryType | null = null;
+  if (body.entryType !== undefined) {
+    if (typeof body.entryType !== "string" || !ENTRY_TYPES.includes(body.entryType as EntryType)) return c.json({ error: "invalid" }, 400);
+    newType = body.entryType as EntryType;
+    sets.push("entry_type = ?");
+    vals.push(newType);
+  }
   if (!sets.length) return c.json({ error: "invalid" }, 400);
+  const before = newType ? await c.env.DB.prepare("SELECT entry_type AS t FROM races WHERE id = ?").bind(id).first<{ t: EntryType }>() : null;
   const res = await c.env.DB.prepare(`UPDATE races SET ${sets.join(", ")} WHERE id = ?`).bind(...vals, id).run();
-  return res.meta.changes ? c.json({ ok: true }) : c.json({ error: "not_found" }, 404);
+  if (!res.meta.changes) return c.json({ error: "not_found" }, 404);
+  if (newType && before && before.t !== newType) {
+    const o = entryDefaults(before.t);
+    const n = entryDefaults(newType);
+    // Sessions that took the event's old default take the new one; a session with its own setting keeps it.
+    const stmts = [
+      // Leaving custom resets every session; otherwise only sessions that took the old default change.
+      before.t === "custom"
+        ? c.env.DB.prepare("UPDATE session_registration SET teams = ?1, independents = ?2 WHERE session_id IN (SELECT id FROM sessions WHERE race_id = ?3)").bind(n.teams ? 1 : 0, n.independents ? 1 : 0, id)
+        : c.env.DB.prepare("UPDATE session_registration SET teams = ?1, independents = ?2 WHERE teams = ?3 AND independents = ?4 AND session_id IN (SELECT id FROM sessions WHERE race_id = ?5)").bind(n.teams ? 1 : 0, n.independents ? 1 : 0, o.teams ? 1 : 0, o.independents ? 1 : 0, id),
+      c.env.DB.prepare("INSERT INTO owner_settings (race_id, enabled) VALUES (?1, ?2) ON CONFLICT(race_id) DO UPDATE SET enabled = ?2").bind(id, newType === "owners" ? 1 : 0),
+    ];
+    if (!n.teams && newType !== "custom") stmts.push(c.env.DB.prepare("UPDATE sessions SET self_timed = 0 WHERE race_id = ?1 AND NOT EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = ?1 AND r.teams = 1)").bind(id));
+    await c.env.DB.batch(stmts);
+  }
+  return c.json({ ok: true });
 });
 
 /** Deletes an archived race with everything under it: sessions, registrations, picks, stewards and the live results of each session. */
@@ -286,9 +324,9 @@ admin.delete("/races/:id/stewards/:uid", guard("races"), async (c) => {
 
 // ---- Sessions -------------------------------------------------------------
 
-/** Next default name: "Practice 3", or "Timed event" for the first of that type. */
+/** Next default name: "Practice 3", or "Time trial" for the first of that type. */
 async function defaultName(env: AdminEnv, raceId: string, type: SessionType) {
-  const label = type === "practice" ? "Practice" : type === "timed" ? "Timed event" : "Race";
+  const label = type === "practice" ? "Practice" : type === "timed" ? "Time trial" : "Race";
   const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM sessions WHERE race_id = ? AND type = ?").bind(raceId, type).first<{ n: number }>())?.n ?? 0;
   return type === "practice" || n > 0 ? `${label} ${n + 1}` : label;
 }
@@ -309,8 +347,15 @@ admin.post("/races/:id/sessions", guard("races"), async (c) => {
   await c.env.DB.prepare("INSERT INTO sessions (id, race_id, name, type, position, starts_at, ends_at, created_at, self_timed, championship, half_points, scoring, window_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
     .bind(id, raceId, name, type, pos, startsAt, endsAt, Date.now(), type === "practice" && body.selfTimed === true ? 1 : 0, ch.championship ? 1 : 0, ch.halfPoints ? 1 : 0, ch.scoring, ch.windowMs)
     .run();
+  await extendExpiry(c.env, raceId, endsAt);
   return c.json({ id });
 });
+
+/** An event stays up for a few days after its last session ends, so staff are not asked for an expiry. */
+const EXPIRY_GRACE_MS = 3 * 86400_000;
+async function extendExpiry(env: AdminEnv, raceId: string, endsAt: number) {
+  await env.DB.prepare("UPDATE races SET expires_at = MAX(expires_at, ?) WHERE id = ?").bind(endsAt + EXPIRY_GRACE_MS, raceId).run();
+}
 
 admin.patch("/sessions/:id", guard("races"), async (c) => {
   const id = c.req.param("id");
@@ -337,6 +382,8 @@ admin.patch("/sessions/:id", guard("races"), async (c) => {
   await c.env.DB.prepare("UPDATE sessions SET name = ?, type = ?, starts_at = ?, ends_at = ?, self_timed = ?, staging = ?, championship = ?, half_points = ?, scoring = ?, window_ms = ?, qualifying_session = ? WHERE id = ?")
     .bind(name, type, startsAt, endsAt, selfTimed ? 1 : 0, staging ? 1 : 0, ch.championship ? 1 : 0, ch.halfPoints ? 1 : 0, ch.scoring, ch.windowMs, qualifying, id)
     .run();
+  const raceOf = await c.env.DB.prepare("SELECT race_id AS id FROM sessions WHERE id = ?").bind(id).first<{ id: string }>();
+  if (raceOf) await extendExpiry(c.env, raceOf.id, endsAt);
   return c.json({ ok: true });
 });
 
@@ -418,13 +465,47 @@ admin.put("/sessions/:id/registration", guard("races"), async (c) => {
   const attendCloses = attendOpens === null ? null : b.attendanceCloses === undefined ? ATTENDANCE_DEFAULT_CLOSES : cleanCloses(b.attendanceCloses, attendOpens);
   if (attendOpens === null || attendCloses === null) return c.json({ error: "invalid" }, 400);
   await c.env.DB.prepare(
-    `INSERT INTO session_registration (session_id, opens_at, deadline, drivers, employees, spectators, factory_reserved, independents, follows, team_cap, team_limit, pick_cutoff, endurance, cars_per_team, seats_per_car, attendance, attendance_opens, attendance_closes)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)
-     ON CONFLICT(session_id) DO UPDATE SET opens_at = ?2, deadline = ?3, drivers = ?4, employees = ?5, spectators = ?6, factory_reserved = ?7, independents = ?8, follows = ?9, team_cap = ?10, team_limit = ?11, pick_cutoff = ?12, endurance = ?13, cars_per_team = ?14, seats_per_car = ?15, attendance = ?16, attendance_opens = ?17, attendance_closes = ?18`,
+    `INSERT INTO session_registration (session_id, opens_at, deadline, drivers, employees, spectators, factory_reserved, independents, follows, team_cap, team_limit, pick_cutoff, endurance, cars_per_team, seats_per_car, attendance, attendance_opens, attendance_closes, teams)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
+     ON CONFLICT(session_id) DO UPDATE SET opens_at = ?2, deadline = ?3, drivers = ?4, employees = ?5, spectators = ?6, factory_reserved = ?7, independents = ?8, follows = ?9, team_cap = ?10, team_limit = ?11, pick_cutoff = ?12, endurance = ?13, cars_per_team = ?14, seats_per_car = ?15, attendance = ?16, attendance_opens = ?17, attendance_closes = ?18, teams = ?19`,
   )
-    .bind(id, opensAt, deadline, drivers, employees, spectators, reserved, b.independents === true ? 1 : 0, follows, teamCap, teamLimit, pickCutoff, endurance ? 1 : 0, carsPerTeam, seatsPerCar, b.attendance === true ? 1 : 0, attendOpens, attendCloses)
+    .bind(id, opensAt, deadline, drivers, employees, spectators, reserved, b.independents === true ? 1 : 0, follows, teamCap, teamLimit, pickCutoff, endurance ? 1 : 0, carsPerTeam, seatsPerCar, b.attendance === true ? 1 : 0, attendOpens, attendCloses, b.teams === false ? 0 : 1)
     .run();
+  // Teams time themselves only where teams take part: when no session of the event takes teams, self-timing is switched off.
+  await c.env.DB.prepare(
+    `UPDATE sessions SET self_timed = 0 WHERE self_timed = 1 AND race_id = (SELECT race_id FROM sessions WHERE id = ?1)
+     AND EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = sessions.race_id)
+     AND NOT EXISTS (SELECT 1 FROM session_registration r JOIN sessions x ON x.id = r.session_id WHERE x.race_id = sessions.race_id AND r.teams = 1)`,
+  ).bind(id).run();
   await syncRegistered(c.env, id);
+  return c.json({ ok: true });
+});
+
+/**
+ * Moves a registration's home to another session that shares it: the entries, cars and shared settings go to `to`,
+ * and the old first session now follows it. Staff do this when they take the first session out of a registration.
+ */
+admin.post("/sessions/:id/registration/root", guard("races"), async (c) => {
+  const from = c.req.param("id") ?? "";
+  const to = ((await c.req.json().catch(() => ({}))) as { to?: unknown }).to;
+  if (typeof to !== "string" || to === from || (await rootOf(c.env, to)) !== from || (await rootOf(c.env, from)) !== from) return c.json({ error: "invalid_link" }, 400);
+  const w = await c.env.DB.prepare(
+    "SELECT opens_at AS opensAt, deadline, drivers, employees, spectators, factory_reserved AS factoryReserved, team_cap AS teamCap, endurance, cars_per_team AS carsPerTeam, seats_per_car AS seatsPerCar, pick_cutoff AS pickCutoff FROM session_registration WHERE session_id = ?",
+  )
+    .bind(from)
+    .first<{ opensAt: number; deadline: number; drivers: number; employees: number; spectators: number; factoryReserved: number; teamCap: number | null; endurance: number; carsPerTeam: number; seatsPerCar: number; pickCutoff: number | null }>();
+  if (!w) return c.json({ error: "not_found" }, 404);
+  await c.env.DB.batch([
+    c.env.DB.prepare("UPDATE registrations SET session_id = ?1 WHERE session_id = ?2").bind(to, from),
+    c.env.DB.prepare("UPDATE entries SET root_session = ?1 WHERE root_session = ?2").bind(to, from),
+    c.env.DB.prepare("UPDATE entry_drivers SET root_session = ?1 WHERE root_session = ?2").bind(to, from),
+    c.env.DB.prepare("UPDATE session_registration SET follows = ?1 WHERE follows = ?2 AND session_id != ?1").bind(to, from),
+    c.env.DB.prepare(
+      "UPDATE session_registration SET opens_at = ?2, deadline = ?3, drivers = ?4, employees = ?5, spectators = ?6, factory_reserved = ?7, team_cap = ?8, endurance = ?9, cars_per_team = ?10, seats_per_car = ?11, pick_cutoff = CASE WHEN ?9 = 1 THEN ?12 ELSE pick_cutoff END, follows = NULL WHERE session_id = ?1",
+    ).bind(to, w.opensAt, w.deadline, w.drivers, w.employees, w.spectators, w.factoryReserved, w.teamCap, w.endurance, w.carsPerTeam, w.seatsPerCar, w.pickCutoff),
+    c.env.DB.prepare("UPDATE session_registration SET follows = ?1 WHERE session_id = ?2").bind(to, from),
+  ]);
+  await syncSessions(c.env, [from, to]);
   return c.json({ ok: true });
 });
 
@@ -454,7 +535,54 @@ admin.get("/teams", guard("users"), async (c) => {
       "SELECT m.team_id AS teamId, u.roblox_id AS id, u.username, m.roles FROM team_members m JOIN users u ON u.roblox_id = m.roblox_id ORDER BY lower(u.username)",
     ).all<{ teamId: string; id: string; username: string; roles: string }>()
   ).results;
-  return c.json(results.map((t) => ({ ...t, members: members.filter((m) => m.teamId === t.id).map(({ id, username, roles }) => ({ id, username, roles: parseRoles(roles) })) })) satisfies AdminTeam[]);
+  const inC = (await c.env.DB.prepare("SELECT x.team_id AS teamId, c.id, c.name FROM team_championships x JOIN championships c ON c.id = x.championship_id ORDER BY c.created_at").all<{ teamId: string; id: string; name: string }>()).results;
+  const reqs = (await c.env.DB.prepare("SELECT x.team_id AS teamId, c.id, c.name, COALESCE(u.username, '') AS by FROM team_join_requests x JOIN championships c ON c.id = x.championship_id LEFT JOIN users u ON u.roblox_id = x.requested_by ORDER BY x.created_at").all<{ teamId: string; id: string; name: string; by: string }>()).results;
+  return c.json(
+    results.map((t) => ({
+      ...t,
+      members: members.filter((m) => m.teamId === t.id).map(({ id, username, roles }) => ({ id, username, roles: parseRoles(roles) })),
+      championships: inC.filter((x) => x.teamId === t.id).map(({ id, name }) => ({ id, name })),
+      requests: reqs.filter((x) => x.teamId === t.id).map(({ id, name, by }) => ({ id, name, by })),
+    })) satisfies AdminTeam[],
+  );
+});
+
+/** Sets the championships of a team. Taking one away is refused while the team has entries in a running event of it. */
+admin.put("/teams/:id/championships", guard("users"), async (c) => {
+  const id = c.req.param("id") ?? "";
+  const body = (await c.req.json().catch(() => ({}))) as { championshipIds?: unknown };
+  if (!(await c.env.DB.prepare("SELECT 1 FROM teams WHERE id = ?").bind(id).first())) return c.json({ error: "not_found" }, 404);
+  if (!Array.isArray(body.championshipIds) || body.championshipIds.length === 0 || body.championshipIds.some((x) => typeof x !== "string")) return c.json({ error: "invalid" }, 400);
+  const want = [...new Set(body.championshipIds as string[])];
+  const known = (await c.env.DB.prepare("SELECT id FROM championships").all<{ id: string }>()).results.map((x) => x.id);
+  if (want.some((x) => !known.includes(x))) return c.json({ error: "invalid" }, 400);
+  const have = (await c.env.DB.prepare("SELECT championship_id AS id FROM team_championships WHERE team_id = ?").bind(id).all<{ id: string }>()).results.map((x) => x.id);
+  for (const gone of have.filter((x) => !want.includes(x))) {
+    const busy = await c.env.DB.prepare("SELECT 1 FROM registrations r JOIN sessions s ON s.id = r.session_id JOIN races ra ON ra.id = s.race_id WHERE r.team_id = ? AND ra.championship_id = ? AND ra.status = 'active' AND ra.expires_at > ? LIMIT 1").bind(id, gone, Date.now()).first();
+    if (busy) return c.json({ error: "has_entries" }, 409);
+  }
+  await c.env.DB.batch([
+    c.env.DB.prepare("DELETE FROM team_championships WHERE team_id = ?").bind(id),
+    ...want.map((x) => c.env.DB.prepare("INSERT INTO team_championships (team_id, championship_id) VALUES (?, ?)").bind(id, x)),
+    ...want.map((x) => c.env.DB.prepare("DELETE FROM team_join_requests WHERE team_id = ? AND championship_id = ?").bind(id, x)),
+  ]);
+  return c.json({ ok: true });
+});
+
+/** Approves (POST) or denies (DELETE) a team's request to join a championship. */
+admin.post("/teams/:id/requests/:cid", guard("users"), async (c) => {
+  const id = c.req.param("id") ?? "";
+  const cid = c.req.param("cid") ?? "";
+  if (!(await c.env.DB.prepare("SELECT 1 FROM team_join_requests WHERE team_id = ? AND championship_id = ?").bind(id, cid).first())) return c.json({ error: "not_found" }, 404);
+  await c.env.DB.batch([
+    c.env.DB.prepare("INSERT OR IGNORE INTO team_championships (team_id, championship_id) VALUES (?, ?)").bind(id, cid),
+    c.env.DB.prepare("DELETE FROM team_join_requests WHERE team_id = ? AND championship_id = ?").bind(id, cid),
+  ]);
+  return c.json({ ok: true });
+});
+admin.delete("/teams/:id/requests/:cid", guard("users"), async (c) => {
+  await c.env.DB.prepare("DELETE FROM team_join_requests WHERE team_id = ? AND championship_id = ?").bind(c.req.param("id"), c.req.param("cid")).run();
+  return c.json({ ok: true });
 });
 
 /** Factory teams need a car; customer teams need the factory team whose car they run. */
@@ -469,13 +597,20 @@ async function teamKindFields(env: AdminEnv, body: { kind?: unknown; car?: unkno
 }
 
 admin.post("/teams", guard("users"), async (c) => {
-  const body = (await c.req.json().catch(() => ({}))) as { name?: unknown; kind?: unknown; car?: unknown; factoryId?: unknown };
+  const body = (await c.req.json().catch(() => ({}))) as { name?: unknown; kind?: unknown; car?: unknown; factoryId?: unknown; championshipIds?: unknown };
   const name = cleanName(body.name).slice(0, 40);
   const k = await teamKindFields(c.env, body);
   if (!name || !k) return c.json({ error: "invalid" }, 400);
   const id = `team_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
+  // A new team takes part in the championships picked, or else the first one.
+  const known = (await c.env.DB.prepare("SELECT id FROM championships ORDER BY created_at").all<{ id: string }>()).results.map((x) => x.id);
+  const picked = Array.isArray(body.championshipIds) ? (body.championshipIds as unknown[]).filter((x): x is string => typeof x === "string" && known.includes(x)) : [];
+  const champs = picked.length ? [...new Set(picked)] : known.slice(0, 1);
   try {
-    await c.env.DB.prepare("INSERT INTO teams (id, name, created_at, kind, car, factory_id) VALUES (?, ?, ?, ?, ?, ?)").bind(id, name, Date.now(), k.kind, k.car, k.factoryId).run();
+    await c.env.DB.batch([
+      c.env.DB.prepare("INSERT INTO teams (id, name, created_at, kind, car, factory_id) VALUES (?, ?, ?, ?, ?, ?)").bind(id, name, Date.now(), k.kind, k.car, k.factoryId),
+      ...champs.map((x) => c.env.DB.prepare("INSERT INTO team_championships (team_id, championship_id) VALUES (?, ?)").bind(id, x)),
+    ]);
   } catch {
     return c.json({ error: "name_taken" }, 409);
   }

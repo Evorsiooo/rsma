@@ -1,4 +1,5 @@
 import type { TeamRole } from "./teams";
+import type { ChampClass } from "./championships";
 
 export type SessionType = "practice" | "timed" | "race";
 
@@ -34,6 +35,15 @@ export interface RaceSummary {
   ended: boolean;
   /** The saved track the event runs on (GET /api/tracks/:id), if one is picked. */
   trackId: string | null;
+  /** The championship its events score in, and that championship's classes (filled by the public race routes). */
+  championshipId?: string;
+  /** Name of that championship. */
+  championship?: string;
+  /** Who enters: teams and independents, independents only, or owners entering cars. */
+  entryType?: EntryType;
+  /** The event has registration and no session of it takes teams: no team controls are shown. */
+  teamsOff?: boolean;
+  classes?: ChampClass[];
 }
 
 export type Role = "admin" | "users" | "races" | "steward";
@@ -66,6 +76,9 @@ export interface AdminTeam extends Team {
   factoryId: string | null;
   factoryName: string | null;
   members: { id: string; username: string; roles: TeamRole[] }[];
+  /** Championships the team takes part in, and requests from the team to join more. */
+  championships: { id: string; name: string }[];
+  requests: { id: string; name: string; by: string }[];
 }
 
 export interface AdminUser {
@@ -90,9 +103,19 @@ export interface AdminRace {
   status: "active" | "archived";
   expiresAt: number;
   trackId: string | null;
+  championshipId: string;
+  championship: string;
+  entryType: EntryType;
+  teamsOff: boolean;
   sessions: SessionSummary[];
   stewards: { id: string; username: string }[];
 }
+
+export type EntryType = "teams" | "teams_only" | "independents" | "owners" | "custom";
+export const ENTRY_TYPES: EntryType[] = ["teams", "teams_only", "independents", "owners", "custom"];
+/** What a session of an event takes by default: teams only for "teams" events, independents always. */
+/** The flags a session starts with: custom events start as teams and independents, and each session is then set on its own. */
+export const entryDefaults = (t: EntryType) => ({ teams: t === "teams" || t === "teams_only" || t === "custom", independents: t !== "teams_only" });
 
 export interface SystemInfo {
   users: number;
@@ -115,4 +138,8 @@ export interface MyTeam extends Team {
   /** The signed-in user's roles in this team. */
   roles: TeamRole[];
   members: { id: string; username: string; roles: TeamRole[] }[];
+  /** Championships the team takes part in, the ones it has asked to join, and the ones it could ask for. */
+  championships: { id: string; name: string }[];
+  requested: { id: string; name: string }[];
+  available: { id: string; name: string }[];
 }
