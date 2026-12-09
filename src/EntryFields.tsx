@@ -90,7 +90,7 @@ function CoDriverInput({ max, count, total, onAdd }: { max: number; count: numbe
     <div className="bar">
       <input type="text" style={{ width: 220 }} placeholder="Co-driver Roblox username" aria-label="Co-driver Roblox username" maxLength={20} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} disabled={count >= max} />
       <button className="btn sm" disabled={!name.trim() || count >= max} onClick={add}>Add co-driver</button>
-      <span className="mute">Up to {total} drivers share a car</span>
+      <span className="mute">Up to {total} drivers share a car. You can change drivers any time after registering.</span>
     </div>
   );
 }
@@ -109,12 +109,16 @@ export function EntryFields({ v, f, set }: { v: OwnersView; f: CarForm; set: (f:
           <label htmlFor="car-name">Car name</label>
           <input id="car-name" type="text" style={{ maxWidth: 320 }} maxLength={40} value={f.otherName} onChange={(e) => set({ ...f, otherName: e.target.value })} />
           <span />
-          <span className="mute">Not in a class. You are timed as usual, but your result does not count for the championship.</span>
+          <span className="mute">Timed as usual, with results outside the championship.</span>
         </>
       )}
       <label>Drivers</label>
       <div style={{ display: "grid", gap: 4 }}>
-        <label className="plain"><input type="checkbox" checked={f.drives} onChange={(e) => set({ ...f, drives: e.target.checked })} /> I drive this car</label>
+        {f.drives ? (
+          <div className="bar"><span>You</span><button className="btn sm red" onClick={() => set({ ...f, drives: false })}>Don't drive</button></div>
+        ) : (
+          <div><button className="btn sm" onClick={() => set({ ...f, drives: true })}>Add myself as a driver</button></div>
+        )}
         {f.drivers.map((d) => (
           <div key={d} className="bar"><span>{d}</span><button className="btn sm red" onClick={() => set({ ...f, drivers: f.drivers.filter((x) => x !== d) })}>Remove</button></div>
         ))}
@@ -126,7 +130,7 @@ export function EntryFields({ v, f, set }: { v: OwnersView; f: CarForm; set: (f:
           {price ? (
             <label className="plain"><input type="checkbox" checked={f.insured} onChange={(e) => set({ ...f, insured: e.target.checked })} /> Insure the car ({dollars(price)})</label>
           ) : (
-            <span className="mute">{f.other ? "Not offered for cars outside the classes" : f.car ? "Not offered for this car" : "Choose a car to see the price"}</span>
+            <span className="mute">{f.other ? "Available for cars in a class" : f.car ? "Not offered for this car" : "Choose a car to see the price"}</span>
           )}
         </>
       )}

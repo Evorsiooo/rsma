@@ -232,7 +232,7 @@ function sessionRegistration(ev: EventView | null, s: SessionSummary, race: Admi
   if (!v) return "None";
   const own = v.root === s.id ? "Event registration" : `Event registration`;
   const st = v.view.settings;
-  return [own, st?.teams !== false && st?.teamLimit != null ? `${st.teamLimit} per team` : "", v.view.group.find((g) => g.id === s.id)?.teamsOnly ? "Teams only" : "", st?.teams === false ? "No teams" : ""].filter(Boolean).join(" · ");
+  return [own, st?.teams !== false && st?.teamLimit != null ? `${st.teamLimit} per team` : "", v.view.group.find((g) => g.id === s.id)?.teamsOnly ? "Teams only" : ""].filter(Boolean).join(" · ");
 }
 
 const pointsText = (s: SessionSummary) => (s.type === "practice" || !s.championship ? "No points" : `${s.scoring === "window" ? "Time windows" : "Finishing order"}${s.halfPoints ? ", half points" : ""}`);
@@ -425,7 +425,7 @@ type OwnSettings = OwnersView["settings"];
 const WHO: [EntryType, string, string][] = [
   ["teams", "Teams and independent drivers", "Teams register their drivers; drivers without a team register themselves."],
   ["teams_only", "Teams only", "Teams register their drivers. No independent drivers."],
-  ["independents", "Independent drivers only", "No teams. Everyone registers themselves."],
+  ["independents", "Independent drivers only", "Everyone registers themselves."],
   ["custom", "Custom", "Choose who enters for each session, on the Registration tab."],
 ];
 

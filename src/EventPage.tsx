@@ -209,7 +209,6 @@ function KeyTimes({ race, roots, mine, views }: { race: EventView["race"]; roots
               const bits = [
                 !link ? "No registration needed" : link.root !== x.id ? `Same entries as ${nameOf(link.root)}` : "Registration required",
                 link && v?.group.find((g) => g.id === x.id)?.teamsOnly ? "Teams only" : "",
-                link && (v?.group.find((g) => g.id === x.id)?.independentsOnly || (v?.group.length === 1 && v?.settings?.teams === false)) ? "No teams" : "",
                 v?.settings?.teams !== false && v?.settings?.teamLimit != null ? `${v.settings.teamLimit} drivers per team` : "",
                 v?.settings?.attendance ? `Confirm attendance from ${clockFmt.format(x.startsAt - v.settings.attendanceOpens * 60000)}` : "",
               ].filter(Boolean);
@@ -451,7 +450,7 @@ function MyRegistration({ race, root, sessions, views, act, reload, title }: { r
           <Bd>
             <div className="frm">
               <label>Status</label>
-              <span>Not registered{teams.length > 0 && !teamsOn ? ". Teams do not take part in this event, so you register yourself." : ""}</span>
+              <span>Not registered</span>
               {carsOn && ent.v && <EntryFields v={ent.v} f={ent.form} set={ent.setForm} />}
               <label htmlFor="dn">Discord username</label>
               <input id="dn" type="text" style={{ maxWidth: 260 }} maxLength={32} value={discord} onChange={(e) => setDiscord(e.target.value)} />
@@ -472,11 +471,9 @@ function MyRegistration({ race, root, sessions, views, act, reload, title }: { r
                 ? teams.length > 0
                   ? `This event is for teams only. ${teams.length === 1 ? names : "Your teams"} register${teams.length === 1 ? "s" : ""} drivers for each event.`
                   : "This event is for teams only. Teams register their drivers."
-                : !teamsOn
-                  ? "Teams do not take part in this event."
-                  : teams.length > 0
-                    ? `${teams.length === 1 ? names : "Your teams"} register${teams.length === 1 ? "s" : ""} drivers for each event.`
-                    : ""}
+                : teams.length > 0 && teamsOn
+                  ? `${teams.length === 1 ? names : "Your teams"} register${teams.length === 1 ? "s" : ""} drivers for each event.`
+                  : ""}
           </Bd>
         )}
       </Box>
