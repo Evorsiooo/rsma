@@ -56,12 +56,13 @@ export function useEntries(raceId: string, on: boolean) {
 }
 
 const classOfCar = (v: OwnersView, name: string) => v.classes.find((k) => k.cars.some((c) => c.name.toLowerCase() === name.toLowerCase()))?.name ?? null;
-export const priceFor = (v: OwnersView, name: string) => Object.entries(v.settings.prices).find(([k]) => k.toLowerCase() === name.toLowerCase())?.[1] ?? "";
+/** Insurance price of a car, or of any car outside the classes (set under the key "*"). */
+export const priceFor = (v: OwnersView, name: string, other = false) => other ? (v.settings.prices["*"] ?? "") : Object.entries(v.settings.prices).find(([k]) => k.toLowerCase() === name.toLowerCase())?.[1] ?? "";
 
 /** The car as the form will send it, and whether it can be sent. */
 export function formToEntry(v: OwnersView, f: CarForm): { entry: Omit<EntryForm, "discord" | "group">; ok: boolean } {
   const name = f.other ? f.otherName.trim() : f.car;
-  const price = !f.other && f.car ? priceFor(v, f.car) : "";
+  const price = f.other ? priceFor(v, "", true) : f.car ? priceFor(v, f.car) : "";
   return { entry: { car: name, other: f.other, insured: f.insured && !!price, drives: f.drives, drivers: f.drivers }, ok: !!name && isClean(name) && (f.drives || f.drivers.length > 0) };
 }
 
@@ -98,7 +99,7 @@ function CoDriverInput({ max, count, total, onAdd }: { max: number; count: numbe
 
 /** The car part of the registration form, as rows of the form grid. Nothing is sent until the person registers. */
 export function EntryFields({ v, f, set }: { v: OwnersView; f: CarForm; set: (f: CarForm) => void }) {
-  const price = !f.other && f.car ? priceFor(v, f.car) : "";
+  const price = f.other ? priceFor(v, "", true) : f.car ? priceFor(v, f.car) : "";
   const room = v.settings.maxDrivers - (f.drives ? 1 : 0);
   const myName = useMe().me?.username ?? "";
   const offered = !!v.settings.partner || Object.keys(v.settings.prices).length > 0;
@@ -125,14 +126,10 @@ export function EntryFields({ v, f, set }: { v: OwnersView; f: CarForm; set: (f:
         ))}
         {room > f.drivers.length && <CoDriverInput max={room} count={f.drivers.length} total={v.settings.maxDrivers} onAdd={(n) => (n.toLowerCase() === myName.toLowerCase() ? (set({ ...f, drives: true }), true) : f.drivers.some((x) => x.toLowerCase() === n.toLowerCase()) || (set({ ...f, drivers: [...f.drivers, n] }), true))} />}
       </div>
-      {offered && (
+      {offered && price && (
         <>
           <label>Insurance</label>
-          {price ? (
-            <label className="plain"><input type="checkbox" checked={f.insured} onChange={(e) => set({ ...f, insured: e.target.checked })} /> Insure the car ({dollars(price)})</label>
-          ) : (
-            <span className="mute">{f.other ? "Available for cars in a class" : f.car ? "Not offered for this car" : "Choose a car to see the price"}</span>
-          )}
+          <label className="plain"><input type="checkbox" checked={f.insured} onChange={(e) => set({ ...f, insured: e.target.checked })} /> Insure the car ({dollars(price)})</label>
         </>
       )}
     </>

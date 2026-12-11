@@ -23,6 +23,8 @@ export interface OwnerSettings {
   /** Insurance price per car name for this event; a car without an entry has none. */
   prices: Record<string, string>;
 }
+/** Key of the insurance price for cars outside the classes. */
+export const OTHER_PRICE = "*";
 export const priceOf = (prices: Record<string, string>, car: string) => Object.entries(prices).find(([k]) => k.toLowerCase() === car.toLowerCase())?.[1] ?? "";
 export interface OwnerCar {
   id: string;
@@ -39,6 +41,8 @@ export interface OwnerCar {
   price: string;
   drivers: { id: string; username: string }[];
 }
+/** The insurance price of an entered car: its model\'s price, or the one set for cars outside the classes. */
+export const priceOfCar = (prices: Record<string, string>, car: string, counts: boolean) => (counts ? priceOf(prices, car) : (prices[OTHER_PRICE] ?? ""));
 
 const NONE: OwnerSettings = { enabled: false, partner: "", instructions: "", numbers: false, otherCars: false, maxDrivers: 3, prices: {} };
 
@@ -74,7 +78,7 @@ export async function ownerCarsOf(db: D1Database, raceId: string): Promise<Owner
       ownerId: c.ownerId,
       ownerName: c.ownerName,
       insured: !!c.insured,
-      price: c.counts ? priceOf(settings.prices, c.car) : "",
+      price: priceOfCar(settings.prices, c.car, !!c.counts),
       drivers: drivers.results.filter((d) => d.carId === c.id).map((d) => ({ id: d.id, username: d.username })),
     };
   });
@@ -252,7 +256,7 @@ async function createEntry(c: C, raceId: string, entrant: { id: string; username
   const co = await coDrivers(c, raceId, null, entrant.id, b.drivers, s.maxDrivers - (drives ? 1 : 0) + 1);
   if (co instanceof Response) return co;
   const id = newId();
-  const price = choice.counts ? priceOf(s.prices, choice.car) : "";
+  const price = priceOfCar(s.prices, choice.car, choice.counts);
   const stmts = [
     c.env.DB.prepare("INSERT INTO owner_cars (id, race_id, owner_id, car, insured, counts, drives, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(id, raceId, entrant.id, choice.car, b.insured === true && price ? 1 : 0, choice.counts ? 1 : 0, drives ? 1 : 0, now),
     ...co.map((u) => c.env.DB.prepare("INSERT INTO owner_car_drivers (car_id, roblox_id, username) VALUES (?, ?, ?)").bind(id, u.id, u.username)),
@@ -317,21 +321,23 @@ owners.patch("/cars/:id", async (c) => {
   const s = await ownerSettings(c.env.DB, car.raceId);
   const sets: string[] = [];
   const vals: unknown[] = [];
+  const row = await c.env.DB.prepare("SELECT car, counts FROM owner_cars WHERE id = ?").bind(car.id).first<{ car: string; counts: number }>();
+  let name = row?.car ?? "";
+  let counts = !!row?.counts;
   if (b.car !== undefined) {
     const choice = await carChoice(c, car.raceId, s, b);
     if (choice instanceof Response) return choice;
+    name = choice.car;
+    counts = choice.counts;
     sets.push("car = ?", "counts = ?");
     vals.push(choice.car, choice.counts ? 1 : 0);
-    // A car with no price cannot be insured.
-    if (!choice.counts || !priceOf(s.prices, choice.car)) sets.push("insured = 0");
   }
+  // Insurance follows the price the event sets for this car (or for cars outside the classes); no price, no insurance.
+  const price = priceOfCar(s.prices, name, counts);
   if (typeof b.insured === "boolean") {
-    const row = await c.env.DB.prepare("SELECT car, counts FROM owner_cars WHERE id = ?").bind(car.id).first<{ car: string; counts: number }>();
-    const car2 = b.car !== undefined ? text(b.car, 60) : row?.car ?? "";
-    if (b.insured && !(row?.counts || b.car !== undefined) ) return c.json({ error: "no_insurance" }, 409);
-    if (b.insured && !priceOf(s.prices, car2)) return c.json({ error: "no_insurance" }, 409);
+    if (b.insured && !price) return c.json({ error: "no_insurance" }, 409);
     sets.push("insured = ?"); vals.push(b.insured ? 1 : 0);
-  }
+  } else if (b.car !== undefined && !price) sets.push("insured = 0");
   if (typeof b.drives === "boolean") {
     if (b.drives && (await c.env.DB.prepare("SELECT 1 FROM owner_cars WHERE race_id = ? AND owner_id = ? AND drives = 1 AND id != ?").bind(car.raceId, car.ownerId, car.id).first())) return c.json({ error: "already_driver" }, 409);
     sets.push("drives = ?"); vals.push(b.drives ? 1 : 0);
