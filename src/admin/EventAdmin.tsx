@@ -574,6 +574,13 @@ function SettingsTab({ race, ev, reload }: { race: AdminRace; ev: EventView | nu
                     <td style={{ padding: 2 }}><input className="s-field s-fill" aria-label={`Insurance price for ${c.name}`} maxLength={30} placeholder="None" value={own.prices[c.name] ?? ""} onChange={(e) => setOwn({ ...own, prices: { ...own.prices, [c.name]: e.target.value } })} /></td>
                   </tr>
                 ))}
+                {own.otherCars && (
+                  <tr>
+                    <td className="is-left">Other cars</td>
+                    <td className="is-left">Not in a class</td>
+                    <td style={{ padding: 2 }}><input className="s-field s-fill" aria-label="Insurance price for cars not in a class" maxLength={30} placeholder="None" value={own.prices["*"] ?? ""} onChange={(e) => setOwn({ ...own, prices: { ...own.prices, "*": e.target.value } })} /></td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
