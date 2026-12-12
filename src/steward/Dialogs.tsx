@@ -91,7 +91,7 @@ export function ConfirmDnf({ run, onClose, send }: { run: Run; onClose: () => vo
 }
 
 export function PenaltyDialog({ run, state, onClose, send }: { run: Run; state: RaceState; onClose: () => void; send: Send }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(true);
   const others = state.runs.filter((r) => r.id !== run.id && r.name.toLowerCase() === run.name.toLowerCase() && (r.status === "onstage" || r.status === "finished")).length;
   const count = (ruleId: string) => run.penalties.filter((p) => p.ruleId === ruleId).length;
   // Penalties whose rule was deleted later stay on the run and can still be removed.
