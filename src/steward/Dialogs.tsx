@@ -91,6 +91,8 @@ export function ConfirmDnf({ run, onClose, send }: { run: Run; onClose: () => vo
 }
 
 export function PenaltyDialog({ run, state, onClose, send }: { run: Run; state: RaceState; onClose: () => void; send: Send }) {
+  const [all, setAll] = useState(false);
+  const others = state.runs.filter((r) => r.id !== run.id && r.name.toLowerCase() === run.name.toLowerCase() && (r.status === "onstage" || r.status === "finished")).length;
   const count = (ruleId: string) => run.penalties.filter((p) => p.ruleId === ruleId).length;
   // Penalties whose rule was deleted later stay on the run and can still be removed.
   const orphans = [...new Map(run.penalties.filter((p) => !state.rules.some((r) => r.id === p.ruleId)).map((p) => [p.ruleId, p])).values()];
@@ -101,10 +103,10 @@ export function PenaltyDialog({ run, state, onClose, send }: { run: Run; state: 
       <td style={{ width: 130 }}>
         <div className="r-stepper" style={{ justifyContent: "flex-end" }}>
           <button className="r-cell" style={{ height: 19 }} aria-label={`Remove ${name}`} disabled={count(ruleId) === 0}
-            onClick={() => send({ type: "penalty", runId: run.id, ruleId, delta: -1 })}>-</button>
+            onClick={() => send({ type: "penalty", runId: run.id, ruleId, delta: -1, all })}>-</button>
           <div className={`r-readout${count(ruleId) ? " is-red" : ""}`} style={{ height: 19, minWidth: 36, padding: "2px 6px 0" }}>{count(ruleId)}</div>
           <button className="r-cell" style={{ height: 19 }} aria-label={`Add ${name}`} disabled={ms == null}
-            onClick={() => send({ type: "penalty", runId: run.id, ruleId, delta: 1 })}>+</button>
+            onClick={() => send({ type: "penalty", runId: run.id, ruleId, delta: 1, all })}>+</button>
         </div>
       </td>
     </tr>
@@ -117,6 +119,9 @@ export function PenaltyDialog({ run, state, onClose, send }: { run: Run; state: 
           {orphans.map((p) => row(p.ruleId, p.name, null))}
         </tbody>
       </table>
+      {others > 0 && (
+        <label className="r-check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Apply to all of {run.name}'s runs ({others + 1})</label>
+      )}
       <div className="r-row" style={{ justifyContent: "space-between" }}>
         <span className="r-label">Total</span>
         <span className={run.penaltyMs ? "is-red" : ""}>{run.penaltyMs ? fmtPenalty(run.penaltyMs) : "0.000"}</span>

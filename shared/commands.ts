@@ -50,7 +50,7 @@ export type Command =
   | { type: "discard"; ts: number }
   | { type: "dnf"; runId: string; team?: string }
   | { type: "undnf"; runId: string; team?: string }
-  | { type: "penalty"; runId: string; ruleId: string; delta: 1 | -1 }
+  | { type: "penalty"; runId: string; ruleId: string; delta: 1 | -1; all?: boolean }
   | { type: "ruleAdd"; name: string; seconds: number }
   | { type: "ruleSet"; id: string; seconds: number }
   | { type: "ruleDel"; id: string }
@@ -491,19 +491,27 @@ export function applyCommand(prev: RaceState, cmd: Command, ctx: Ctx): Result {
       if (!r) return { error: "not_found" };
       if (r.status !== "onstage" && r.status !== "finished") return { error: "not_running" };
       const rule = s.rules.find((x) => x.id === cmd.ruleId);
+      // "All runs": every run of this driver that is on stage or finished gets the same change.
+      const targets = cmd.all ? s.runs.filter((x) => x.name.toLowerCase() === r.name.toLowerCase() && (x.status === "onstage" || x.status === "finished")) : [r];
       if (cmd.delta === 1) {
         if (!rule) return { error: "not_found" };
-        r.penalties.push({ ruleId: rule.id, name: rule.name, ms: rule.seconds * 1000 });
-        recompute(r);
+        for (const t of targets) {
+          t.penalties.push({ ruleId: rule.id, name: rule.name, ms: rule.seconds * 1000 });
+          recompute(t);
+        }
         auto([r.id], `Penalty ${fmtPenalty(rule.seconds * 1000)}: ${rule.name}. Total penalties ${fmtPenalty(r.penaltyMs)}.`, `Penalty, ${rule.seconds} seconds, ${rule.name}. Total penalties ${r.penaltyMs / 1000} seconds.`, "red", r.team, r.teamName);
-        note(`${fmtPenalty(rule.seconds * 1000)} ${rule.name} to ${r.name}`, "red");
+        note(`${fmtPenalty(rule.seconds * 1000)} ${rule.name} to ${r.name}${targets.length > 1 ? " (all runs)" : ""}`, "red");
       } else {
-        const idx = r.penalties.map((p) => p.ruleId).lastIndexOf(cmd.ruleId);
-        if (idx < 0) return { error: "not_found" };
-        const [p] = r.penalties.splice(idx, 1);
-        recompute(r);
-        auto([r.id], `Penalty removed: ${p.name}. Total penalties ${fmtPenalty(r.penaltyMs)}.`, `Penalty removed, ${p.name}. Total penalties ${r.penaltyMs / 1000} seconds.`, "green", r.team, r.teamName);
-        note(`Removed ${p.name} from ${r.name}`, "green");
+        let removed: { name: string } | undefined;
+        for (const t of targets) {
+          const idx = t.penalties.map((p) => p.ruleId).lastIndexOf(cmd.ruleId);
+          if (idx < 0) continue;
+          [removed] = t.penalties.splice(idx, 1);
+          recompute(t);
+        }
+        if (!removed) return { error: "not_found" };
+        auto([r.id], `Penalty removed: ${removed.name}. Total penalties ${fmtPenalty(r.penaltyMs)}.`, `Penalty removed, ${removed.name}. Total penalties ${r.penaltyMs / 1000} seconds.`, "green", r.team, r.teamName);
+        note(`Removed ${removed.name} from ${r.name}${targets.length > 1 ? " (all runs)" : ""}`, "green");
       }
       break;
     }
