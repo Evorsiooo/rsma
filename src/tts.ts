@@ -70,24 +70,44 @@ export function loadAi(): Promise<boolean> {
       set({ state: "loading", progress: total ? Math.min(1, loaded / total) : 0 });
     };
 
-    model = import("kokoro-js")
-      .then(({ KokoroTTS }) =>
-        KokoroTTS.from_pretrained(MODEL, {
-          dtype: "q8",
-          device: "wasm",
-          progress_callback: onProgress,
-        }),
-      )
-      .then((m) => {
-        ready = m as unknown as Model;
-        set({ state: "ready", progress: 1 });
-        return ready;
-      })
-      .catch(() => {
+    // The model runs in a Web Worker: synthesis takes seconds of CPU and must never block the panel.
+    model = new Promise<Model | null>((resolve) => {
+      const w = new Worker(new URL("./tts.worker.ts", import.meta.url), { type: "module" });
+      let next = 0;
+      const waiting = new Map<number, { ok: (a: { audio: Float32Array; sampling_rate: number }) => void; fail: () => void }>();
+      w.onmessage = (e: MessageEvent) => {
+        const d = e.data as { t: string; e?: Parameters<typeof onProgress>[0]; id?: number; audio?: Float32Array; rate?: number };
+        if (d.t === "progress" && d.e) onProgress(d.e);
+        else if (d.t === "ready") {
+          ready = {
+            generate: (text, o) =>
+              new Promise((ok, fail) => {
+                const id = next++;
+                waiting.set(id, { ok, fail: () => fail(new Error("tts")) });
+                w.postMessage({ t: "generate", id, text, voice: o.voice });
+              }),
+          };
+          set({ state: "ready", progress: 1 });
+          resolve(ready);
+        } else if (d.t === "failed") {
+          model = null;
+          set({ state: "failed", progress: 0 });
+          resolve(null);
+        } else if (d.t === "audio" && d.id != null) {
+          waiting.get(d.id)?.ok({ audio: d.audio!, sampling_rate: d.rate! });
+          waiting.delete(d.id);
+        } else if (d.t === "error" && d.id != null) {
+          waiting.get(d.id)?.fail();
+          waiting.delete(d.id);
+        }
+      };
+      w.onerror = () => {
         model = null;
         set({ state: "failed", progress: 0 });
-        return null;
-      });
+        resolve(null);
+      };
+      w.postMessage({ t: "load", model: MODEL });
+    });
   }
   return model.then((m) => !!m);
 }
