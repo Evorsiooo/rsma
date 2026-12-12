@@ -555,3 +555,21 @@ test("position announcements carry team tagging and only reach the relevant team
   assert.ok(blueView.radio.some((m) => Array.isArray(m.to) && m.to.includes(blueId) && m.text.includes("Finished")));
   assert.ok(!blueView.radio.some((m) => Array.isArray(m.to) && m.to.includes(redId)));
 });
+
+test("a penalty can apply to all of a driver's runs", () => {
+  let s = emptyState();
+  s = run(s, { type: "add", name: "alpha", plate: "a-1" }, 0);
+  s = run(s, { type: "go" }, 1000);
+  s = run(s, { type: "finish" }, 64000);
+  s = run(s, { type: "queueAgain", runId: s.runs[0].id }, 65000);
+  s = run(s, { type: "go" }, 66000);
+  s = run(s, { type: "finish" }, 130000);
+  const [a, b] = s.runs;
+  s = run(s, { type: "penalty", runId: a.id, ruleId: "track-limit", delta: 1 }, 131000);
+  assert.deepEqual(s.runs.map((r) => r.penaltyMs), [5000, 0]);
+  s = run(s, { type: "penalty", runId: a.id, ruleId: "jump-start", delta: 1, all: true }, 131000);
+  s = run(s, { type: "penalty", runId: a.id, ruleId: "jump-start", delta: 1, all: true }, 131000);
+  assert.deepEqual(s.runs.map((r) => r.penaltyMs), [25000, 20000]);
+  s = run(s, { type: "penalty", runId: b.id, ruleId: "jump-start", delta: -1, all: true }, 131000);
+  assert.deepEqual(s.runs.map((r) => r.penaltyMs), [15000, 10000]);
+});
